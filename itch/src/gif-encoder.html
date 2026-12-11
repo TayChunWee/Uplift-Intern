@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>GIF encoder (no libraries)</title>
+<style>body { margin: 0; background: #12102b; color: #fff4dc; font: 14px system-ui; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="sheet"></canvas>
+<script>
+  // A small animated-GIF encoder, written for the itch page of Uplift Intern.
+  // Frames come in as PNG data URLs (real in-game captures); it builds one 255-colour palette (median cut),
+  // keeps only the pixels that changed between frames, and LZW-compresses them.
+  // Driven from outside: await addFrame(dataUrl, delayMs) for each frame, then encodeGif() returns base64.
+  const frames = []; // { data: Uint8ClampedArray, delay }
+  let W = 0, H = 0;
+
+  async function addFrame(url, delay) {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (!W) { W = img.naturalWidth; H = img.naturalHeight; }
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, W, H);
+    frames.push({ data: g.getImageData(0, 0, W, H).data, delay });
+    return frames.length;
+  }
+
+  const bin = (r, g, b) => ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+
+  function buildPalette(maxColors) {
+    const hist = new Uint32Array(32768);
+    for (const f of frames) {
+      const d = f.data;
+      for (let i = 0; i < d.length; i += 4) hist[bin(d[i], d[i + 1], d[i + 2])]++;
+    }
+    const used = [];
+    for (let i = 0; i < 32768; i++) if (hist[i]) used.push(i);
+    const ch = (c, k) => (c >> (10 - 5 * k)) & 31;
+    const mk = (list) => {
+      const lo = [31, 31, 31], hi = [0, 0, 0];
+      let n = 0;
+      for (const c of list) {
+        n += hist[c];
+        for (let k = 0; k < 3; k++) { const v = ch(c, k); if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+      }
+      const range = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+      const axis = range[1] >= range[0] && range[1] >= range[2] ? 1 : range[0] >= range[2] ? 0 : 2;
+      return { list, n, axis, span: range[axis] };
+    };
+    let boxes = [mk(used)];
+    while (boxes.length < maxColors) {
+      // split the box that is both wide and populous
+      let best = -1, score = 0;
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i];
+        if (b.list.length < 2 || b.span === 0) continue;
+        const s = b.span * Math.sqrt(b.n);
+        if (s > score) { score = s; best = i; }
+      }
+      if (best < 0) break;
+      const b = boxes[best];
+      b.list.sort((p, q) => ch(p, b.axis) - ch(q, b.axis));
+      let acc = 0, cut = 1;
+      for (let i = 0; i < b.list.length - 1; i++) {
+        acc += hist[b.list[i]];
+        if (acc >= b.n / 2) { cut = i + 1; break; }
+        cut = i + 1;
+      }
+      boxes.splice(best, 1, mk(b.list.slice(0, cut)), mk(b.list.slice(cut)));
+    }
+    const pal = new Uint8Array(768);
+    boxes.forEach((b, i) => {
+      let r = 0, g = 0, bl = 0;
+      for (const c of b.list) { const w = hist[c]; r += ch(c, 0) * w; g += ch(c, 1) * w; bl += ch(c, 2) * w; }
+      pal[i * 3] = Math.round((r / b.n) * 8 + 4); pal[i * 3 + 1] = Math.round((g / b.n) * 8 + 4); pal[i * 3 + 2] = Math.round((bl / b.n) * 8 + 4);
+    });
+    // every 15-bit colour → nearest palette entry
+    const map = new Uint8Array(32768);
+    const n = boxes.length;
+    for (const c of used) {
+      const r = ch(c, 0) * 8 + 4, g = ch(c, 1) * 8 + 4, b = ch(c, 2) * 8 + 4;
+      let bi = 0, bd = 1e9;
+      for (let i = 0; i < n; i++) {
+        const dr = r - pal[i * 3], dg = g - pal[i * 3 + 1], db = b - pal[i * 3 + 2];
+        const dist = dr * dr * 2 + dg * dg * 4 + db * db;
+        if (dist < bd) { bd = dist; bi = i; }
+      }
+      map[c] = bi;
+    }
+    return { pal, map, count: n };
+  }
+
+  function lzw(idx, out) {
+    const MIN = 8, CLEAR = 256, EOI = 257;
+    out.push(MIN);
+    const start = out.length;
+    let size = MIN + 1, next = EOI + 1, cur = 0, bits = 0;
+    const buf = [];
+    const emit = (c) => {
+      cur |= c << bits; bits += size;
+      while (bits >= 8) { buf.push(cur & 255); cur >>>= 8; bits -= 8; }
+    };
+    let table = new Map();
+    emit(CLEAR);
+    let prefix = idx[0];
+    for (let i = 1; i < idx.length; i++) {
+      const k = idx[i];
+      const key = (prefix << 8) | k;
+      const hit = table.get(key);
+      if (hit !== undefined) { prefix = hit; continue; }
+      emit(prefix);
+      if (next === 4096) {
+        emit(CLEAR); next = EOI + 1; size = MIN + 1; table = new Map();
+      } else {
+        if (next >= (1 << size)) size++;
+        table.set(key, next++);
+      }
+      prefix = k;
+    }
+    emit(prefix);
+    emit(EOI);
+    if (bits > 0) buf.push(cur & 255);
+    for (let i = 0; i < buf.length; i += 255) {
+      const n = Math.min(255, buf.length - i);
+      out.push(n);
+      for (let j = 0; j < n; j++) out.push(buf[i + j]);
+    }
+    out.push(0);
+    return out.length - start;
+  }
+
+  function encodeGif() {
+    const TRANS = 255;
+    const { pal, map, count } = buildPalette(255);
+    const out = [];
+    const u16 = (v) => out.push(v & 255, (v >> 8) & 255);
+    for (const c of 'GIF89a') out.push(c.charCodeAt(0));
+    u16(W); u16(H); out.push(0xf7, 0, 0);
+    for (let i = 0; i < 768; i++) out.push(pal[i]);
+    out.push(0x21, 0xff, 0x0b); for (const c of 'NETSCAPE2.0') out.push(c.charCodeAt(0)); out.push(3, 1, 0, 0, 0);
+    const prev = new Uint8Array(W * H);
+    const now = new Uint8Array(W * H);
+    const sizes = [];
+    frames.forEach((f, fi) => {
+      const d = f.data;
+      for (let p = 0, i = 0; p < W * H; p++, i += 4) now[p] = map[bin(d[i], d[i + 1], d[i + 2])];
+      let x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1;
+      if (fi > 0) {
+        x0 = W; y0 = H; x1 = -1; y1 = -1;
+        for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) {
+          if (now[p] !== prev[p]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 < 0) { x0 = y0 = x1 = y1 = 0; }
+      }
+      const w = x1 - x0 + 1, h = y1 - y0 + 1;
+      const idx = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const p = (y0 + y) * W + x0 + x;
+        idx[y * w + x] = fi > 0 && now[p] === prev[p] ? TRANS : now[p];
+      }
+      prev.set(now);
+      const cs = Math.max(2, Math.round(f.delay / 10));
+      out.push(0x21, 0xf9, 4, fi > 0 ? 0x05 : 0x04); u16(cs); out.push(TRANS, 0);
+      out.push(0x2c); u16(x0); u16(y0); u16(w); u16(h); out.push(0);
+      sizes.push(lzw(idx, out));
+    });
+    out.push(0x3b);
+    const bytes = new Uint8Array(out);
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    window.lastGif = bytes;
+    return JSON.stringify({ bytes: bytes.length, frames: frames.length, colors: count, w: W, h: H, biggest: Math.max(...sizes), b64: btoa(s) });
+  }
+
+  // Check with the browser's own decoder: draw a few decoded frames side by side.
+  async function contactSheet(indices, scale) {
+    const dec = new ImageDecoder({ data: window.lastGif, type: 'image/gif' });
+    await dec.tracks.ready;
+    const total = dec.tracks.selectedTrack.frameCount;
+    const cv = document.getElementById('sheet');
+    const cols = Math.min(indices.length, 3), rows = Math.ceil(indices.length / cols);
+    const w = Math.round(W * scale), h = Math.round(H * scale);
+    cv.width = cols * w; cv.height = rows * h;
+    const g = cv.getContext('2d');
+    // GIF frames build on each other, so decode in order up to the largest index asked for
+    const full = document.createElement('canvas'); full.width = W; full.height = H;
+    const fg = full.getContext('2d');
+    for (let i = 0, k = 0; i < total && k < indices.length; i++) {
+      const { image } = await dec.decode({ frameIndex: i });
+      fg.drawImage(image, 0, 0); image.close();
+      if (i === indices[k]) { g.drawImage(full, (k % cols) * w, Math.floor(k / cols) * h, w, h); k++; }
+    }
+    return JSON.stringify({ total, sheet: [cv.width, cv.height] });
+  }
+</script>
+</body>
+</html>

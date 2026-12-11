@@ -14,9 +14,10 @@
 | `background.png`（1920×1080） | Edit theme 里的 Background image，星空底图，设成平铺 |
 | `screenshot-1-misread.png` … `screenshot-5-review.png` | Screenshots，按编号顺序上传 |
 | `screenshot-6-halted.png` | 备用：失败时的评估表（F 级）。想多放一张就加上 |
+| `drop.gif`（640×400，约 0.8 MB，10 秒循环） | 动图：把指南针投到村子旁边，被当成圣物。放在正文最上面（怎么放见第 2 节） |
 | `description.html` | 页面正文。在 Description 编辑框里点 `<>`（HTML 模式）整段粘贴 |
 | `preview.html` | 本地预览：双击打开，看横幅、配色、正文、截图放在一起的样子。**它是仿的，不是 itch 本身** |
-| `src/` | 封面、横幅、背景的源文件（HTML），想改字或构图改这里再重新截图 |
+| `src/` | 封面、横幅、背景的源文件（HTML），想改字或构图改这里再重新截图。`src/gif-encoder.html` 是 AI 写的动图编码器，`src/capture/` 是截图和录动图用的脚本（要先开本地服务器和一个不显示窗口的 Chrome，路径按自己的机器改） |
 
 所有截图都是真实的游戏画面（种子 `PZSG-3RB4`，英文界面，1600×900 的窗口放大到 1920×1080）。封面和横幅是在真实画面上加了标题文字。
 
@@ -37,7 +38,7 @@
 | Embed options | **Embed in page** |
 | Viewport dimensions | **1280 × 720** |
 | Frame options | 只勾 **Fullscreen button**。Mobile friendly、Automatically start on page load、Enable scrollbars 都不勾 |
-| Description | 点 `<>` 切到 HTML 模式，粘贴 `description.html` 的全部内容 |
+| Description | 点 `<>` 切到 HTML 模式，粘贴 `description.html` 的全部内容；再点一次 `<>` 回到普通模式，把光标放到正文最前面，点工具栏的图片按钮上传 `drop.gif` |
 | Genre | Simulation |
 | Tags | `god-game`, `comedy`, `aliens`, `management`, `low-poly`, `short`, `singleplayer`, `real-time`, `funny`, `space` |
 | AI generation disclosure | **Yes**，四项都勾：Graphics、Sound、Text & Dialog、Code |
@@ -179,4 +180,4 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 - **压缩包只在本机试过。**AI 把它解压到一个子目录里，放进跨域的内嵌框架，用 1280×720 打开，游戏能启动、新手引导正常出现。没有在 itch 上试过。
 - **正文里的每一句"我"都是替作者写的**，要作者看过、认可才算数。
 - **标签和分类是 AI 选的。**
-- **没有做动图。**页面上放一张"投下去、被理解错"的动图会更吸引人，这一轮没做。
+- **动图只抽帧看过。**AI 用浏览器自己的解码器读出了全部 99 帧，抽了 7 帧看内容和画质，没有看它连续播放的样子。itch 正文里的图片有没有大小上限 AI 没有核对（动图约 0.8 MB）。
