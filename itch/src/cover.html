@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>cover 630x500</title>
+<style>
+  html, body { margin: 0; }
+  body { width: 630px; height: 500px; overflow: hidden; position: relative; background: #12102b;
+    font-family: 'Segoe UI', system-ui, sans-serif; }
+  .sky { position: absolute; inset: 0; background: url(../background.png) -300px -200px; }
+  /* planet: 1400px source, disc is about 780px wide and centred */
+  .planet { position: absolute; left: 50%; top: 338px; width: 800px; height: 800px; transform: translate(-50%, -50%);
+    background: url(base-planet.png) center / 800px 800px; -webkit-mask: radial-gradient(circle, #000 33%, transparent 41%); mask: radial-gradient(circle, #000 33%, transparent 41%); }
+  .shade { position: absolute; inset: 0; background: linear-gradient(rgba(18,16,43,.9) 0, rgba(18,16,43,.5) 20%, rgba(18,16,43,0) 34%); }
+  h1 { position: absolute; left: 0; right: 0; top: 18px; margin: 0; text-align: center; font-size: 72px; line-height: 1; font-weight: 900;
+    letter-spacing: .01em; color: #fff4dc; text-shadow: 0 5px 0 #ff8a5c, 0 9px 18px rgba(0,0,0,.45); }
+  p { position: absolute; left: 0; right: 0; top: 106px; margin: 0; text-align: center; font-size: 21px; font-weight: 700;
+    color: #ffd166; letter-spacing: .02em; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .stamp { position: absolute; right: 26px; bottom: 24px; width: 104px; height: 104px; border-radius: 50%; border: 5px solid #ff6b6b;
+    color: #ff6b6b; background: #fff4dc; transform: rotate(-12deg); display: grid; place-content: center; text-align: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+  .stamp small { display: block; font-size: 13px; font-weight: 800; letter-spacing: .14em; }
+  .stamp b { display: block; font-size: 54px; line-height: .95; font-weight: 900; }
+</style>
+</head>
+<body>
+  <div class="sky"></div>
+  <div class="planet"></div>
+  <div class="shade"></div>
+  <h1>Uplift Intern</h1>
+  <p>Every gift will be misunderstood.</p>
+  <div class="stamp"><div><small>GRADE</small><b>F</b></div></div>
+</body>
+</html>

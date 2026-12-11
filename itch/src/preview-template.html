@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Uplift Intern: itch.io page preview (local mock-up)</title>
+<style>
+  /* Local mock-up of the itch.io game page with the theme values from PAGE.md.
+     This is NOT itch.io's real markup; it only shows how the colours, banner, copy and screenshots sit together. */
+  :root { --bg: #12102b; --bg2: #1b1740; --text: #f3ead6; --link: #5fd4b8; --border: #3a3270; --button: #ff8a5c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg) url(background.png); color: var(--text); font: 16px/1.6 'Nunito', 'Segoe UI', system-ui, sans-serif; }
+  .note { background: #ffd166; color: #2b2540; font: 600 13px/1.4 'Segoe UI', system-ui, sans-serif; padding: 6px 14px; text-align: center; }
+  .wrap { width: 960px; margin: 0 auto; }
+  .banner img { display: block; width: 960px; height: auto; }
+  .frame { width: 1280px; margin: 0 0 0 -160px; position: relative; background: var(--bg); }
+  .frame img { display: block; width: 100%; opacity: .55; }
+  .run { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--button); color: #fff; border: 0; border-radius: 4px;
+    font: 800 20px 'Segoe UI', system-ui, sans-serif; padding: 14px 30px; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  .column { background: var(--bg2); border: 1px solid var(--border); border-top: 0; padding: 30px 40px 40px; display: flex; gap: 36px; align-items: flex-start; }
+  .left { flex: 1; min-width: 0; }
+  .right { width: 300px; flex: none; display: grid; gap: 12px; }
+  .right img { display: block; width: 100%; border-radius: 2px; }
+  h2 { font-size: 24px; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 18px; margin: 24px 0 6px; color: #ffd166; }
+  p { margin: 0 0 14px; } ul { margin: 0 0 14px; padding-left: 22px; } li { margin-bottom: 6px; }
+  a { color: var(--link); }
+  .left > p:nth-of-type(3) { font-size: 19px; font-weight: 700; color: #ffd166; }
+  table { border-collapse: collapse; margin-top: 8px; font-size: 14px; } td { padding: 3px 18px 3px 0; color: #aaa4cf; } td + td { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="note">Local mock-up, not itch.io itself. It shows the banner, colours, copy and screenshots together; the real page will differ in details.</div>
+<div class="wrap">
+  <div class="banner"><img src="banner.png" alt="Uplift Intern" /></div>
+  <div class="frame"><img src="screenshot-4-briefing.png" alt="" /><button class="run">Run game</button></div>
+  <div class="column">
+    <div class="left">
+<!--DESCRIPTION-->
+      <h2>More information</h2>
+      <table>
+        <tr><td>Status</td><td>Released</td></tr>
+        <tr><td>Platforms</td><td>HTML5</td></tr>
+        <tr><td>Genre</td><td>Simulation</td></tr>
+        <tr><td>Tags</td><td>god-game, comedy, aliens, management, low-poly, short, singleplayer, real-time, funny, space</td></tr>
+        <tr><td>Languages</td><td>English, Chinese (Simplified)</td></tr>
+        <tr><td>Inputs</td><td>Mouse, Keyboard</td></tr>
+      </table>
+    </div>
+    <div class="right">
+      <img src="screenshot-1-misread.png" alt="" />
+      <img src="screenshot-2-drop.png" alt="" />
+      <img src="screenshot-3-town.png" alt="" />
+      <img src="screenshot-4-briefing.png" alt="" />
+      <img src="screenshot-5-review.png" alt="" />
+    </div>
+  </div>
+</div>
+</body>
+</html>

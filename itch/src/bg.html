@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>page background 1920x1080</title>
+<style>html, body { margin: 0; background: #12102b; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+  // Seamless starfield tile for the itch page background (repeats in both directions).
+  const cv = document.getElementById('c'); const g = cv.getContext('2d');
+  g.fillStyle = '#12102b'; g.fillRect(0, 0, 1920, 1080);
+  let s = 20261212; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const tints = ['#fff4dc', '#aaa4cf', '#ffd166', '#7cc4ff'];
+  for (let i = 0; i < 520; i++) {
+    const x = 6 + rnd() * 1908, y = 6 + rnd() * 1068, r = 0.5 + rnd() * rnd() * 1.6;
+    g.globalAlpha = 0.25 + rnd() * 0.6; g.fillStyle = tints[(rnd() * rnd() * 4) | 0];
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+</script>
+</body>
+</html>

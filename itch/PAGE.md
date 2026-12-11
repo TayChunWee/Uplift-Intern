@@ -1,0 +1,182 @@
+# itch.io 页面材料（草稿，待作者确认）
+
+> 2026-12-12 由 AI 准备。页面要作者自己登录 itch.io 建，AI 的浏览器里没有登录，也过不了 itch 的人机验证。
+> 英文是要贴到页面上的原文，每段后面的中文是给作者看的翻译，不用贴。
+> 文案和设置都是 AI 的建议，哪一条不合适直接改。
+
+## 1. 这个文件夹里有什么
+
+| 文件 | 用在哪里 |
+|---|---|
+| `uplift-intern-web.zip` | 上传的游戏本体。用 `python tools/make_itch_zip.py` 生成（不进 Git，改了游戏要重新生成） |
+| `cover.png`（630×500） | Cover image，列表和 jam 作品墙上显示的封面 |
+| `banner.png`（1920×600） | Edit theme 里的 Banner，页面最上面代替标题文字。如果 itch 显示得太大，换 `banner-960.png` |
+| `background.png`（1920×1080） | Edit theme 里的 Background image，星空底图，设成平铺 |
+| `screenshot-1-misread.png` … `screenshot-5-review.png` | Screenshots，按编号顺序上传 |
+| `screenshot-6-halted.png` | 备用：失败时的评估表（F 级）。想多放一张就加上 |
+| `description.html` | 页面正文。在 Description 编辑框里点 `<>`（HTML 模式）整段粘贴 |
+| `preview.html` | 本地预览：双击打开，看横幅、配色、正文、截图放在一起的样子。**它是仿的，不是 itch 本身** |
+| `src/` | 封面、横幅、背景的源文件（HTML），想改字或构图改这里再重新截图 |
+
+所有截图都是真实的游戏画面（种子 `PZSG-3RB4`，英文界面，1600×900 的窗口放大到 1920×1080）。封面和横幅是在真实画面上加了标题文字。
+
+## 2. 建页面时每一栏填什么
+
+打开 `https://itch.io/game/new`。
+
+| 栏目 | 填什么 |
+|---|---|
+| Title | `Uplift Intern` |
+| Project URL | `uplift-intern` |
+| Short description or tagline | 见第 3 节 |
+| Classification | Games |
+| Kind of project | **HTML**（在浏览器里玩） |
+| Release status | Released |
+| Pricing | No payments（或 $0 or donate，你定） |
+| Uploads | 上传 `uplift-intern-web.zip`，勾上 **This file will be played in the browser** |
+| Embed options | **Embed in page** |
+| Viewport dimensions | **1280 × 720** |
+| Frame options | 只勾 **Fullscreen button**。Mobile friendly、Automatically start on page load、Enable scrollbars 都不勾 |
+| Description | 点 `<>` 切到 HTML 模式，粘贴 `description.html` 的全部内容 |
+| Genre | Simulation |
+| Tags | `god-game`, `comedy`, `aliens`, `management`, `low-poly`, `short`, `singleplayer`, `real-time`, `funny`, `space` |
+| AI generation disclosure | **Yes**，四项都勾：Graphics、Sound、Text & Dialog、Code |
+| Community | Comments |
+| Visibility & access | 先 **Draft**，全部弄好、自己在页面上玩过一遍之后再改成 **Public** |
+| Cover image | `cover.png` |
+| Screenshots | `screenshot-1` 到 `screenshot-5`，按编号顺序 |
+
+保存之后，页面顶部的 **Metadata** 里再填：
+
+| 栏目 | 填什么 |
+|---|---|
+| Platforms | HTML5 |
+| Languages | English、Chinese (Simplified) |
+| Inputs | Mouse、Keyboard |
+| Average session | A few minutes |
+
+为什么是 1280×720：游戏在比这更小的框里界面会挤在一起（AI 试过 960×600，面板互相重叠）。1280×720 能正常玩，但投放仓要滚动；全屏最舒服，所以要勾全屏按钮，正文里也提了一句。
+
+## 3. 文案
+
+### Short description or tagline
+
+```
+Drop gifts on a tiny planet. Watch its people misunderstand every single one.
+```
+
+中文意思：把礼物投到一颗小星球上，看那里的人把每一件都理解错。
+
+### 正文（`description.html` 里是同样的内容）
+
+**第一段**
+
+> **You are the new intern at the Galactic Aid Bureau.** Below your ship is a small Stone Age planet. Your job is to uplift its people until they can answer our signal.
+>
+> The cargo bay is full of helpful gifts: rope, fire, a compass, a steam engine, a rubber duck. Drag one onto the planet, next to a village, and let go. A moment later the villagers decide what it is.
+>
+> They will get it wrong. That is normal. Probably.
+
+中文：**你是银河援助局新来的实习生。**飞船下面是一颗还在石器时代的小星球。你的工作是提升那里的居民，直到他们能回应我们的信号。
+
+投放仓里装满了有用的礼物：绳子、火种、指南针、蒸汽机、橡皮鸭。把其中一件拖到星球上的某个村落旁边，松手。片刻之后，村民会决定它是什么。
+
+他们会理解错的。这很正常。大概吧。
+
+（最后三句是游戏里主管开场白的原话。）
+
+**How it plays（怎么玩）**
+
+> - **Every gift gets misread.** The same item can end up as a tool, a toy, a weapon or a holy relic, depending on who finds it. No two villages are quite alike. Watch them closely.
+> - **It all happens live.** Time keeps moving unless you pause. A gift is judged the moment it lands, and you cannot take it back.
+> - **Three moods to keep out of the red.** Contentment, Faith and Aggression. Leave any one of them in the crisis zone for a minute and the mission is over.
+> - **Miracles for emergencies.** Rain, a bountiful harvest, an eclipse, a well-aimed bolt of lightning. They all cost energy.
+> - **Build what the bay is missing.** Collect plant, animal and mineral samples from the planet to unlock new items. Try not to be seen doing it.
+> - **24 gifts, 7 combos, 14 endings.** The Galactic Council grades every run. Most endings are not what the Bureau had in mind.
+>
+> A full run, from the Stone Age to Radio, takes about ten minutes. If it all goes wrong, your supervisor will approve one rollback. Once. Every run has a seed you can replay.
+
+中文：
+- **每件礼物都会被理解错。**同一件东西可能被当成工具、玩具、武器或者圣物，要看是谁捡到的。没有两个村落是完全一样的。仔细观察他们。
+- **一切都是实时发生的。**除非你暂停，时间一直在走。礼物落地的那一刻就被认定，而且收不回来。
+- **三种情绪别让它们进红区。**满足、信仰、好斗。任何一项在危机区停留一分钟，任务就结束。
+- **应急用的神迹。**降雨、丰收、日食、一道瞄得很准的闪电。都要消耗能量。
+- **仓里缺的自己造。**从星球上采集植物、动物和矿物样本来解锁新物品。尽量别被看见。
+- **24 件礼物，7 种组合，14 个结局。**银河议会给每一局打分。大多数结局都不是援助局原本想要的。
+
+完整的一局从石器时代到无线电时代，大约十分钟。如果全搞砸了，主管会批准一次回退。只有一次。每一局都有一个可以重玩的种子。
+
+**Controls（操作）**
+
+> - **Drag** an item from the cargo bay onto the planet and **release** to drop it
+> - **Drag the planet** to spin it, **mouse wheel** to zoom in on a village
+> - **Space** pause or resume, **1** normal speed, **2** double speed
+> - **Hover** over anything in the cargo bay for details
+>
+> Made for desktop browsers with a mouse. The fullscreen button is recommended. English and 中文: the language switch and the Sound button are in the top right corner.
+
+中文：
+- 把物品从投放仓**拖**到星球上，**松手**就投下去
+- **拖动星球**可以旋转，**滚轮**放大看某个村落
+- **空格**暂停或继续，**1** 正常速度，**2** 两倍速
+- 鼠标**停在**投放仓里的任何东西上可以看详情
+
+为带鼠标的桌面浏览器制作。建议用全屏按钮。有英文和中文：语言切换和声音按钮在右上角。
+
+**Made for the Honest AI Jam（为 Honest AI Jam 制作）**
+
+> Theme: *We Come in Peace (Probably)*.
+>
+> All code, art, sound and text drafts in this game were made with AI (Claude). I directed the design, play-tested it and made the decisions. The game has no image or audio files: the planet, the villagers and every sound are generated by code while it runs. The cover, banner and screenshots on this page are real in-game captures arranged by Claude.
+
+中文：主题：*We Come in Peace (Probably)*。
+
+这个游戏的全部代码、美术、声音和文案草稿都是用 AI（Claude）做的。我负责把握设计方向、试玩和做决定。游戏里没有图片文件和音频文件：星球、村民和每一个声音都是运行时由代码生成的。这个页面上的封面、横幅和截图是真实的游戏画面，由 Claude 排版。
+
+**Logbook**
+
+后面接的是 `SUBMISSION_LOGBOOK.md` 里你已经确认过的 5 段英文答案，一字未改（中文翻译在那个文件里）。比赛要求把 logbook 贴在游戏页面上，所以放在正文最后。
+
+## 4. 页面主题（Edit theme）
+
+页面保存后，在游戏页面顶部点 **Edit theme**。栏目名称可能和下面略有出入（AI 没能打开 itch 核对）。
+
+| 栏目 | 值 | 来源 |
+|---|---|---|
+| Background（页面底色） | `#12102b` | 游戏里的太空底色 |
+| Background 2（正文区底色） | `#1b1740` | 游戏面板的颜色 |
+| Text | `#f3ead6` | 游戏里的米白色文字，略压暗一点，长文不刺眼 |
+| Link | `#5fd4b8` | 游戏里的青绿色 |
+| Border | `#3a3270` | |
+| Button | `#ff8a5c` | 游戏里的珊瑚色（"NEW RUN" 按钮的颜色） |
+| Embed BG（游戏框底色） | `#12102b` | |
+| Font | `Nunito`（没有的话选任何一款圆润的无衬线字体） | |
+| Banner | 上传 `banner.png` | |
+| Background image | 上传 `background.png`，Repeat / Tile | |
+| Screenshots | Sidebar（放在正文右侧） | |
+
+## 5. 提交到 jam
+
+1. 页面改成 Public，自己在页面上完整玩一遍（比赛规则要求作者本人玩过、测过）。
+2. 打开 `https://itch.io/jam/honest-ai-jam`，点 Submit your project，选这个页面。
+3. 表单里的 5 个问题，用 `SUBMISSION_LOGBOOK.md` 里的 5 段英文原文。
+
+**这一轮之后，5 段答案里有一处建议补充（要你确认才改）：**
+
+第 1 段 Tools 现在没有提到页面素材。建议在第 1 段末尾加一句：
+
+```
+The itch page (cover, banner, screenshots and the description text) was also prepared by Claude: the images are real in-game captures taken with a script it wrote, and I reviewed the text.
+```
+
+中文意思：itch 页面（封面、横幅、截图和正文）也是 Claude 准备的：图片是用它写的脚本截下来的真实游戏画面，文字我审过。（"我审过"要在你确实看过之后才成立。）
+
+其余四段 AI 对照了 12/11 之后的改动（圆润的模型、以鼠标为中心的缩放、居民不再挤成一团、去掉 3×、加了快捷键），没有发现哪一句变得不属实。
+
+## 6. AI 不确定、没验证的地方
+
+- **itch 的真实页面没看到。**栏目名称、Edit theme 里有哪些选项、横幅实际显示多大，都是凭 AI 对 itch 的了解写的。`preview.html` 是仿的版式。
+- **压缩包只在本机试过。**AI 把它解压到一个子目录里，放进跨域的内嵌框架，用 1280×720 打开，游戏能启动、新手引导正常出现。没有在 itch 上试过。
+- **正文里的每一句"我"都是替作者写的**，要作者看过、认可才算数。
+- **标签和分类是 AI 选的。**
+- **没有做动图。**页面上放一张"投下去、被理解错"的动图会更吸引人，这一轮没做。

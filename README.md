@@ -10,7 +10,7 @@ You are an intern at the Galactic Aid Bureau. Drop gifts onto a small planet, wa
 
 - Windows: double-click `play.bat`（双击 `play.bat`）
 - Any system: `python tools/serve.py`, then open `http://localhost:8123/`
-- Mouse only. 只支持鼠标。
+- Mouse to play; Space pauses, 1 and 2 set the speed. 用鼠标玩；空格暂停，1、2 切换速度。
 
 The game is plain HTML/CSS/JavaScript (ES modules): no build step, no third-party libraries. To publish it, upload `index.html`, `style.css`, `src/`, `data/` and `locales/`.
 
@@ -23,6 +23,8 @@ The game is plain HTML/CSS/JavaScript (ES modules): no build step, no third-part
 | `GDD.md` | Design document (Chinese) / 设计文档 |
 | `LOGBOOK.md` | Running dev log: what the AI did, what the author decided, where the AI got it wrong (Chinese) / 开发日志 |
 | `SUBMISSION_LOGBOOK.md` | The five logbook answers for the jam form (English, with Chinese translation) / 提交用的 5 段答案 |
+| `itch/` | itch.io page material: cover, banner, screenshots, page text; see `itch/PAGE.md` (Chinese) / itch 页面素材 |
+| `tools/make_itch_zip.py` | Builds the zip to upload to itch.io / 生成上传用的压缩包 |
 | `CLAUDE.md` | Project rules for the AI assistant / 给 AI 的项目规则 |
 
 ## How it was made / 怎么做的
