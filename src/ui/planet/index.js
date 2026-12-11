@@ -83,6 +83,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   let regrowClock = 0;
   let yearShown = '';
   let focus = null; // 投放时镜头要对准的方向（世界坐标）
+  let zoomAnchor = null; // 滚轮缩放时鼠标指着的那一点 { p, x, y }：缩放过程中让它一直留在鼠标底下
   let falling = [];
   let puffs = [];
   const pointers = new Map();
@@ -196,6 +197,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   /** 把镜头转向星球上的某个方向（拖动时会取消） */
   function focusOn(p) {
     focus = p;
+    zoomAnchor = null;
     spinVel = [0, 0];
     idleFor = 0;
   }
@@ -211,8 +213,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
    * 返回 { p, village, at }：p 是指着的地方；village 是这里算哪个村（离所有已建立的村落都太远是 -1）；
    * at 是东西投下去实际会落在哪（避开建筑和树之后）。
    */
-  function pick(x, y) {
-    if (!world) return null;
+  /** 屏幕上的一点指着星球表面的哪里：返回镜头坐标系里从球心指向那一点的向量（长度 R），没指到返回 null */
+  function rayHit(x, y) {
     const d = norm([(x - view.cx) / view.fpx, -(y - view.cy) / view.fpx, -1]);
     const s = cam.shift; // 球心在镜头坐标系里的位置
     const b = dot(d, s);
@@ -220,13 +222,52 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     if (disc < 0) return null;
     const t = b - Math.sqrt(disc);
     if (t <= 0) return null;
-    const h = [d[0] * t - s[0], d[1] * t - s[1], d[2] * t - s[2]];
+    return [d[0] * t - s[0], d[1] * t - s[1], d[2] * t - s[2]];
+  }
+
+  /** 镜头坐标系里的方向 → 星球自己的坐标系 */
+  function viewToLocal(h) {
     const m = mView;
-    const p = norm([
+    return norm([
       m[0] * h[0] + m[1] * h[1] + m[2] * h[2],
       m[3] * h[0] + m[4] * h[1] + m[5] * h[2],
       m[6] * h[0] + m[7] * h[1] + m[8] * h[2],
     ]);
+  }
+
+  /**
+   * 以鼠标为中心缩放：滚轮开始时记下鼠标指着的那一点，缩放的每一帧都把星球转一下，
+   * 让那一点留在鼠标底下。这样鼠标指着哪儿，镜头就朝哪儿拉近。
+   */
+  function holdZoomAnchor() {
+    if (!zoomAnchor) return;
+    if (Math.abs(zoom - zoomNow) < zoom * 0.002) {
+      zoomAnchor = null;
+      return;
+    }
+    const h = rayHit(zoomAnchor.x, zoomAnchor.y);
+    if (!h) {
+      // 缩小到鼠标已经不在星球上了，就不再跟
+      zoomAnchor = null;
+      return;
+    }
+    // 鼠标底下现在是哪个方向（换回没有俯仰的坐标系），再把记下的那一点转过去
+    const c = Math.cos(cam.tilt);
+    const sn = Math.sin(cam.tilt);
+    const want = norm([h[0], h[1] * c - h[2] * sn, h[1] * sn + h[2] * c]);
+    const cur = mat3Apply(m3, zoomAnchor.p);
+    const ang = angleBetween(cur, want);
+    if (ang < 1e-5) return;
+    Q = qNorm(qMul(qAxisAngle(norm(cross(cur, want)), ang), Q));
+    qToMat3(Q, m3);
+    updateCamera(0);
+  }
+
+  function pick(x, y) {
+    if (!world) return null;
+    const h = rayHit(x, y);
+    if (!h) return null;
+    const p = viewToLocal(h);
     const chk = dropCheck(world, p);
     return { p, village: chk.village, ok: chk.ok, why: chk.why };
   }
@@ -961,6 +1002,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     qToMat3(Q, m3);
 
     updateCamera(dt);
+    holdZoomAnchor();
 
     for (const f of falling) {
       f.t += sdt;
@@ -1100,6 +1142,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
 
   canvas.addEventListener('pointerdown', (ev) => {
     focus = null;
+    zoomAnchor = null;
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, t: performance.now() });
     press = { x: ev.clientX, y: ev.clientY, t: performance.now(), moved: false };
     canvas.setPointerCapture(ev.pointerId);
@@ -1158,6 +1201,16 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     'wheel',
     (ev) => {
       ev.preventDefault();
+      // 以鼠标为中心：记下鼠标现在指着星球上的哪一点（连续滚动、鼠标没挪开时沿用上一次记下的）
+      const same = zoomAnchor && Math.hypot(ev.clientX - zoomAnchor.x, ev.clientY - zoomAnchor.y) < 4;
+      if (!same) {
+        const h = rayHit(ev.clientX, ev.clientY);
+        zoomAnchor = h ? { p: viewToLocal(h), x: ev.clientX, y: ev.clientY } : null;
+      }
+      if (zoomAnchor) {
+        focus = null;
+        spinVel = [0, 0];
+      }
       zoomBy(Math.exp(-ev.deltaY * 0.0014));
     },
     { passive: false }
