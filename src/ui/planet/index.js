@@ -48,11 +48,13 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   const buffers = renderer && {
     planet: renderer.makeBuffer(),
     fixed: renderer.makeBuffer(),
+    art: renderer.makeBuffer(),
     deco: renderer.makeBuffer(),
     dyn: renderer.makeBuffer(),
     alpha: renderer.makeBuffer(),
   };
-  const fixedMesh = new Mesh(60000);
+  const fixedMesh = new Mesh(200000);
+  const artMesh = new Mesh(20000);
   const dynMesh = new Mesh(120000);
   let decoMesh = null;
   const alphaMesh = new Mesh(8000);
@@ -68,6 +70,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   let zoom = ZOOM_START; // 1 = 整个星球刚好放进舞台，越大越近
   let zoomNow = ZOOM_START; // 平滑后的缩放
   let fixedDirty = true;
+  let artDirty = true;
   let time = 0;
   let last = performance.now();
   let view = { w: 1, h: 1, cx: 0, cy: 0, fit: 560, fpx: 1300, pxPerUnit: 3 };
@@ -176,6 +179,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     syncArtifacts(world, s.artifacts);
     for (const a of world.artifacts) a.hidden = false;
     fixedDirty = true;
+    artDirty = true;
   }
 
   /** 游戏时间的倍速。0 = 暂停：星球上的一切停住，但还能转动和缩放 */
@@ -311,7 +315,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     } else {
       art = placeArtifact(world, index, itemId, interp, village);
     }
-    fixedDirty = true;
+    artDirty = true;
     attractResidents(world, art, 6);
     pop(art.p, label, interp);
   }
@@ -331,7 +335,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     if (world) for (const art of plan.values()) removeArtifact(world, art);
     falling = falling.filter((f) => !f.art.pending);
     plan.clear();
-    fixedDirty = true;
+    artDirty = true;
   }
 
   /** p 这里能采到什么：{ kind, village, thing } 或 null。见 sim.js 的 gatherProbe */
@@ -620,7 +624,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     renderer.upload(buffers.deco, decoMesh);
   }
 
-  /** 不常变的东西（建好的建筑、落地的文物）烤成一个静态网格 */
+  /** 不常变的东西（建好的建筑）烤成一个静态网格 */
   function rebuildFixed() {
     fixedMesh.reset();
     for (const plot of world.plots) {
@@ -628,13 +632,20 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
       frameAt(fixedMesh, plot.p, plot.fwd, R, 1);
       buildBuilding(fixedMesh, plot.type, plot.v, world.era);
     }
-    for (const a of world.artifacts) {
-      if (a.hidden) continue;
-      frameAt(fixedMesh, a.p, tangentToward(a.p, a.village.c), R, 1);
-      buildArtifact(fixedMesh, a);
-    }
     renderer.upload(buffers.fixed, fixedMesh);
     fixedDirty = false;
+  }
+
+  /** 落地的文物单独烤一个网格：物品落地、被认定时只重烤这一小块，不用把所有建筑重烤一遍 */
+  function rebuildArt() {
+    artMesh.reset();
+    for (const a of world.artifacts) {
+      if (a.hidden) continue;
+      frameAt(artMesh, a.p, tangentToward(a.p, a.village.c), R, 1);
+      buildArtifact(artMesh, a);
+    }
+    renderer.upload(buffers.art, artMesh);
+    artDirty = false;
   }
 
   /** 每帧都在变的东西：居民、火焰、风车、飞船、下落的物品 */
@@ -956,7 +967,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
       if (f.t >= f.dur && !f.landed) {
         f.landed = true;
         f.art.hidden = false;
-        fixedDirty = true;
+        artDirty = true;
         attractResidents(world, f.art);
         puffs.push({ p: f.art.p, t: 0 });
       }
@@ -966,9 +977,12 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     puffs = puffs.filter((p) => p.t < 0.8);
 
     if (sdt > 0) {
-      if (stepWorld(world, sdt)) fixedDirty = true;
+      if (stepWorld(world, sdt)) fixedDirty = artDirty = true;
       stepFauna(world, sdt);
       for (const r of world.residents) updatePose(r, sdt);
+    } else {
+      // 暂停时也要让还没有姿势的居民先站好，否则第一局开局暂停时一个人都画不出来
+      for (const r of world.residents) if (!r.pose) updatePose(r, 0);
     }
   }
 
@@ -1045,6 +1059,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
       tick('sky', t0);
       if (renderer) {
         if (fixedDirty) rebuildFixed();
+        if (artDirty) rebuildArt();
         if (decoDirty) buildDecoMesh();
         t0 = performance.now();
         buildDynamic();
@@ -1063,6 +1078,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
         renderer.draw(buffers.planet);
         renderer.draw(buffers.deco);
         renderer.draw(buffers.fixed);
+        renderer.draw(buffers.art);
         renderer.draw(buffers.dyn);
         renderer.transparent(true);
         renderer.draw(buffers.alpha);
@@ -1152,7 +1168,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     setGame, sync, setSpeed, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
     castMiracle, scan, probe, gather,
     debug: () => ({
-      world, Q, cam, zoom, view, perf, project, peaks, fx: fxQueue, beams, pops, gl: renderer?.gl, verts: { fixed: fixedMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n },
+      world, Q, cam, zoom, view, perf, project, peaks, fx: fxQueue, beams, pops, gl: renderer?.gl, verts: { fixed: fixedMesh.n, art: artMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n },
       // 调试用：不等画面刷新，直接把模拟往前推若干秒（内置预览面板的刷新率很低时用它看动画的各个阶段）
       advance: (sec) => {
         for (let i = 0; i < sec / 0.033; i++) update(0.033);

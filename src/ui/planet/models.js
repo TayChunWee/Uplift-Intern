@@ -1,5 +1,5 @@
 // 3D 模型：全部用基础形体在代码里拼出来，没有外部素材。
-// 建筑和物品以方块、圆柱、屋顶为主；居民、动物、树和石头用圆润的形体（椭球、圆管、旋转体）。
+// 所有模型都用圆润的形体：椭球、圆管、旋转体、圆角方块、拱顶。只有旗子、风车叶片、钟的指针这些本来就是薄片的东西还用方块。
 // 约定：b 是 Mesh，调用前坐标系已经放在物体脚下（x 右、y 上、z 前）。
 // 尺寸单位：星球半径 = 100，成年居民身高 ≈ 5。
 import { C, TAU } from './glkit.js';
@@ -23,261 +23,430 @@ const TOWN = ['#e8a87c', '#c9b8e8', '#9fc5b8', '#e8cf8a', '#d99aa5'].map((h) => 
 const pickV = (arr, v) => arr[Math.floor(v * arr.length) % arr.length];
 
 // ───── 建筑（静态部分） ─────
+// 墙用圆角方块，屋顶用拱顶或旋转体，门是半个椭圆（拱门），窗是圆的。
+const KX = {
+  moss: C('#7fbf6a'), tanL: C('#e6b57c'), thatchD: C('#9a6534'), strawL: C('#d9b566'),
+  frame: C('#fff6e0'), slateD: C('#3f5a78'), pad: C('#8a8798'), padD: C('#6f6c80'),
+  bone: C('#efe6d0'), teal: C('#5fd4b8'), lav: C('#c9c3e0'), lavD: C('#a59fc4'),
+};
+
+/** 拱门：半个椭圆露在地面上 */
+function door(b, x, z, w = 0.7, h = 2.2, col = K.woodD) {
+  b.at(x, 0.2, z, () => b.egg(w, h, 0.22, col));
+}
+/** 朝前或朝后的圆窗，带一圈浅色窗框 */
+function win(b, x, y, z, r = 0.6, col = K.skyBlue, lit = false) {
+  const out = z >= 0 ? 0.08 : -0.08;
+  b.at(x, y, z, () => b.egg(r * 1.25, r * 1.25, 0.1, KX.frame));
+  b.at(x, y, z + out, () => b.egg(r, r, 0.12, col, 0, lit));
+}
+/** 朝左或朝右的圆窗 */
+function winSide(b, x, y, z, r = 0.6, col = K.skyBlue, lit = false) {
+  b.at(x, y, z, () => b.egg(0.12, r, r, col, 0, lit));
+}
+/** 烟囱：一根圆管加一圈帽檐 */
+function chimney(b, x, y0, y1, z, r = 0.55, col = K.stone, capCol = K.stoneD) {
+  b.tube(x, y0, z, x, y1, z, r, r * 0.9, 8, col);
+  b.at(x, y1, z, () => b.egg(r * 1.25, 0.26, r * 1.25, capCol));
+}
+/** 门口的一小丛花 */
+function flowers(b, x, z, v) {
+  b.at(x, 0.35, z, () => b.egg(0.75, 0.5, 0.55, K.greenL));
+  const col = v < 0.33 ? K.berry : v < 0.66 ? K.gold : K.white;
+  for (const [dx, dy, dz] of [[-0.35, 0.45, 0.2], [0.3, 0.5, 0.1], [0, 0.6, -0.15]]) {
+    b.at(x + dx, 0.35 + dy, z + dz, () => b.egg(0.2, 0.16, 0.2, col));
+  }
+}
+/** 圆锥形的茅草 / 瓦顶：底沿略翘，顶上收尖 */
+function coneRoof(b, y, r, h, col, colTop = col) {
+  b.lathe([[r, y - 0.25], [r * 0.9, y + h * 0.12], [r * 0.52, y + h * 0.55], [r * 0.16, y + h * 0.9], [0, y + h]], 10, [col, col, colTop, colTop, colTop], false, true);
+}
+
 const BUILD = {
   cave(b) {
-    b.at(0, -0.8, 0, () => {
-      b.scale(1, 0.8, 0.95);
-      b.ball(5, K.rock, 1);
-    });
-    b.at(0, 0, 3.5, () => {
-      b.scale(1, 1.15, 0.7);
-      b.ball(2.1, K.dark, 0);
-    });
-    b.at(-4, 0.2, 2.6, () => b.ball(1.3, K.rockD, 0));
-    b.at(3.6, 0.1, -2.8, () => b.ball(1.6, K.rockL, 0));
+    b.at(0, -0.6, 0, () => b.egg(5, 4.2, 4.6, K.rock, 1));
+    b.at(-2.7, -0.5, -1.3, () => b.egg(3.1, 3, 2.9, K.rockD, 1));
+    b.at(0.7, 2.75, -0.7, () => b.egg(3, 1, 2.6, KX.moss));
+    b.at(0, 0, 3.3, () => b.egg(2.1, 2.5, 1.5, K.dark));
+    b.at(-3.9, 0.2, 2.8, () => b.egg(1.4, 1.1, 1.2, K.rockL));
+    b.at(3.7, 0.1, -2.7, () => b.egg(1.7, 1.2, 1.5, K.rockL));
+    b.at(3.3, 0.2, 3, () => b.egg(0.9, 0.7, 0.9, K.rockD));
+    // 洞口晾着的骨头
+    b.tube(2.3, 0.4, 3.9, 3.3, 0.5, 4.3, 0.12, 0.12, 5, KX.bone);
+    b.at(2.3, 0.4, 3.9, () => b.egg(0.22, 0.22, 0.22, KX.bone));
+    b.at(3.3, 0.5, 4.3, () => b.egg(0.22, 0.22, 0.22, KX.bone));
   },
 
-  tent(b) {
-    b.cyl(3.6, 0, 5.6, 7, K.tan);
-    b.at(0, 0, 1.9, () => b.cyl(1.5, 0, 3.2, 5, K.dark));
-    b.beam(-0.5, 5, 0, 0.6, 6.6, 0, 0.2, K.wood);
-    b.beam(0.5, 5, 0, -0.6, 6.6, 0, 0.2, K.wood);
+  tent(b, v) {
+    const stripe = v < 0.5 ? KX.tanL : K.cream;
+    b.lathe([[3.7, 0], [3.0, 1.5], [2.1, 3], [1.1, 4.5], [0.3, 5.6]], 9, [K.tan, stripe, K.tan, stripe, K.woodD], false);
+    b.at(0, 0.2, 2.5, () => b.egg(1.25, 2.7, 1.1, K.dark));
+    b.tube(-0.2, 5.2, 0, 0.7, 6.9, 0.2, 0.12, 0.09, 5, K.wood);
+    b.tube(0.2, 5.2, 0, -0.7, 6.9, -0.2, 0.12, 0.09, 5, K.wood);
+    b.tube(0, 5.2, 0.2, 0.1, 6.8, -0.7, 0.12, 0.09, 5, K.wood);
+    // 压帐篷的石头
+    b.at(-3.4, 0.2, 1.4, () => b.egg(0.6, 0.45, 0.5, K.rockL));
+    b.at(3.3, 0.2, -1.6, () => b.egg(0.55, 0.4, 0.6, K.rock));
   },
 
   hut(b, v) {
-    b.cyl(3.3, 3.1, 3, 8, K.wall);
-    b.at(0, 2.8, 0, () => b.cyl(4.3, 0, 3.6, 8, v < 0.5 ? K.thatch : K.straw));
-    b.at(0, 0, 3, () => b.box(1.3, 2.1, 0.5, K.woodD));
+    b.lathe([[3.2, 0], [3.45, 1.4], [3.2, 3.1]], 10, K.wall, false);
+    coneRoof(b, 2.9, 4.5, 3.8, v < 0.5 ? K.thatch : K.straw, v < 0.5 ? KX.thatchD : KX.strawL);
+    b.at(0, 6.7, 0, () => b.egg(0.45, 0.45, 0.45, K.woodD));
+    door(b, 0, 3.25, 0.75, 2.2);
+    winSide(b, 3.35, 1.7, 0.2, 0.5, K.dark);
+    // 门口的陶罐
+    b.at(1.9, 0, 3.4, () => b.lathe([[0.35, 0.2], [0.6, 0.7], [0.4, 1.2], [0.5, 1.4]], 7, K.brick));
   },
 
   house(b, v) {
-    b.box(6, 3.8, 5, pickV(HOUSE_WALLS, v));
-    b.at(0, 3.8, 0, () => b.roof(6.9, 2.8, 5.7, pickV(ROOFS, (v * 7.3) % 1)));
-    b.at(-1.3, 0, 2.5, () => b.box(1.2, 2.2, 0.3, K.woodD));
-    b.at(1.4, 1.5, 2.5, () => b.box(1.3, 1.2, 0.25, K.skyBlue));
-    b.at(1.8, 4.3, -1, () => b.box(0.9, 2.4, 0.9, K.stone));
+    const wall = pickV(HOUSE_WALLS, v);
+    const roof = pickV(ROOFS, (v * 7.3) % 1);
+    b.rbox(6, 3.9, 5, 0.9, wall);
+    b.at(0, 3.5, 0, () => b.vault(7.3, 3.1, 6.1, roof, 1.35, 6));
+    door(b, -1.3, 2.5, 0.7, 2.3);
+    b.at(-0.95, 1.25, 2.72, () => b.egg(0.12, 0.12, 0.12, K.gold));
+    win(b, 1.4, 2.05, 2.5, 0.62);
+    win(b, 0, 2.1, -2.5, 0.62, K.lit, true);
+    b.at(0, 5.2, 3.0, () => b.egg(0.45, 0.45, 0.1, KX.frame));
+    chimney(b, 1.9, 4.4, 7.1, -1.1);
+    flowers(b, 1.4, 3.1, v);
+    if (v > 0.5) flowers(b, -2.6, 3, (v * 3.7) % 1);
   },
 
   townhouse(b, v, era) {
     const h = 8 + Math.floor(v * 3) * 2.4;
-    b.box(5.6, h, 5.4, pickV(TOWN, v));
-    b.at(0, h, 0, () => b.box(6.2, 0.5, 6, K.iron));
+    const col = pickV(TOWN, v);
+    b.rbox(5.6, h, 5.4, 0.85, col);
     let row = 0;
-    for (let y = 2.5; y + 1.6 < h; y += 2.4, row++) {
+    for (let y = 2.9; y + 1.2 < h; y += 2.4, row++) {
       for (const x of [-1.4, 1.4]) {
         const lit = (Math.floor(v * 97) + row * 3 + (x > 0 ? 1 : 0)) % 3 !== 0;
-        b.at(x, y, 2.7, () => b.box(1.2, 1.3, 0.2, lit ? K.lit : K.skyBlue, 1, lit));
-        b.at(x, y, -2.7, () => b.box(1.2, 1.3, 0.2, lit ? K.skyBlue : K.lit, 1, !lit));
+        b.at(x, y, 2.7, () => b.egg(0.62, 0.78, 0.14, lit ? K.lit : K.skyBlue, 0, lit));
+        b.at(x, y, -2.7, () => b.egg(0.62, 0.78, 0.14, lit ? K.skyBlue : K.lit, 0, !lit));
       }
-      b.at(2.8, y, 0, () => b.box(0.2, 1.3, 1.5, K.skyBlue));
-      b.at(-2.8, y, 0, () => b.box(0.2, 1.3, 1.5, K.skyBlue));
+      winSide(b, 2.8, y, 0, 0.72);
+      winSide(b, -2.8, y, 0, 0.72);
     }
-    b.at(0, 0, 2.7, () => b.box(1.3, 2.1, 0.25, K.woodD));
+    door(b, 0, 2.7, 0.75, 2.3);
+    b.at(0, 2.55, 2.95, () => b.egg(1.5, 0.3, 0.6, pickV(ROOFS, (v * 5.1) % 1))); // 门上的雨棚
+    if ((v * 13) % 1 < 0.5) {
+      // 折线屋顶
+      b.at(0, h - 0.2, 0, () => b.rbox(6, 2.2, 5.8, 1.2, K.slate, 0.62, 0.5));
+    } else {
+      // 平顶 + 屋顶花园
+      b.at(0, h - 0.1, 0, () => b.rbox(6.1, 0.7, 5.9, 0.9, K.iron));
+      b.at(-1.3, h + 0.9, -0.9, () => b.egg(1.1, 0.8, 1, K.greenL));
+      b.at(-0.3, h + 0.8, -1.5, () => b.egg(0.8, 0.6, 0.8, K.green));
+      b.at(1.5, h + 0.55, 1.2, () => b.lathe([[0.5, 0], [0.62, 0.4], [0.55, 1.1]], 7, K.woodD));
+    }
     if (era >= 8) {
-      b.beam(1.5, h + 0.5, 1, 1.5, h + 3.4, 1, 0.16, K.iron);
-      b.beam(0.7, h + 2.8, 1, 2.3, h + 2.8, 1, 0.14, K.iron);
-      b.beam(1, h + 2.1, 1, 2, h + 2.1, 1, 0.14, K.iron);
+      const ax = 1.5, ay = h + ((v * 13) % 1 < 0.5 ? 1.9 : 0.6);
+      b.tube(ax, ay, 1, ax, ay + 3, 1, 0.09, 0.07, 5, K.iron);
+      b.tube(ax - 0.8, ay + 2.4, 1, ax + 0.8, ay + 2.4, 1, 0.06, 0.06, 4, K.iron);
+      b.tube(ax - 0.5, ay + 1.8, 1, ax + 0.5, ay + 1.8, 1, 0.06, 0.06, 4, K.iron);
     }
   },
 
   tower(b, v) {
     const h = 15 + Math.floor(v * 3) * 4;
-    b.box(6.2, h, 6.2, K.glass);
-    let i = 0;
-    for (let y = 2.2; y < h - 1; y += 2.6, i++) {
-      const lit = (Math.floor(v * 50) + i) % 3 === 0;
-      b.at(0, y, 0, () => b.box(6.5, 0.9, 6.5, lit ? K.lit : K.white, 1, lit));
+    if ((v * 11) % 1 < 0.5) {
+      // 圆塔：一圈一圈的玻璃和楼板
+      const prof = [[3.3, 0]];
+      const cols = [K.glassD];
+      const n = h > 16 ? 4 : 3;
+      for (let i = 0; i < n; i++) {
+        const y = 2.6 + (i * (h - 5.4)) / (n - 1);
+        const r = 3.3 - y * 0.012;
+        const band = (Math.floor(v * 50) + i) % 2 === 0 ? K.lit : K.white;
+        prof.push([r, y], [r + 0.16, y], [r + 0.16, y + 0.7], [r, y + 0.7]);
+        cols.push(K.glass, band, band, K.glass);
+      }
+      prof.push([3.0, h]);
+      cols.push(K.glass);
+      b.lathe(prof, 12, cols, true);
+      b.at(0, h, 0, () => b.egg(2.6, 1.5, 2.6, K.glassD, 1));
+    } else {
+      b.rbox(6.2, h, 6.2, 1.5, K.glass);
+      let i = 0;
+      for (let y = 2.6; y < h - 1.4; y += 3.4, i++) {
+        const lit = (Math.floor(v * 50) + i) % 3 === 0;
+        b.at(0, y, 0, () => b.rbox(6.5, 0.8, 6.5, 1.65, lit ? K.lit : K.white, 1, 0.2, lit));
+      }
+      b.at(0, h - 0.1, 0, () => b.rbox(4.4, 1.7, 4.4, 1.2, K.glassD));
     }
-    b.at(0, h, 0, () => b.box(4, 1.6, 4, K.glassD));
-    b.beam(0, h + 1.6, 0, 0, h + 4.6, 0, 0.18, K.iron);
+    b.tube(0, h + 1.3, 0, 0, h + 4.6, 0, 0.14, 0.08, 5, K.iron);
+    b.at(0, h + 4.6, 0, () => b.egg(0.22, 0.22, 0.22, K.flagRed, 0, true));
+    door(b, 0, 3.15, 0.9, 2.4, K.glassD);
   },
 
   bush(b) {
-    b.at(-0.9, 1, 0, () => b.ball(1.5, K.greenD, 0));
-    b.at(0.9, 1.2, 0.4, () => b.ball(1.7, K.greenL, 0));
-    for (const [x, y, z] of [[-0.6, 2.1, 0.9], [1.4, 2.5, 1], [0.4, 1.4, 1.9], [-1.7, 1.2, 0.8]]) {
-      b.at(x, y, z, () => b.box(0.42, 0.42, 0.42, K.berry));
+    b.at(-0.9, 0.9, 0, () => b.egg(1.5, 1.25, 1.4, K.greenD));
+    b.at(0.9, 1.1, 0.4, () => b.egg(1.7, 1.4, 1.5, K.greenL));
+    b.at(0, 1.5, -0.7, () => b.egg(1.3, 1.1, 1.2, K.green));
+    for (const [x, y, z] of [[-0.6, 1.9, 0.9], [1.4, 2.2, 1], [0.4, 1.3, 1.9], [-1.7, 1.1, 0.8], [1.9, 1.2, -0.2], [0.2, 2.4, -0.2]]) {
+      b.at(x, y, z, () => b.egg(0.26, 0.26, 0.26, K.berry));
     }
   },
 
   field(b) {
-    b.box(11.5, 0.22, 9.5, K.soil);
+    b.rbox(11.5, 0.3, 9.5, 1.4, K.soil, 1, 0.15);
+    for (let x = -4.4; x <= 4.4; x += 2.2) b.at(x, 0.26, 0, () => b.egg(0.55, 0.16, 4.1, K.woodD)); // 垄
     let i = 0;
     for (let x = -4.4; x <= 4.4; x += 2.2) {
       for (let z = -3.6; z <= 3.6; z += 1.8, i++) {
-        const h = 1 + ((i * 37) % 7) * 0.09;
-        b.at(x, 0.22, z, () => b.cyl(0.36, 0, h, 4, i % 3 ? K.greenL : K.gold));
+        const h = 0.55 + ((i * 37) % 7) * 0.05;
+        const ripe = i % 3 === 0;
+        b.at(x, 0.3 + h * 0.8, z, () => b.egg(0.36, h, 0.36, ripe ? K.gold : K.greenL));
       }
     }
+    // 稻草人
+    b.tube(4.9, 0, -4, 4.9, 2.6, -4, 0.1, 0.1, 5, K.wood);
+    b.tube(4.0, 1.9, -4, 5.8, 1.9, -4, 0.09, 0.09, 5, K.wood);
+    b.at(4.9, 2.8, -4, () => b.egg(0.42, 0.42, 0.42, K.sandL));
+    b.at(4.9, 3.1, -4, () => b.lathe([[0.75, 0], [0.4, 0.12], [0.2, 0.6], [0, 0.7]], 7, K.straw));
   },
 
   windmill(b) {
-    b.box(3.6, 9, 3.6, K.cream, 0.66);
-    b.at(0, 9, 0, () => b.cyl(2, 0, 2.2, 6, K.red));
-    b.at(0, 0, 1.8, () => b.box(1.1, 2, 0.3, K.wood));
-    b.beam(0, 8.2, 1.1, 0, 8.2, 2.1, 0.5, K.woodD);
+    b.lathe([[2.35, 0], [2.0, 4.5], [1.65, 8.8], [1.8, 9.1]], 10, [K.cream, K.cream, K.cream, K.tan], false);
+    b.lathe([[2.05, 8.95], [1.75, 10.2], [0.95, 11.1], [0, 11.4]], 10, K.red, false);
+    door(b, 0, 2.3, 0.7, 2.2, K.wood);
+    win(b, 0, 5.2, 2.0, 0.42, K.dark);
+    b.tube(0, 8.05, 1.2, 0, 7.95, 2.25, 0.32, 0.26, 7, K.woodD);
   },
 
   flint(b) {
-    b.at(-1, 0.5, 0, () => {
-      b.scale(1, 0.8, 1);
-      b.ball(1.4, K.rockL, 0);
-    });
-    b.at(1, 0.7, 0.5, () => {
-      b.scale(1.1, 0.75, 0.9);
-      b.ball(1.6, K.rock, 0);
-    });
-    b.at(0.3, 0.3, -1.2, () => b.ball(0.9, K.rockD, 0));
+    b.at(-1, 0.45, 0, () => b.egg(1.4, 1.05, 1.3, K.rockL));
+    b.at(1, 0.6, 0.5, () => b.egg(1.7, 1.15, 1.4, K.rock));
+    b.at(0.3, 0.3, -1.2, () => b.egg(0.95, 0.7, 0.9, K.rockD));
+    b.at(0.9, 1.5, 0.4, () => b.egg(0.9, 0.35, 0.8, K.rockL));
+    // 敲下来的燧石片
+    for (const [x, z, a] of [[-1.9, 1.3, 0.4], [-0.4, 1.8, 1.9], [2.2, -0.9, 4]]) {
+      b.at(x, 0.2, z, () => {
+        b.rotY(a);
+        b.cyl(0.32, 0, 0.75, 3, K.dark);
+      });
+    }
   },
 
   campfire(b) {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU;
-      b.at(Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15, () => b.box(0.55, 0.35, 0.55, K.rock));
+      b.at(Math.cos(a) * 1.15, 0.2, Math.sin(a) * 1.15, () => b.egg(0.42, 0.3, 0.38, i % 2 ? K.rock : K.rockL));
     }
-    b.beam(-0.9, 0.2, -0.3, 0.9, 0.5, 0.3, 0.3, K.woodD);
-    b.beam(-0.3, 0.2, 0.9, 0.3, 0.5, -0.9, 0.3, K.wood);
+    b.tube(-0.95, 0.3, -0.3, 0.95, 0.6, 0.3, 0.2, 0.17, 6, K.woodD);
+    b.tube(-0.3, 0.3, 0.95, 0.3, 0.6, -0.95, 0.2, 0.17, 6, K.wood);
+    b.tube(-0.7, 0.3, 0.7, 0.6, 0.65, -0.5, 0.17, 0.15, 6, K.woodD);
   },
 
   forge(b) {
-    b.box(6, 3.6, 5, K.stone);
-    b.at(0, 3.6, 0, () => b.box(6.6, 0.5, 5.6, K.stoneD));
-    b.at(1.8, 3.9, -1.2, () => b.box(1.4, 3.6, 1.4, K.stoneD));
-    b.at(-0.8, 0, 2.5, () => b.box(2, 2.2, 0.3, K.dark));
-    b.at(-4, 0, 2.6, () => b.box(0.6, 0.9, 0.6, K.dark));
-    b.at(-4, 0.9, 2.6, () => b.box(1.5, 0.5, 0.7, K.iron));
+    b.rbox(6, 3.7, 5, 0.9, K.stone);
+    b.at(0, 3.4, 0, () => b.vault(6.9, 1.5, 5.9, K.stoneD, 2, 6));
+    chimney(b, 1.8, 3.9, 7.5, -1.2, 0.8, K.stoneD, K.iron);
+    b.at(-0.8, 0.2, 2.5, () => b.egg(1.15, 2.3, 0.25, K.dark));
+    // 铁砧
+    b.tube(-4, 0, 2.6, -4, 0.95, 2.6, 0.38, 0.26, 7, K.dark);
+    b.at(-4, 0.9, 2.6, () => b.rbox(1.6, 0.5, 0.7, 0.22, K.iron));
+    // 水桶
+    b.at(2.2, 0, 3.1, () => b.lathe([[0.5, 0.2], [0.68, 0.7], [0.62, 1.25]], 8, [K.wood, K.woodD, K.wood]));
+    b.at(2.2, 1.2, 3.1, () => b.egg(0.52, 0.06, 0.52, K.skyBlue));
   },
 
   factory(b) {
-    b.box(11, 5.2, 7, K.brick);
-    for (const x of [-3.65, 0, 3.65]) b.at(x, 5.2, 0, () => b.roof(3.65, 1.8, 7, K.brickD));
-    b.at(-4.2, 5, -1.5, () => b.cyl(0.9, 0.7, 7, 8, K.stoneD));
-    b.at(-4.2, 12, -1.5, () => b.cyl(0.95, 0.95, 0.5, 8, K.iron));
-    for (const x of [-3.7, -0.9]) b.at(x, 1.8, 3.5, () => b.box(1.9, 1.6, 0.2, K.lit, 1, true));
-    b.at(3, 0, 3.5, () => b.box(2.4, 3, 0.25, K.woodD));
+    b.rbox(11, 5.3, 7, 0.9, K.brick);
+    for (const x of [-3.65, 0, 3.65]) b.at(x, 5, 0, () => b.vault(3.75, 2, 7.1, K.brickD, 1.25, 5));
+    b.at(-4.2, 0, -1.5, () => b.lathe([[1.1, 4.8], [0.95, 7.2], [0.95, 7.2], [0.9, 8.4], [0.9, 8.4], [0.8, 11.9], [0.98, 12.2]], 9,
+      [K.stoneD, K.stoneD, K.white, K.white, K.stoneD, K.stoneD, K.iron], false));
+    for (const x of [-3.7, -1.2]) win(b, x, 2.5, 3.5, 0.8, K.lit, true);
+    b.at(3, 0.2, 3.5, () => b.egg(1.45, 3, 0.25, K.woodD));
+    // 墙上的管子
+    b.tube(5.55, 1, -2.4, 5.55, 4.2, -2.4, 0.22, 0.22, 6, K.iron);
+    b.tube(5.55, 4.2, -2.4, 5.55, 4.2, 2, 0.22, 0.22, 6, K.iron);
+    b.at(5.55, 4.2, -2.4, () => b.egg(0.3, 0.3, 0.3, K.iron));
   },
 
   stone(b) {
-    b.box(1.9, 6.5, 1.4, K.rockL, 0.75);
+    b.rbox(1.9, 6.6, 1.4, 0.65, K.rockL, 0.72, 0.6);
     b.at(-2.3, 0, 0.6, () => {
       b.rotY(0.4);
-      b.box(1.5, 4, 1.2, K.rock, 0.8);
+      b.rbox(1.5, 4.1, 1.2, 0.55, K.rock, 0.78, 0.5);
     });
-    b.at(2.2, 0, -0.5, () => b.box(1.4, 3, 1.2, K.rockD, 0.8));
+    b.at(2.2, 0, -0.5, () => {
+      b.rotY(-0.3);
+      b.rbox(1.4, 3.1, 1.2, 0.55, K.rockD, 0.8, 0.5);
+    });
+    b.at(0, 4.6, 0.62, () => b.egg(0.42, 0.42, 0.1, K.rockD)); // 刻的圆圈
+    b.at(0, 3.3, 0.68, () => b.egg(0.26, 0.26, 0.1, K.rockD));
+    b.at(-0.6, 0.25, 1.6, () => b.egg(0.8, 0.3, 0.6, KX.moss));
+    b.at(1.2, 0.2, 1.2, () => b.egg(0.5, 0.35, 0.45, K.rockL));
   },
 
   totem(b) {
-    b.box(1.9, 2.3, 1.9, K.red);
-    b.at(0, 2.3, 0, () => b.box(1.9, 2.1, 1.9, K.totemY));
-    b.at(0, 4.4, 0, () => b.box(1.9, 2.1, 1.9, K.totemT));
-    b.at(0, 4.9, 0, () => b.box(5, 0.9, 0.5, K.totemY));
-    for (const y of [5.4, 3.2]) {
-      for (const x of [-0.45, 0.45]) b.at(x, y, 0.96, () => b.box(0.35, 0.35, 0.1, K.dark));
+    b.lathe([[1.0, 0], [1.1, 0.5], [1.05, 2.1], [0.9, 2.3]], 9, K.red);
+    b.at(0, 2.3, 0, () => b.lathe([[0.9, 0], [1.08, 0.3], [1.05, 1.9], [0.9, 2.1]], 9, K.totemY));
+    b.at(0, 4.4, 0, () => b.lathe([[0.9, 0], [1.08, 0.3], [1.02, 1.8], [0.7, 2.15]], 9, K.totemT));
+    // 翅膀
+    b.at(-1.9, 5.4, 0, () => {
+      b.rotZ(0.25);
+      b.egg(1.5, 0.45, 0.28, K.totemY);
+    });
+    b.at(1.9, 5.4, 0, () => {
+      b.rotZ(-0.25);
+      b.egg(1.5, 0.45, 0.28, K.totemY);
+    });
+    // 两张脸
+    for (const y of [5.5, 3.4]) {
+      for (const x of [-0.42, 0.42]) {
+        b.at(x, y, 0.98, () => b.egg(0.3, 0.3, 0.12, K.white));
+        b.at(x, y, 1.06, () => b.egg(0.14, 0.14, 0.08, K.dark, 0, true));
+      }
     }
-    b.at(0, 6.5, 0, () => b.cyl(0.9, 0, 1.4, 4, K.red));
+    b.at(0, 4.95, 1.05, () => {
+      b.rotX(PI / 2);
+      b.cyl(0.26, 0, 0.7, 5, K.orange);
+    });
+    b.at(0, 2.85, 1.0, () => b.egg(0.5, 0.14, 0.12, K.dark, 0, true));
+    b.at(0, 1.2, 1.02, () => b.egg(0.4, 0.4, 0.1, K.totemY));
+    b.at(0, 6.45, 0, () => b.lathe([[0.75, 0], [0.5, 0.5], [0, 1.5]], 7, K.red, false));
   },
 
   granary(b) {
-    for (const x of [-1.5, 1.5]) for (const z of [-1.5, 1.5]) b.beam(x, 0, z, x, 1.5, z, 0.36, K.wood);
-    b.at(0, 1.4, 0, () => b.cyl(2.6, 2.6, 3.6, 8, C('#e0b877')));
-    b.at(0, 5, 0, () => b.cyl(3.1, 0, 2.6, 8, K.thatch));
-    b.at(0, 2, 2.5, () => b.box(1, 1.6, 0.3, K.wood));
+    for (const x of [-1.5, 1.5]) for (const z of [-1.5, 1.5]) b.tube(x, 0, z, x * 0.9, 1.6, z * 0.9, 0.24, 0.2, 6, K.wood);
+    b.lathe([[2.3, 1.4], [2.8, 2.6], [2.75, 4.1], [2.35, 5.1]], 10, [C('#d1a765'), C('#e0b877'), C('#e0b877'), C('#d1a765')], false, true);
+    coneRoof(b, 5, 3.3, 2.7, K.thatch, KX.thatchD);
+    b.at(0, 2.9, 2.75, () => b.egg(0.55, 0.85, 0.18, K.woodD));
+    // 梯子
+    b.tube(-0.4, 0, 3.6, -0.4, 2.3, 2.85, 0.07, 0.07, 4, K.woodD);
+    b.tube(0.4, 0, 3.6, 0.4, 2.3, 2.85, 0.07, 0.07, 4, K.woodD);
+    for (const k of [0.25, 0.5, 0.75]) b.tube(-0.4, 2.3 * k, 3.6 - 0.75 * k, 0.4, 2.3 * k, 3.6 - 0.75 * k, 0.06, 0.06, 4, K.woodD);
   },
 
   ziggurat(b) {
-    b.box(12, 3, 12, K.sand);
-    b.at(0, 3, 0, () => b.box(8.6, 2.8, 8.6, K.sandD));
-    b.at(0, 5.8, 0, () => b.box(5.2, 2.6, 5.2, K.sandDD));
-    b.at(0, 0, 4.8, () => b.box(2.4, 3.05, 3, K.sandL));
-    b.at(0, 3, 3.3, () => b.box(2.4, 2.85, 2.6, K.sandL));
-    b.at(0, 5.8, 2, () => b.box(2.4, 2.65, 1.6, K.sandL));
-    b.at(0, 8.4, 0, () => b.box(1.8, 1.1, 1.8, K.coral));
+    b.rbox(12, 3.1, 12, 1, K.sand, 0.94, 0.4);
+    b.at(0, 3, 0, () => b.rbox(8.6, 2.9, 8.6, 0.9, K.sandD, 0.94, 0.4));
+    b.at(0, 5.8, 0, () => b.rbox(5.2, 2.7, 5.2, 0.8, K.sandDD, 0.94, 0.4));
+    b.at(0, 0, 4.8, () => b.rbox(2.4, 3.1, 3, 0.3, K.sandL, 1, 0.15));
+    b.at(0, 3, 3.3, () => b.rbox(2.4, 2.9, 2.6, 0.3, K.sandL, 1, 0.15));
+    b.at(0, 5.8, 2, () => b.rbox(2.4, 2.7, 1.6, 0.3, K.sandL, 1, 0.15));
+    b.at(0, 8.4, 0, () => b.lathe([[0.95, 0], [1.05, 0.5], [0.8, 1.0], [1.0, 1.2]], 8, K.coral));
+    // 每层角上的小金球
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      b.at(sx * 5.1, 3.3, sz * 5.1, () => b.egg(0.4, 0.4, 0.4, K.gold));
+      b.at(sx * 3.5, 6.1, sz * 3.5, () => b.egg(0.32, 0.32, 0.32, K.gold));
+    }
   },
 
   temple(b) {
-    b.box(12.5, 0.9, 8.5, K.marbleD);
+    b.rbox(12.5, 1, 8.5, 0.5, K.marbleD, 1, 0.2);
     for (const x of [-5, -1.7, 1.7, 5]) {
-      for (const z of [3.4, -3.4]) b.at(x, 0.9, z, () => b.cyl(0.6, 0.55, 4.8, 6, K.marble));
+      for (const z of [3.4, -3.4]) {
+        b.at(x, 0.9, z, () => b.lathe([[0.7, 0], [0.52, 0.35], [0.56, 2.4], [0.48, 4.4], [0.68, 4.8]], 7, K.marble, false));
+      }
     }
-    b.at(0, 0.9, 0, () => b.box(7.4, 4.8, 4.8, C('#ece4d2')));
-    b.at(0, 5.7, 0, () => b.box(12.5, 0.8, 8.5, K.marbleD));
-    b.at(0, 6.5, 0, () => b.roof(12.5, 2.4, 8.5, K.marble));
-    b.at(0, 7.4, 4.3, () => b.ball(0.5, K.gold, 0));
+    b.at(0, 0.9, 0, () => b.rbox(7.4, 4.8, 4.8, 0.6, C('#ece4d2')));
+    b.at(0, 5.6, 0, () => b.rbox(12.5, 0.9, 8.5, 0.4, K.marbleD, 1, 0.2));
+    b.at(0, 6.4, 0, () => b.vault(12.5, 2.5, 8.5, K.marble, 1.15, 6));
+    b.at(0, 7.3, 4.3, () => b.egg(0.55, 0.55, 0.3, K.gold));
+    b.at(0, 1.1, 2.45, () => b.egg(0.95, 2.6, 0.2, C('#7a6b9a')));
+    b.at(0, 9, 0, () => b.egg(0.4, 0.4, 0.4, K.gold));
   },
 
   castle(b) {
-    b.box(4.6, 8, 4.6, K.castle);
-    b.at(0, 8, 0, () => {
-      b.rotY(PI / 4);
-      b.cyl(3.8, 0, 3, 4, K.red);
-    });
-    for (const z of [5, -5]) b.at(0, 0, z, () => b.box(10, 4.2, 0.9, K.castleD));
-    for (const x of [5, -5]) b.at(x, 0, 0, () => b.box(0.9, 4.2, 10, K.castleD));
+    b.rbox(4.6, 8, 4.6, 0.9, K.castle);
+    b.at(0, 7.6, 0, () => b.rbox(5.2, 1, 5.2, 0.9, K.castleD, 1, 0.25));
+    coneRoof(b, 8.6, 3, 2.6, K.red);
+    win(b, 0, 5.4, 2.3, 0.5, K.dark);
+    for (const z of [5, -5]) b.at(0, 0, z, () => b.rbox(10, 4.3, 1, 0.35, K.castleD, 1, 0.2));
+    for (const x of [5, -5]) b.at(x, 0, 0, () => b.rbox(1, 4.3, 10, 0.35, K.castleD, 1, 0.2));
+    // 城垛
+    for (const k of [-3, -1, 1, 3]) {
+      b.at(k, 4.2, 5, () => b.rbox(0.9, 0.8, 1.05, 0.25, K.castle));
+      b.at(k, 4.2, -5, () => b.rbox(0.9, 0.8, 1.05, 0.25, K.castle));
+      b.at(5, 4.2, k, () => b.rbox(1.05, 0.8, 0.9, 0.25, K.castle));
+      b.at(-5, 4.2, k, () => b.rbox(1.05, 0.8, 0.9, 0.25, K.castle));
+    }
     for (const x of [5, -5]) {
       for (const z of [5, -5]) {
-        b.at(x, 0, z, () => b.cyl(1.4, 1.4, 6.4, 8, K.castle));
-        b.at(x, 6.4, z, () => b.cyl(1.8, 0, 2.3, 8, K.slate));
+        b.at(x, 0, z, () => b.lathe([[1.5, 0], [1.4, 5.9], [1.75, 6.3], [1.75, 6.6]], 9, K.castle, false));
+        b.at(x, 0, z, () => coneRoof(b, 6.5, 1.95, 2.4, K.slate, KX.slateD));
       }
     }
-    b.at(0, 0, 5.5, () => b.box(2.2, 3, 0.2, K.dark));
-    b.beam(0, 11, 0, 0, 13.2, 0, 0.16, K.iron);
+    b.at(0, 0.2, 5.5, () => b.egg(1.15, 3, 0.25, K.dark));
+    b.tube(0, 11, 0, 0, 13.3, 0, 0.09, 0.07, 5, K.iron);
+    b.at(0, 13.3, 0, () => b.egg(0.16, 0.16, 0.16, K.gold));
   },
 
   observatory(b) {
-    b.cyl(3.6, 3.6, 3.4, 10, C('#ece6f5'));
-    b.at(0, 3.4, 0, () => b.ball(3.6, K.glass, 1));
-    b.beam(0, 4.6, 1, 0, 7.6, 3.4, 0.8, K.iron);
-    b.beam(0, 7.4, 3.25, 0, 7.9, 3.65, 1, K.gold);
-    b.at(0, 0, 3.5, () => b.box(1.2, 2.1, 0.3, C('#7a6b9a')));
+    b.lathe([[3.75, 0], [3.6, 0.6], [3.6, 3.2], [3.75, 3.5]], 12, [C('#d9d2e6'), C('#ece6f5'), C('#ece6f5'), C('#d9d2e6')], false);
+    b.at(0, 3.4, 0, () => b.egg(3.6, 3.6, 3.6, K.glass, 1));
+    b.tube(0, 4.6, 1, 0, 7.6, 3.4, 0.62, 0.72, 9, K.iron);
+    b.tube(0, 7.45, 3.28, 0, 7.9, 3.64, 0.8, 0.8, 9, K.gold);
+    b.at(0, 7.85, 3.6, () => {
+      b.rotX(0.67);
+      b.egg(0.68, 0.1, 0.68, K.skyBlue, 0, true);
+    });
+    door(b, 0, 3.6, 0.75, 2.2, C('#7a6b9a'));
+    winSide(b, 3.62, 1.9, 0, 0.5);
+    winSide(b, -3.62, 1.9, 0, 0.5);
   },
 
   clocktower(b) {
-    b.box(3.4, 12, 3.4, C('#d9c7a3'));
-    b.at(0, 7.5, 0, () => b.box(3.9, 0.5, 3.9, C('#b9a47c')));
-    b.at(0, 12, 0, () => {
-      b.rotY(PI / 4);
-      b.cyl(3, 0, 3.2, 4, K.slate);
-    });
+    b.rbox(3.4, 12, 3.4, 0.7, C('#d9c7a3'));
+    b.at(0, 7.3, 0, () => b.rbox(3.95, 0.6, 3.95, 0.7, C('#b9a47c'), 1, 0.2));
+    b.at(0, 11.6, 0, () => b.rbox(3.95, 0.6, 3.95, 0.7, C('#b9a47c'), 1, 0.2));
+    coneRoof(b, 12.2, 2.7, 3.2, K.slate, KX.slateD);
+    b.at(0, 15.4, 0, () => b.egg(0.3, 0.3, 0.3, K.gold));
     for (let i = 0; i < 4; i++) {
       b.push();
       b.rotY((i * PI) / 2);
-      b.at(0, 8.85, 1.72, () => b.box(1.9, 1.9, 0.15, K.cream));
-      b.at(0, 9.75, 1.82, () => b.box(0.2, 0.85, 0.08, K.dark));
-      b.beam(0, 9.8, 1.86, 0.55, 9.8, 1.86, 0.18, K.dark);
+      b.at(0, 9.75, 1.72, () => b.egg(1.1, 1.1, 0.12, C('#b9a47c')));
+      b.at(0, 9.75, 1.8, () => b.egg(0.92, 0.92, 0.1, K.cream, 0, true));
+      b.beam(0, 9.75, 1.92, 0, 10.5, 1.92, 0.14, K.dark, true);
+      b.beam(0, 9.75, 1.92, 0.5, 9.75, 1.92, 0.14, K.dark, true);
       b.pop();
     }
-    b.at(0, 0, 1.7, () => b.box(1.2, 2.1, 0.25, K.woodD));
+    door(b, 0, 1.7, 0.7, 2.2);
+    win(b, 0, 5, 1.7, 0.42, K.dark);
   },
 
   radiotower(b) {
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.beam(sx * 2.2, 0, sz * 2.2, sx * 0.25, 15, sz * 0.25, 0.36, K.flagRed);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.tube(sx * 2.2, 0, sz * 2.2, sx * 0.25, 15, sz * 0.25, 0.22, 0.14, 6, K.flagRed);
     for (const y of [4, 8, 12]) {
       const hw = 2.2 - (1.95 * y) / 15;
-      b.beam(-hw, y, -hw, hw, y, -hw, 0.24, K.cream);
-      b.beam(hw, y, -hw, hw, y, hw, 0.24, K.cream);
-      b.beam(hw, y, hw, -hw, y, hw, 0.24, K.cream);
-      b.beam(-hw, y, hw, -hw, y, -hw, 0.24, K.cream);
+      b.tube(-hw, y, -hw, hw, y, -hw, 0.12, 0.12, 5, K.cream);
+      b.tube(hw, y, -hw, hw, y, hw, 0.12, 0.12, 5, K.cream);
+      b.tube(hw, y, hw, -hw, y, hw, 0.12, 0.12, 5, K.cream);
+      b.tube(-hw, y, hw, -hw, y, -hw, 0.12, 0.12, 5, K.cream);
     }
-    b.beam(0, 15, 0, 0, 18, 0, 0.24, K.cream);
+    b.tube(0, 15, 0, 0, 18, 0, 0.13, 0.08, 5, K.cream);
+    b.at(0, 15, 0, () => b.egg(0.4, 0.3, 0.4, K.flagRed));
+    // 圆盘天线
+    b.at(0.9, 10.2, 0.9, () => {
+      b.rotY(PI / 4);
+      b.rotX(1.1);
+      b.lathe([[0, 0], [0.7, 0.12], [1.1, 0.42]], 9, K.white, false);
+      b.tube(0, 0, 0, 0, 0.7, 0, 0.05, 0.05, 4, K.iron);
+    });
   },
 
   rocket(b) {
-    b.cyl(4.4, 4.4, 0.5, 10, C('#8a8798'));
+    b.lathe([[4.5, 0], [4.45, 0.4], [4.1, 0.55]], 12, [KX.padD, KX.pad, KX.pad]);
     b.at(0.8, 0.5, 0, () => {
-      b.cyl(1.3, 1.3, 7, 8, K.white);
-      b.at(0, 7, 0, () => b.cyl(1.3, 0, 2.4, 8, K.flagRed));
-      b.at(0, 3, 0, () => b.cyl(1.36, 1.36, 0.5, 8, K.flagRed));
+      b.lathe([[0.75, 0], [1.25, 0.7], [1.36, 2.6], [1.36, 2.6], [1.36, 3.2], [1.36, 3.2], [1.3, 5.2], [1.05, 6.9], [1.05, 6.9], [0.55, 8.4], [0, 9.4]], 10,
+        [K.iron, K.white, K.white, K.flagRed, K.flagRed, K.white, K.white, K.white, K.flagRed, K.flagRed, K.flagRed], false);
       for (let i = 0; i < 3; i++) {
         b.push();
-        b.rotY((i / 3) * TAU);
-        b.at(1.7, 0, 0, () => b.box(1.3, 2.2, 0.25, K.flagRed, 0.4));
+        b.rotY((i / 3) * TAU + 0.5);
+        b.at(1.75, 0, 0, () => b.rbox(1.5, 2.6, 0.3, 0.14, K.flagRed, 0.35, 0.1));
         b.pop();
       }
-      b.at(0, 5.3, 1.25, () => b.ball(0.45, K.skyBlue, 0));
+      b.at(0, 5.3, 1.24, () => b.egg(0.55, 0.55, 0.14, K.white));
+      b.at(0, 5.3, 1.32, () => b.egg(0.4, 0.4, 0.12, K.skyBlue));
     });
-    b.beam(-2.2, 0.5, 0, -2.2, 8.5, 0, 0.6, K.coral);
-    b.beam(-2.2, 6, 0, -0.5, 6, 0, 0.35, K.coral);
-    b.beam(-2.2, 3, 0, -0.5, 3, 0, 0.35, K.coral);
+    b.tube(-2.2, 0.5, 0, -2.2, 8.6, 0, 0.3, 0.26, 6, K.coral);
+    b.tube(-2.2, 6, 0, -0.5, 6, 0, 0.18, 0.18, 5, K.coral);
+    b.tube(-2.2, 3, 0, -0.5, 3, 0, 0.18, 0.18, 5, K.coral);
+    b.at(-2.2, 8.6, 0, () => b.egg(0.4, 0.4, 0.4, K.gold));
   },
 };
 
@@ -289,30 +458,35 @@ export function buildBuilding(b, type, v, era) {
 }
 
 // ───── 建筑的动态部分（每帧重画）：火焰、风车叶片、旗子、灯 ─────
+/** 一团火：橙色的火苗，里面一根更高的黄色火芯，会跳、会左右晃 */
 function flame(b, t, s) {
   const f = 1 + Math.sin(t * 9) * 0.12 + Math.sin(t * 15.3) * 0.08;
   b.push();
+  b.rotZ(Math.sin(t * 6.1) * 0.09);
   b.scale(s, s * f, s);
-  b.cyl(0.75, 0, 2, 5, K.orange, true);
-  b.at(0, 0, 0, () => b.cyl(0.42, 0, 2.6, 5, K.gold, true));
+  b.lathe([[0, 0], [0.72, 0.4], [0.6, 1.05], [0.22, 1.75], [0, 2.1]], 7, K.orange, false, false, true);
+  b.lathe([[0, 0.3], [0.36, 0.8], [0.26, 1.7], [0, 2.75]], 6, K.gold, false, false, true);
   b.pop();
 }
 
 const FX = {
   campfire(b, t) {
-    b.at(0, 0.2, 0, () => flame(b, t, 1));
+    b.at(0, 0.3, 0, () => flame(b, t, 1));
   },
   forge(b, t) {
     const f = 0.8 + Math.sin(t * 8) * 0.15;
-    b.at(-0.8, 0, 2.62, () => b.box(1.4, 1.3 * f, 0.12, K.orange, 1, true));
+    b.at(-0.8, 0.2, 2.62, () => b.egg(0.8, 1.5 * f, 0.14, K.orange, 0, true));
+    b.at(-0.8, 0.2, 2.7, () => b.egg(0.45, 0.8 * f, 0.1, K.gold, 0, true));
   },
   windmill(b, t) {
     b.push();
-    b.translate(0, 7.95, 2.1);
+    b.translate(0, 7.95, 2.2);
+    b.egg(0.42, 0.42, 0.3, K.woodD);
     b.rotZ(t * 0.8);
     for (let i = 0; i < 4; i++) {
       b.rotZ(TAU / 4);
-      b.at(0, 0.3, 0, () => b.box(0.9, 5, 0.14, K.white));
+      b.tube(0, 0, 0, 0, 5.3, 0, 0.11, 0.07, 5, K.woodD);
+      b.at(0.5, 1, 0, () => b.box(0.95, 4.2, 0.1, K.white, 0.8));
     }
     b.pop();
   },
@@ -321,14 +495,17 @@ const FX = {
     b.push();
     b.translate(0, 12, 0);
     b.rotY(w);
-    b.at(0.9, 0, 0, () => b.box(1.8, 1.1, 0.1, K.flagRed));
+    b.at(0.55, 0, 0, () => b.box(1.1, 1.1, 0.1, K.flagRed));
+    b.translate(1.1, 0, 0);
+    b.rotY(Math.sin(t * 5 + 1.2) * 0.45);
+    b.at(0.45, 0.1, 0, () => b.box(0.9, 0.9, 0.1, K.flagRed, 0.6));
     b.pop();
   },
   radiotower(b, t) {
-    b.at(0, 18.3, 0, () => b.ball(0.5, Math.sin(t * 4) > 0 ? K.gold : K.flagRed, 0, true));
+    b.at(0, 18.3, 0, () => b.egg(0.5, 0.5, 0.5, Math.sin(t * 4) > 0 ? K.gold : K.flagRed, 0, true));
   },
   ziggurat(b, t) {
-    b.at(0, 9.2, 0, () => flame(b, t, 0.7));
+    b.at(0, 9.4, 0, () => flame(b, t, 0.7));
   },
 };
 
@@ -342,7 +519,7 @@ export function buildingFx(b, type, t) {
 }
 
 /** 哪些建筑会冒烟，以及烟从哪里冒出来 */
-export const SMOKE_AT = { forge: [1.8, 7.4, -1.2], factory: [-4.2, 12.4, -1.5], rocket: [1.6, 0.6, 1] };
+export const SMOKE_AT = { forge: [1.8, 7.6, -1.2], factory: [-4.2, 12.4, -1.5], rocket: [1.6, 0.6, 1] };
 
 export function buildSmoke(b, t, seed) {
   for (let i = 0; i < 3; i++) {
@@ -437,175 +614,280 @@ export function buildDeco(b, d) {
 export const INTERP_COLORS = { tool: C('#5fd4b8'), toy: C('#7cc4ff'), weapon: C('#ff6b6b'), relic: C('#ffd166') };
 
 const BRASS = C('#c9a45c');
+const BRASS_L = C('#e0c36a');
+const ROPE_L = C('#d7b25e');
+const DUCK = C('#ffd84d');
+const DUCK_D = C('#f5c331');
+const SCREEN_B = C('#9fe3ff');
+
+/** 一条折线圆管：pts 是 [x, y, z] 列表，拐弯处补一个小球，看起来是弯的 */
+function pipe(b, pts, r, sides, col, unlit = false) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p = pts[i], q = pts[i + 1];
+    b.tube(p[0], p[1], p[2], q[0], q[1], q[2], r, r, sides, col, unlit);
+    if (i > 0) b.at(p[0], p[1], p[2], () => b.egg(r, r, r, col, 0, unlit));
+  }
+}
+
 const ITEMS = {
   rope(b) {
-    b.cyl(1.3, 1.3, 0.45, 8, K.straw);
-    b.at(0, 0.45, 0, () => b.cyl(1.05, 1.05, 0.4, 8, C('#d7b25e')));
-    b.at(0, 0.85, 0, () => b.cyl(0.75, 0.6, 0.35, 8, K.straw));
-    b.beam(0.6, 1.1, 0, 1.7, 0.2, 0.6, 0.22, K.straw);
+    b.at(0, 0.28, 0, () => b.egg(1.35, 0.3, 1.35, K.straw));
+    b.at(0, 0.68, 0, () => b.egg(1.15, 0.28, 1.15, ROPE_L));
+    b.at(0, 1.04, 0, () => b.egg(0.9, 0.26, 0.9, K.straw));
+    b.at(0, 1.2, 0, () => b.egg(0.45, 0.14, 0.45, K.woodD));
+    pipe(b, [[0.7, 1.15, 0.2], [1.3, 0.95, 0.5], [1.75, 0.35, 0.75], [2.1, 0.2, 0.4]], 0.14, 5, ROPE_L);
+    b.at(2.1, 0.22, 0.4, () => b.egg(0.24, 0.24, 0.24, K.straw));
   },
   ember(b) {
-    b.beam(-0.9, 0.2, -0.3, 0.9, 0.45, 0.3, 0.32, K.woodD);
-    b.beam(-0.3, 0.2, 0.9, 0.3, 0.45, -0.9, 0.32, K.wood);
-    b.at(0, 0.3, 0, () => {
-      b.cyl(0.8, 0, 2.1, 5, K.orange, true);
-      b.cyl(0.45, 0, 2.7, 5, K.gold, true);
+    b.tube(-0.95, 0.25, -0.3, 0.95, 0.5, 0.3, 0.22, 0.18, 6, K.woodD);
+    b.tube(-0.3, 0.25, 0.95, 0.3, 0.5, -0.95, 0.22, 0.18, 6, K.wood);
+    b.at(-0.95, 0.25, -0.3, () => b.egg(0.22, 0.22, 0.22, K.orange, 0, true));
+    b.at(0.3, 0.5, -0.95, () => b.egg(0.18, 0.18, 0.18, K.orange, 0, true));
+    b.at(0, 0.35, 0, () => {
+      b.lathe([[0, 0], [0.75, 0.42], [0.62, 1.05], [0.22, 1.75], [0, 2.1]], 7, K.orange, false, false, true);
+      b.lathe([[0, 0.3], [0.38, 0.8], [0.27, 1.7], [0, 2.7]], 6, K.gold, false, false, true);
     });
   },
   pot(b) {
-    b.cyl(0.7, 1.25, 1, 8, K.brick);
-    b.at(0, 1, 0, () => b.cyl(1.25, 0.8, 0.9, 8, K.brick));
-    b.at(0, 1.9, 0, () => b.cyl(0.95, 0.95, 0.25, 8, K.brickD));
+    b.lathe([[0.55, 0], [1.1, 0.45], [1.3, 1.05], [1.05, 1.65], [0.72, 2.0], [0.95, 2.3]], 10,
+      [K.brickD, K.brick, K.cream, K.brick, K.brick, K.brickD], false);
+    b.at(0, 2.22, 0, () => b.egg(0.82, 0.06, 0.82, K.dark));
+    for (const s of [-1, 1]) pipe(b, [[s * 0.8, 1.95, 0], [s * 1.3, 1.85, 0], [s * 1.35, 1.35, 0], [s * 1.2, 1.2, 0]], 0.1, 5, K.brickD);
   },
   fishhook(b) {
-    b.beam(0, 0.5, 0, 0, 2.7, 0, 0.22, K.iron);
-    b.beam(0, 0.5, 0, 0.8, 0.3, 0, 0.22, K.iron);
-    b.beam(0.8, 0.3, 0, 1.05, 1.2, 0, 0.22, K.iron);
-    b.at(0, 2.8, 0, () => b.ball(0.32, K.iron, 0));
+    const pts = [[0, 2.9, 0], [0, 1.0, 0]];
+    for (let i = 1; i <= 6; i++) {
+      const a = PI + (i / 6) * (PI + 0.5);
+      pts.push([0.62 + Math.cos(a) * 0.62, 1.0 + Math.sin(a) * 0.62, 0]);
+    }
+    pipe(b, pts, 0.15, 6, K.iron);
+    const tip = pts[pts.length - 1];
+    b.tube(tip[0], tip[1], tip[2], tip[0] + 0.1, tip[1] + 0.45, 0, 0.15, 0.02, 5, K.iron);
+    b.tube(tip[0], tip[1] + 0.1, 0, tip[0] - 0.3, tip[1] - 0.1, 0, 0.09, 0.02, 4, K.iron);
+    b.at(0, 3.05, 0, () => b.egg(0.3, 0.3, 0.14, K.iron));
+    b.at(0, 3.05, 0, () => b.egg(0.13, 0.13, 0.16, K.dark));
+    pipe(b, [[0, 3.2, 0], [-0.5, 2.6, 0.2], [-0.9, 1.2, 0.3], [-0.7, 0.2, 0.5]], 0.04, 4, K.cream);
   },
   seeds(b) {
-    b.at(0, 0.9, 0, () => {
-      b.scale(1, 0.85, 0.9);
-      b.ball(1.2, K.tan, 0);
-    });
-    b.at(0, 1.75, 0, () => b.cyl(0.35, 0.65, 0.5, 6, K.thatch));
-    for (const [x, z] of [[1.5, 0.3], [1.2, -0.8], [-1.4, 0.6]]) b.at(x, 0.2, z, () => b.ball(0.22, K.gold, 0));
+    b.lathe([[0.85, 0], [1.25, 0.5], [1.2, 1.2], [0.6, 1.75], [0.45, 1.9], [0.8, 2.3]], 9,
+      [K.tan, K.tan, K.tan, K.tan, K.woodD, K.tan], false);
+    b.at(0, 2.2, 0, () => b.egg(0.6, 0.12, 0.6, K.gold));
+    for (const [x, z] of [[1.5, 0.3], [1.2, -0.8], [-1.4, 0.6], [-1.1, -0.9]]) b.at(x, 0.2, z, () => b.egg(0.24, 0.18, 0.3, K.gold));
+    // 已经冒头的一棵芽
+    b.tube(1.6, 0.1, -0.2, 1.65, 0.8, -0.2, 0.06, 0.05, 4, K.greenL);
+    b.at(1.4, 0.9, -0.2, () => b.egg(0.3, 0.1, 0.18, K.greenL));
+    b.at(1.9, 0.95, -0.2, () => b.egg(0.3, 0.1, 0.18, K.green));
   },
   wheel(b) {
     b.push();
-    b.translate(0, 1.9, 0);
+    b.translate(0, 1.85, 0);
     b.rotX(PI / 2);
-    b.at(0, -0.35, 0, () => b.cyl(1.9, 1.9, 0.7, 10, K.rockL));
-    b.at(0, -0.5, 0, () => b.cyl(0.55, 0.55, 1, 6, K.rockD));
+    b.lathe([[0, -0.3], [1.45, -0.38], [1.9, -0.22], [1.9, 0.22], [1.45, 0.38], [0, 0.3]], 12,
+      [K.rock, K.rockL, K.rockD, K.rockD, K.rockL, K.rock], false);
+    b.egg(0.5, 0.55, 0.5, K.rockD);
+    b.egg(0.22, 0.62, 0.22, K.dark);
     b.pop();
   },
   bronze(b) {
-    b.box(2.4, 0.7, 1.2, C('#c98a4b'), 0.75);
-    b.at(0.2, 0.7, 0.1, () => {
+    b.rbox(2.4, 0.7, 1.2, 0.3, C('#c98a4b'), 0.82, 0.2);
+    b.at(0.2, 0.68, 0.1, () => {
       b.rotY(0.5);
-      b.box(2.2, 0.65, 1.1, C('#dba25e'), 0.75);
+      b.rbox(2.2, 0.68, 1.1, 0.3, C('#dba25e'), 0.82, 0.2);
+    });
+    b.at(-1.6, 0, 0.7, () => {
+      b.rotY(-0.4);
+      b.rbox(1.6, 0.5, 0.9, 0.25, C('#b9793f'), 0.82, 0.18);
     });
   },
   flute(b) {
-    b.beam(-1.4, 0.5, 0, 1.4, 1.7, 0, 0.32, K.sandL);
-    for (const k of [0.25, 0.45, 0.65]) b.at(-1.4 + 2.8 * k, 0.5 + 1.2 * k + 0.2, 0, () => b.box(0.16, 0.08, 0.16, K.dark, 1, true));
+    b.tube(-1.4, 0.5, 0, 1.4, 1.7, 0, 0.3, 0.26, 8, K.sandL);
+    b.at(-1.4, 0.5, 0, () => b.egg(0.3, 0.3, 0.3, K.sandL));
+    b.tube(1.3, 1.66, 0, 1.55, 1.77, 0, 0.3, 0.3, 8, K.woodD);
+    b.at(1.55, 1.77, 0, () => b.egg(0.2, 0.2, 0.2, K.dark));
+    for (const k of [0.2, 0.36, 0.52, 0.68]) b.at(-1.4 + 2.8 * k, 0.5 + 1.2 * k + 0.22, 0.12, () => b.egg(0.11, 0.08, 0.11, K.dark, 0, true));
+    b.tube(-0.9, 0.7, 0, -0.75, 0.77, 0, 0.33, 0.33, 8, K.flagRed);
   },
   alphabet(b) {
     b.push();
     b.rotX(-0.2);
-    b.box(2.2, 2.8, 0.4, K.rockL);
-    for (let i = 0; i < 4; i++) b.at(0, 0.5 + i * 0.6, 0.21, () => b.box(1.5 - (i % 2) * 0.4, 0.16, 0.05, K.dark, 1, true));
+    b.rbox(2.2, 2.9, 0.46, 0.4, K.rockL, 1, 0.2);
+    let i = 0;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 3; col++, i++) {
+        const w = [0.22, 0.12, 0.3, 0.16][(i * 5 + row) % 4];
+        const hgt = [0.1, 0.2, 0.08, 0.16][(i * 3 + col) % 4];
+        b.at(-0.6 + col * 0.6, 0.6 + row * 0.55, 0.24, () => b.egg(w, hgt, 0.05, K.dark, 0, true));
+      }
+    }
     b.pop();
   },
   abacus(b) {
-    b.box(2.7, 0.22, 0.5, K.wood);
-    b.at(0, 2.1, 0, () => b.box(2.7, 0.22, 0.5, K.wood));
-    for (const x of [-1.25, 1.25]) b.beam(x, 0, 0, x, 2.3, 0, 0.22, K.wood);
+    for (const x of [-1.3, 1.3]) b.tube(x, 0, 0, x, 2.35, 0, 0.14, 0.14, 6, K.wood);
+    for (const y of [0.12, 2.3]) b.tube(-1.3, y, 0, 1.3, y, 0, 0.14, 0.14, 6, K.wood);
+    for (const x of [-1.3, 1.3]) for (const y of [0.12, 2.3]) b.at(x, y, 0, () => b.egg(0.18, 0.18, 0.18, K.woodD));
     const cols = [K.flagRed, K.gold, K.skyBlue];
     for (let i = 0; i < 3; i++) {
-      const y = 0.65 + i * 0.5;
-      b.beam(-1.2, y, 0, 1.2, y, 0, 0.08, K.iron);
-      for (const x of [-0.9, -0.5, 0.2 + i * 0.2, 0.9]) b.at(x, y, 0, () => b.ball(0.22, cols[i], 0));
+      const y = 0.7 + i * 0.52;
+      b.tube(-1.2, y, 0, 1.2, y, 0, 0.045, 0.045, 4, K.iron);
+      for (const x of [-0.95, -0.55, 0.15 + i * 0.22, 0.95]) b.at(x, y, 0, () => b.egg(0.17, 0.24, 0.24, cols[i]));
     }
   },
   compass(b) {
-    b.cyl(1.3, 1.3, 0.4, 10, BRASS);
-    b.at(0, 0.4, 0, () => b.cyl(1.1, 1.1, 0.08, 10, K.cream, true));
-    b.beam(-0.8, 0.55, 0, 0, 0.55, 0, 0.2, K.flagRed, true);
-    b.beam(0, 0.55, 0, 0.8, 0.55, 0, 0.2, K.dark, true);
+    b.lathe([[1.15, 0], [1.35, 0.15], [1.35, 0.4], [1.2, 0.5]], 12, [BRASS, BRASS_L, BRASS_L, BRASS], false, true);
+    b.at(0, 0.47, 0, () => b.disc(1.18, 12, K.cream, true));
+    b.at(0, 0.5, 0, () => {
+      b.rotZ(-PI / 2);
+      b.cyl(0.17, 0, 0.85, 4, K.flagRed, true);
+    });
+    b.at(0, 0.5, 0, () => {
+      b.rotZ(PI / 2);
+      b.cyl(0.17, 0, 0.85, 4, K.dark, true);
+    });
+    b.at(0, 0.55, 0, () => b.egg(0.14, 0.1, 0.14, BRASS));
+    b.at(0, 0.25, -1.45, () => b.egg(0.24, 0.24, 0.12, BRASS));
   },
   telescope(b) {
-    for (const [x, z] of [[1, 0.6], [-1, 0.6], [0, -1.1]]) b.beam(0, 1.7, 0, x, 0, z, 0.14, K.wood);
-    b.beam(-1.3, 1.3, 0, 0.3, 2.1, 0, 0.5, BRASS);
-    b.beam(0.3, 2.1, 0, 1.5, 2.7, 0, 0.36, C('#e0c36a'));
+    for (const [x, z] of [[1, 0.6], [-1, 0.6], [0, -1.1]]) b.tube(0, 1.75, 0, x, 0, z, 0.07, 0.09, 5, K.wood);
+    b.at(0, 1.75, 0, () => b.egg(0.24, 0.24, 0.24, K.woodD));
+    b.tube(-1.3, 1.35, 0, 0.3, 2.15, 0, 0.38, 0.34, 9, BRASS);
+    b.tube(0.3, 2.15, 0, 1.5, 2.75, 0, 0.26, 0.24, 8, BRASS_L);
+    b.tube(-1.45, 1.27, 0, -1.25, 1.37, 0, 0.44, 0.44, 9, K.woodD);
+    b.at(-1.45, 1.27, 0, () => {
+      b.rotZ(1.1);
+      b.egg(0.36, 0.06, 0.36, K.skyBlue, 0, true);
+    });
+    b.at(1.5, 2.75, 0, () => b.egg(0.2, 0.2, 0.2, K.dark));
   },
   press(b) {
-    b.box(2.6, 0.4, 1.6, K.wood);
-    for (const x of [-1.1, 1.1]) b.beam(x, 0.4, 0, x, 2.9, 0, 0.3, K.woodD);
-    b.at(0, 2.7, 0, () => b.box(2.6, 0.4, 0.9, K.wood));
-    b.beam(0, 1.3, 0, 0, 2.7, 0, 0.26, K.iron);
-    b.at(0, 1.05, 0, () => b.box(1.6, 0.25, 1.2, K.iron));
-    b.at(0, 0.4, 0, () => b.box(1.5, 0.12, 1.1, K.cream));
+    b.rbox(2.7, 0.45, 1.7, 0.3, K.wood, 1, 0.15);
+    for (const x of [-1.1, 1.1]) b.tube(x, 0.4, 0, x, 2.9, 0, 0.19, 0.19, 6, K.woodD);
+    b.at(0, 2.7, 0, () => b.rbox(2.7, 0.5, 1, 0.25, K.wood, 1, 0.15));
+    b.tube(0, 1.3, 0, 0, 3.5, 0, 0.14, 0.14, 6, K.iron);
+    b.tube(-0.7, 3.5, 0, 0.7, 3.5, 0, 0.09, 0.09, 5, K.iron);
+    b.at(-0.7, 3.5, 0, () => b.egg(0.17, 0.17, 0.17, K.flagRed));
+    b.at(0.7, 3.5, 0, () => b.egg(0.17, 0.17, 0.17, K.flagRed));
+    b.at(0, 1.05, 0, () => b.rbox(1.6, 0.3, 1.2, 0.2, K.iron, 1, 0.1));
+    b.at(0, 0.44, 0, () => b.rbox(1.5, 0.12, 1.1, 0.1, K.cream, 1, 0.04));
+    b.at(1.9, 0, 0.5, () => b.rbox(0.9, 0.2, 1.1, 0.1, K.cream, 1, 0.05)); // 印好的一叠纸
   },
   gunpowder(b) {
-    b.cyl(0.9, 1.15, 0.95, 8, K.woodD);
-    b.at(0, 0.95, 0, () => b.cyl(1.15, 0.9, 0.95, 8, K.woodD));
-    b.at(0, 0.85, 0, () => b.cyl(1.2, 1.2, 0.2, 8, K.iron));
-    b.beam(0, 1.9, 0, 0.5, 2.6, 0.2, 0.1, K.cream);
-    b.at(0.5, 2.65, 0.2, () => b.ball(0.22, K.orange, 0, true));
+    b.lathe([[0.85, 0], [1.12, 0.55], [1.2, 1], [1.12, 1.45], [0.85, 2.0]], 10, [K.woodD, K.iron, K.wood, K.iron, K.woodD], true);
+    b.at(0, 2.0, 0, () => b.egg(0.7, 0.05, 0.7, K.dark));
+    pipe(b, [[0, 2.0, 0], [0.2, 2.4, 0.1], [0.55, 2.6, 0.2], [0.8, 2.45, 0.2]], 0.05, 4, K.cream);
+    b.at(0.8, 2.45, 0.2, () => b.egg(0.2, 0.2, 0.2, K.orange, 0, true));
+    b.at(0.8, 2.45, 0.2, () => b.egg(0.1, 0.32, 0.1, K.gold, 0, true));
   },
   clock(b) {
-    b.box(1.6, 2.6, 1, K.wood);
-    b.at(0, 2.6, 0, () => b.roof(1.9, 0.8, 1.2, K.woodD));
-    b.at(0, 1.3, 0.51, () => b.box(1.1, 1.1, 0.05, K.cream, 1, true));
-    b.beam(0, 1.85, 0.56, 0, 2.25, 0.56, 0.1, K.dark, true);
-    b.beam(0, 1.85, 0.56, 0.3, 1.7, 0.56, 0.1, K.dark, true);
+    b.rbox(1.7, 2.3, 1.05, 0.4, K.wood, 1, 0.1);
+    b.at(0, 2.2, 0, () => b.vault(1.75, 0.85, 1.1, K.woodD, 2, 6));
+    b.at(0, 1.45, 0.52, () => b.egg(0.68, 0.68, 0.08, BRASS));
+    b.at(0, 1.45, 0.57, () => b.egg(0.56, 0.56, 0.06, K.cream, 0, true));
+    b.beam(0, 1.45, 0.64, 0, 1.9, 0.64, 0.08, K.dark, true);
+    b.beam(0, 1.45, 0.64, 0.3, 1.3, 0.64, 0.08, K.dark, true);
+    b.at(0, 3.15, 0, () => b.egg(0.2, 0.2, 0.2, BRASS));
+    b.tube(0, 0.95, 0.56, 0, 0.45, 0.56, 0.03, 0.03, 4, BRASS);
+    b.at(0, 0.4, 0.56, () => b.egg(0.16, 0.16, 0.06, BRASS_L));
+    for (const x of [-0.65, 0.65]) b.at(x, 0.05, 0.3, () => b.egg(0.16, 0.12, 0.16, BRASS));
   },
   steam(b) {
-    b.box(2.8, 0.45, 1.5, K.iron);
-    b.at(-0.2, 0.45, 0, () => b.box(2, 1.2, 1.1, C('#6b6780')));
-    b.at(-0.8, 1.65, 0, () => b.cyl(0.35, 0.45, 1.3, 6, K.dark));
+    b.rbox(2.9, 0.45, 1.5, 0.25, K.iron, 1, 0.12);
+    // 横着的锅炉
+    b.tube(-1.2, 1.2, 0, 0.8, 1.2, 0, 0.72, 0.72, 10, C('#6b6780'));
+    b.at(-1.2, 1.2, 0, () => b.egg(0.3, 0.72, 0.72, C('#6b6780')));
+    b.at(0.8, 1.2, 0, () => b.egg(0.3, 0.72, 0.72, C('#6b6780')));
+    for (const x of [-0.7, 0.3]) b.tube(x, 1.2, 0, x + 0.12, 1.2, 0, 0.76, 0.76, 10, BRASS);
+    b.at(-0.2, 1.9, 0, () => b.egg(0.3, 0.26, 0.3, BRASS_L));
+    // 烟囱
+    b.at(-0.85, 1.7, 0, () => b.lathe([[0.3, 0], [0.26, 0.9], [0.42, 1.25]], 8, K.dark));
+    // 飞轮
     b.push();
-    b.translate(1.25, 1, 0.75);
+    b.translate(1.25, 1.05, 0.82);
     b.rotX(PI / 2);
-    b.cyl(0.85, 0.85, 0.22, 8, BRASS);
+    b.lathe([[0, -0.1], [0.7, -0.14], [0.9, -0.08], [0.9, 0.08], [0.7, 0.14], [0, 0.1]], 10, BRASS, false);
+    b.egg(0.2, 0.2, 0.2, K.iron);
     b.pop();
+    b.tube(0.4, 0.75, 0.82, 1.25, 1.05, 0.9, 0.07, 0.07, 4, K.iron);
   },
   duck(b) {
-    const Y = C('#ffd84d');
-    b.at(0, 0.9, 0, () => {
-      b.scale(1.15, 0.85, 1.4);
-      b.ball(1, Y, 1);
+    b.at(0, 0.9, 0, () => b.egg(1.15, 0.85, 1.4, DUCK, 1));
+    b.at(0, 1.95, 0.75, () => b.egg(0.72, 0.7, 0.72, DUCK, 1));
+    b.at(0, 1.3, -1.25, () => {
+      b.rotX(-0.6);
+      b.egg(0.5, 0.3, 0.55, DUCK);
     });
-    b.at(0, 1.9, 0.75, () => b.ball(0.7, Y, 1));
-    b.at(0, 1.8, 1.45, () => b.box(0.5, 0.2, 0.5, K.orange));
-    for (const x of [-0.3, 0.3]) b.at(x, 2.1, 1.25, () => b.box(0.14, 0.14, 0.14, K.dark, 1, true));
+    for (const s of [-1, 1]) b.at(s * 1.02, 1.0, -0.1, () => b.egg(0.25, 0.48, 0.8, DUCK_D));
+    b.at(0, 1.82, 1.45, () => b.egg(0.36, 0.14, 0.42, K.orange));
+    for (const x of [-0.3, 0.3]) {
+      b.at(x, 2.15, 1.3, () => b.egg(0.11, 0.13, 0.08, K.dark, 0, true));
+      b.at(x + 0.03, 2.2, 1.36, () => b.egg(0.04, 0.04, 0.03, K.white, 0, true));
+    }
   },
   bulb(b) {
-    b.cyl(0.45, 0.45, 0.7, 6, K.iron);
-    b.at(0, 1.6, 0, () => b.ball(1, K.lit, 1, true));
+    b.lathe([[0.3, 0], [0.44, 0.12], [0.4, 0.28], [0.46, 0.44], [0.4, 0.6], [0.5, 0.78]], 8, K.iron);
+    b.at(0, 1.7, 0, () => b.egg(0.95, 1.08, 0.95, K.lit, 1, true));
+    b.at(-0.35, 2.15, 0.7, () => b.egg(0.22, 0.3, 0.1, K.white, 0, true));
+    b.at(0, 1.6, 0.9, () => b.egg(0.2, 0.3, 0.06, K.gold, 0, true));
   },
   radio(b) {
-    b.box(2.4, 1.5, 1, K.coral);
-    b.at(-0.5, 0.3, 0.51, () => b.box(0.9, 0.9, 0.05, K.dark, 1, true));
-    b.at(0.65, 0.85, 0.51, () => b.box(0.5, 0.3, 0.05, K.cream, 1, true));
-    b.beam(0.9, 1.5, 0, 1.4, 3, 0, 0.1, K.iron);
+    b.rbox(2.4, 1.5, 1, 0.38, K.coral, 1, 0.2);
+    b.at(-0.5, 0.75, 0.5, () => b.egg(0.52, 0.52, 0.08, K.dark, 0, true));
+    b.at(-0.5, 0.75, 0.55, () => b.egg(0.22, 0.22, 0.06, K.iron, 0, true));
+    b.at(0.65, 1.0, 0.5, () => b.egg(0.38, 0.22, 0.06, K.cream, 0, true));
+    for (const x of [0.4, 0.9]) b.at(x, 0.45, 0.52, () => b.egg(0.13, 0.13, 0.1, K.cream));
+    b.tube(0.9, 1.45, -0.2, 1.5, 3.1, -0.2, 0.05, 0.04, 4, K.iron);
+    b.at(1.5, 3.1, -0.2, () => b.egg(0.11, 0.11, 0.11, K.iron));
+    pipe(b, [[-0.9, 1.45, 0], [-0.8, 1.95, 0], [0.3, 1.95, 0], [0.4, 1.45, 0]], 0.07, 5, K.dark);
   },
   laser(b) {
-    b.beam(-1.1, 0.4, 0, 0.9, 0.9, 0, 0.36, K.dark);
-    b.at(0.95, 0.92, 0, () => b.ball(0.2, K.flagRed, 0, true));
-    b.beam(0.95, 0.92, 0, 3.2, 1.5, 0, 0.06, K.flagRed, true);
+    b.tube(-1.1, 0.4, 0, 0.9, 0.9, 0, 0.2, 0.18, 8, K.dark);
+    b.at(-1.1, 0.4, 0, () => b.egg(0.2, 0.2, 0.2, K.dark));
+    b.tube(0.75, 0.86, 0, 0.95, 0.91, 0, 0.21, 0.19, 8, K.iron);
+    b.at(-0.2, 0.83, 0, () => b.egg(0.12, 0.08, 0.1, K.flagRed));
+    b.at(0.98, 0.92, 0, () => b.egg(0.16, 0.16, 0.16, K.flagRed, 0, true));
+    b.tube(0.98, 0.92, 0, 3.2, 1.5, 0, 0.035, 0.035, 4, K.flagRed, true);
+    b.at(3.2, 1.5, 0, () => b.egg(0.13, 0.13, 0.13, K.flagRed, 0, true));
   },
   microwave(b) {
-    b.box(2.6, 1.6, 1.6, K.white);
-    b.at(-0.4, 0.25, 0.81, () => b.box(1.5, 1.1, 0.05, K.dark, 1, true));
-    b.at(0.9, 0.25, 0.81, () => b.box(0.5, 1.1, 0.05, K.glass, 1, true));
+    b.rbox(2.6, 1.6, 1.6, 0.32, K.white, 1, 0.18);
+    b.at(-0.4, 0.25, 0.8, () => b.rbox(1.5, 1.1, 0.08, 0.04, K.dark, 1, 0, true));
+    b.at(-0.4, 0.5, 0.86, () => b.egg(0.45, 0.3, 0.03, K.lit, 0, true));
+    b.at(0.9, 1.1, 0.82, () => b.egg(0.22, 0.14, 0.05, SCREEN_B, 0, true));
+    for (const y of [0.4, 0.7]) for (const x of [0.78, 1.02]) b.at(x, y, 0.82, () => b.egg(0.08, 0.08, 0.05, K.glassD));
+    for (const x of [-1, 1]) for (const z of [-0.55, 0.55]) b.at(x, 0, z, () => b.egg(0.14, 0.1, 0.14, K.iron));
   },
   smartphone(b) {
     b.push();
     b.rotX(-0.22);
-    b.box(1.6, 3.1, 0.32, K.dark);
-    b.at(0, 0.35, 0.17, () => b.box(1.25, 2.4, 0.06, C('#9fe3ff'), 1, true));
+    b.rbox(1.6, 3.1, 0.34, 0.16, K.dark, 1, 0.3);
+    b.at(0, 0.28, 0.16, () => b.rbox(1.32, 2.55, 0.06, 0.02, SCREEN_B, 1, 0, true));
+    for (const [x, y, c] of [[-0.35, 2.2, K.coral], [0.35, 2.2, K.gold], [-0.35, 1.6, KX.teal], [0.35, 1.6, K.white]]) {
+      b.at(x, y, 0.23, () => b.egg(0.2, 0.2, 0.03, c, 0, true));
+    }
     b.pop();
   },
   selfie(b) {
-    b.beam(-0.9, 0.2, 0, 0.9, 2.8, 0, 0.14, K.iron);
-    b.beam(-1.05, 0, 0, -0.75, 0.45, 0, 0.3, K.coral);
-    b.at(1, 2.8, 0, () => b.box(1, 0.55, 0.14, K.dark));
+    b.tube(-0.9, 0.2, 0, 0.9, 2.8, 0, 0.07, 0.06, 5, K.iron);
+    b.tube(-1.08, -0.05, 0, -0.72, 0.47, 0, 0.17, 0.17, 7, K.coral);
+    b.at(-1.08, -0.05, 0, () => b.egg(0.17, 0.17, 0.17, K.coral));
+    b.at(0.95, 2.6, 0, () => {
+      b.rotZ(-0.2);
+      b.rbox(1.1, 0.6, 0.16, 0.07, K.dark, 1, 0.12);
+      b.at(0, 0.08, 0.08, () => b.rbox(0.9, 0.44, 0.04, 0.015, SCREEN_B, 1, 0, true));
+    });
   },
   lunchbox(b) {
-    b.box(2, 1.1, 1.4, C('#5fd4b8'));
-    b.at(0, 1.1, 0, () => b.box(2.1, 0.3, 1.5, K.white));
-    b.beam(-0.5, 1.4, 0, -0.5, 1.8, 0, 0.12, K.iron);
-    b.beam(0.5, 1.4, 0, 0.5, 1.8, 0, 0.12, K.iron);
-    b.beam(-0.5, 1.8, 0, 0.5, 1.8, 0, 0.12, K.iron);
+    b.rbox(2, 1.1, 1.4, 0.38, KX.teal, 1, 0.12);
+    b.at(0, 1.05, 0, () => b.rbox(2.1, 0.4, 1.5, 0.4, K.white, 1, 0.22));
+    pipe(b, [[-0.5, 1.4, 0], [-0.45, 1.85, 0], [0.45, 1.85, 0], [0.5, 1.4, 0]], 0.07, 5, K.iron);
+    b.at(0, 0.95, 0.72, () => b.egg(0.16, 0.2, 0.08, K.gold));
+    b.at(-0.5, 0.5, 0.71, () => b.egg(0.25, 0.25, 0.04, K.white, 0, true));
   },
 };
 
 function crate(b) {
-  b.box(1.9, 1.7, 1.9, C('#e39a6b'));
-  b.at(0, 0.7, 0, () => b.box(2, 0.3, 2, K.brick));
-  b.at(0, 1.7, 0, () => b.box(0.6, 0.12, 0.6, K.gold, 1, true));
+  b.rbox(1.9, 1.7, 1.9, 0.35, C('#e39a6b'), 1, 0.2);
+  b.at(0, 0.7, 0, () => b.rbox(2, 0.3, 2, 0.38, K.brick, 1, 0.08));
+  b.at(0, 1.72, 0, () => b.egg(0.32, 0.08, 0.32, K.gold, 0, true));
 }
 
 export function buildItem(b, itemId) {
@@ -618,35 +900,34 @@ export function buildItem(b, itemId) {
 /** 地面上的文物：物品 + 按解读着色的小旗；神物有底座 */
 export function buildArtifact(b, art) {
   if (art.interp === 'relic') {
-    b.cyl(1.9, 1.6, 0.9, 8, C('#cfc8dc'));
+    b.lathe([[2.0, 0], [1.75, 0.3], [1.6, 0.75], [1.8, 0.92]], 10, [C('#b9b2c8'), C('#cfc8dc'), C('#cfc8dc'), C('#e2dcee')]);
     b.at(0, 0.9, 0, () => buildItem(b, art.itemId));
   } else {
     buildItem(b, art.itemId);
   }
   if (art.interp) {
-    b.beam(2.3, 0, 0, 2.3, 4.6, 0, 0.16, K.cream);
-    b.at(3.1, 3.5, 0, () => b.box(1.6, 1, 0.1, INTERP_COLORS[art.interp]));
-    if (art.rediscovered) b.at(2.3, 4.9, 0, () => b.ball(0.45, K.gold, 0, true));
+    b.tube(2.3, 0, 0, 2.3, 4.6, 0, 0.1, 0.08, 5, K.cream);
+    b.at(2.3, 4.65, 0, () => b.egg(0.17, 0.17, 0.17, K.cream));
+    b.at(3.1, 3.5, 0, () => b.box(1.6, 1, 0.1, INTERP_COLORS[art.interp], 0.6));
+    if (art.rediscovered) b.at(2.3, 5, 0, () => b.egg(0.42, 0.42, 0.42, K.gold, 0, true));
   }
 }
 
 export function buildParachute(b) {
-  b.at(0, 6, 0, () => {
-    b.scale(1, 0.55, 1);
-    b.ball(2.9, K.cream, 1);
-  });
-  for (const [x, z] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) b.beam(x, 5.6, z, 0, 2.6, 0, 0.1, K.cream);
+  b.lathe([[2.95, 5.2], [2.8, 6.1], [2.0, 7.0], [1.0, 7.5], [0, 7.65]], 10, [K.coral, K.cream, K.coral, K.cream, K.coral], false);
+  for (const [x, z] of [[2.1, 0], [-2.1, 0], [0, 2.1], [0, -2.1]]) b.tube(x, 5.4, z, 0, 2.6, 0, 0.04, 0.04, 4, K.cream);
 }
 
 // ───── 飞船 ─────
 export function buildShip(b, t) {
-  b.cyl(2.2, 5.6, 1, 12, C('#c9c3e0'));
-  b.at(0, 1, 0, () => b.cyl(5.6, 2.6, 1.1, 12, K.white));
-  b.at(0, 2, 0, () => b.ball(2.3, K.skyBlue, 1));
+  b.lathe([[0, -0.5], [2.2, -0.2], [5.6, 0.9], [5.7, 1.2], [3.0, 2.0], [1.6, 2.2]], 14,
+    [KX.lavD, KX.lavD, KX.lav, K.white, K.white, K.white], true);
+  b.at(0, 2, 0, () => b.egg(2.3, 2.1, 2.3, K.skyBlue, 1));
+  b.at(-0.7, 3.1, 1.3, () => b.egg(0.5, 0.35, 0.2, K.white, 0, true));
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU;
     const on = Math.sin(t * 5 + i * 2.1) > 0;
-    b.at(Math.cos(a) * 4.7, 0.75, Math.sin(a) * 4.7, () => b.box(0.7, 0.5, 0.7, on ? K.gold : K.coral, 1, true));
+    b.at(Math.cos(a) * 4.7, 0.75, Math.sin(a) * 4.7, () => b.egg(0.42, 0.34, 0.42, on ? K.gold : K.coral, 0, true));
   }
 }
 

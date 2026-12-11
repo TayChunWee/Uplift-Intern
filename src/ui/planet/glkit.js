@@ -441,7 +441,7 @@ export class Mesh {
    * 从局部点 1 到点 2 的一根圆管，两头半径 r1、r2 可以不一样粗。
    * 法线取径向，所以看起来是圆的而不是方的。两头不封口（接在身体或关节的球上）。做四肢、脖子、尾巴、树干。
    */
-  tube(x1, y1, z1, x2, y2, z2, r1, r2, sides, col) {
+  tube(x1, y1, z1, x2, y2, z2, r1, r2, sides, col, unlit = false) {
     let dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
     const len = Math.hypot(dx, dy, dz);
     if (len < 1e-6) return;
@@ -473,6 +473,7 @@ export class Mesh {
       let nz = this._wz(x1 + ox * rn, y1 + oy * rn, z1 + oz * rn) - c1z;
       const nl = Math.hypot(nx, ny, nz) || 1;
       g[o + 6] = nx / nl; g[o + 7] = ny / nl; g[o + 8] = nz / nl;
+      if (unlit) g[o + 6] = g[o + 7] = g[o + 8] = 0;
     }
     for (let i = 0; i < sides; i++) {
       const a = i * 9, b = a + 9;
@@ -490,7 +491,7 @@ export class Mesh {
    * 法线平滑。col 可以是一个颜色，也可以是每一圈各一个颜色的列表（做雪顶、渐变）。
    * 做袍子、罐子、树冠、山。capTop / capBottom：两头是平的时候要不要封口。
    */
-  lathe(profile, sides, col, capTop = true, capBottom = false) {
+  lathe(profile, sides, col, capTop = true, capBottom = false, unlit = false) {
     const n = profile.length;
     if (n < 2) return;
     if (sides > 16) sides = 16;
@@ -517,6 +518,7 @@ export class Mesh {
         const ql = Math.hypot(qx, qy, qz) || 1;
         g[o] = px; g[o + 1] = py; g[o + 2] = pz;
         g[o + 3] = qx / ql; g[o + 4] = qy / ql; g[o + 5] = qz / ql;
+        if (unlit) g[o + 3] = g[o + 4] = g[o + 5] = 0;
       }
     }
     const put = (o, c) => this._vert(g[o], g[o + 1], g[o + 2], g[o + 3], g[o + 4], g[o + 5], c);
@@ -537,15 +539,123 @@ export class Mesh {
       const ix = this._wx(0, y - dirY, 0), iy = this._wy(0, y - dirY, 0), iz = this._wz(0, y - dirY, 0);
       for (let i = 0; i < sides; i++) {
         const a = (k * W + i) * 6, b = a + 6;
-        this._tri(ox, oy, oz, g[a], g[a + 1], g[a + 2], g[b], g[b + 1], g[b + 2], ix, iy, iz, c, false);
+        this._tri(ox, oy, oz, g[a], g[a + 1], g[a + 2], g[b], g[b + 1], g[b + 2], ix, iy, iz, c, unlit);
       }
     };
     if (capTop) cap(n - 1, 1);
     if (capBottom) cap(0, -1);
   }
+
+  /**
+   * 圆角方块：底面中心在原点，宽 w、高 h、深 d。四条竖棱是半径 r 的圆角，顶边收一圈（bev），
+   * 看起来像捏出来的而不是切出来的。taper < 1 时顶面收窄。做墙、箱子、机器、石碑。
+   */
+  rbox(w, h, d, r, col, taper = 1, bev = -1, unlit = false) {
+    const hw = w / 2, hd = d / 2;
+    r = Math.max(0.001, Math.min(r, hw, hd));
+    if (bev < 0) bev = Math.min(r * 0.7, h * 0.35);
+    bev = Math.min(bev, r, h);
+    const SEG = 2;
+    const N = 4 * (SEG + 1);
+    this._ensure(N * 15);
+    const g = Mesh._rb; // 每个点：下沿、上沿、顶面边缘三个位置，加侧面法线和顶边法线
+    const m = this.m;
+    for (let q = 0; q < 4; q++) {
+      const cx = (q === 0 || q === 3 ? 1 : -1) * (hw - r);
+      const cz = (q < 2 ? 1 : -1) * (hd - r);
+      for (let s = 0; s <= SEG; s++) {
+        const a = (q + s / SEG) * (Math.PI / 2);
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const x = cx + ca * r, z = cz + sa * r;
+        const o = (q * (SEG + 1) + s) * 15;
+        g[o] = this._wx(x, 0, z); g[o + 1] = this._wy(x, 0, z); g[o + 2] = this._wz(x, 0, z);
+        const xt = x * taper, zt = z * taper, yu = h - bev;
+        g[o + 3] = this._wx(xt, yu, zt); g[o + 4] = this._wy(xt, yu, zt); g[o + 5] = this._wz(xt, yu, zt);
+        const xc = (x - ca * bev) * taper, zc = (z - sa * bev) * taper;
+        g[o + 6] = this._wx(xc, h, zc); g[o + 7] = this._wy(xc, h, zc); g[o + 8] = this._wz(xc, h, zc);
+        if (unlit) {
+          for (let i = 9; i < 15; i++) g[o + i] = 0;
+        } else {
+          let nx = m[0] * ca + m[6] * sa, ny = m[1] * ca + m[7] * sa, nz = m[2] * ca + m[8] * sa;
+          let l = Math.hypot(nx, ny, nz) || 1;
+          g[o + 9] = nx / l; g[o + 10] = ny / l; g[o + 11] = nz / l;
+          nx = m[0] * ca * 0.45 + m[3] + m[6] * sa * 0.45;
+          ny = m[1] * ca * 0.45 + m[4] + m[7] * sa * 0.45;
+          nz = m[2] * ca * 0.45 + m[5] + m[8] * sa * 0.45;
+          l = Math.hypot(nx, ny, nz) || 1;
+          g[o + 12] = nx / l; g[o + 13] = ny / l; g[o + 14] = nz / l;
+        }
+      }
+    }
+    const tx = this._wx(0, h, 0), ty = this._wy(0, h, 0), tz = this._wz(0, h, 0);
+    const ix = this._wx(0, h - 1, 0), iy = this._wy(0, h - 1, 0), iz = this._wz(0, h - 1, 0);
+    for (let i = 0; i < N; i++) {
+      const a = i * 15, b = ((i + 1) % N) * 15;
+      // 侧面
+      this._vert(g[a], g[a + 1], g[a + 2], g[a + 9], g[a + 10], g[a + 11], col);
+      this._vert(g[b], g[b + 1], g[b + 2], g[b + 9], g[b + 10], g[b + 11], col);
+      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 9], g[b + 10], g[b + 11], col);
+      this._vert(g[a], g[a + 1], g[a + 2], g[a + 9], g[a + 10], g[a + 11], col);
+      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 9], g[b + 10], g[b + 11], col);
+      this._vert(g[a + 3], g[a + 4], g[a + 5], g[a + 9], g[a + 10], g[a + 11], col);
+      // 顶边的一圈
+      this._vert(g[a + 3], g[a + 4], g[a + 5], g[a + 9], g[a + 10], g[a + 11], col);
+      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 9], g[b + 10], g[b + 11], col);
+      this._vert(g[b + 6], g[b + 7], g[b + 8], g[b + 12], g[b + 13], g[b + 14], col);
+      this._vert(g[a + 3], g[a + 4], g[a + 5], g[a + 9], g[a + 10], g[a + 11], col);
+      this._vert(g[b + 6], g[b + 7], g[b + 8], g[b + 12], g[b + 13], g[b + 14], col);
+      this._vert(g[a + 6], g[a + 7], g[a + 8], g[a + 12], g[a + 13], g[a + 14], col);
+      // 顶面
+      this._tri(tx, ty, tz, g[a + 6], g[a + 7], g[a + 8], g[b + 6], g[b + 7], g[b + 8], ix, iy, iz, col, unlit);
+    }
+  }
+
+  /**
+   * 拱形屋顶：屋脊沿 z 方向，底面在 y = 0，宽 w、高 h、深 d。
+   * pow 决定鼓不鼓：1 接近人字顶，2 是圆鼓鼓的拱。法线平滑，看起来是软的。
+   */
+  vault(w, h, d, col, pow = 1.5, segs = 6) {
+    if (segs > 10) segs = 10;
+    const hw = w / 2, hd = d / 2;
+    this._ensure(segs * 6 + segs * 6);
+    const g = Mesh._vl; // 每个轮廓点：前后两个位置 + 法线
+    const m = this.m;
+    const prof = (k) => {
+      const u = (k / segs) * 2 - 1;
+      return [u * hw, h * (1 - Math.pow(Math.abs(u), pow))];
+    };
+    for (let k = 0; k <= segs; k++) {
+      const [x, y] = prof(k);
+      const lo = prof(Math.max(0, k - 1)), hi = prof(Math.min(segs, k + 1));
+      const nxL = -(hi[1] - lo[1]), nyL = hi[0] - lo[0];
+      let nx = m[0] * nxL + m[3] * nyL, ny = m[1] * nxL + m[4] * nyL, nz = m[2] * nxL + m[5] * nyL;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      const o = k * 9;
+      g[o] = this._wx(x, y, -hd); g[o + 1] = this._wy(x, y, -hd); g[o + 2] = this._wz(x, y, -hd);
+      g[o + 3] = this._wx(x, y, hd); g[o + 4] = this._wy(x, y, hd); g[o + 5] = this._wz(x, y, hd);
+      g[o + 6] = nx / l; g[o + 7] = ny / l; g[o + 8] = nz / l;
+    }
+    const cx = this._wx(0, h * 0.3, 0), cy = this._wy(0, h * 0.3, 0), cz = this._wz(0, h * 0.3, 0);
+    const bx = this._wx(0, 0, -hd), by = this._wy(0, 0, -hd), bz = this._wz(0, 0, -hd);
+    const fx = this._wx(0, 0, hd), fy = this._wy(0, 0, hd), fz = this._wz(0, 0, hd);
+    for (let k = 0; k < segs; k++) {
+      const a = k * 9, b = a + 9;
+      this._vert(g[a], g[a + 1], g[a + 2], g[a + 6], g[a + 7], g[a + 8], col);
+      this._vert(g[b], g[b + 1], g[b + 2], g[b + 6], g[b + 7], g[b + 8], col);
+      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 6], g[b + 7], g[b + 8], col);
+      this._vert(g[a], g[a + 1], g[a + 2], g[a + 6], g[a + 7], g[a + 8], col);
+      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 6], g[b + 7], g[b + 8], col);
+      this._vert(g[a + 3], g[a + 4], g[a + 5], g[a + 6], g[a + 7], g[a + 8], col);
+      // 两端的山墙
+      this._tri(bx, by, bz, g[a], g[a + 1], g[a + 2], g[b], g[b + 1], g[b + 2], cx, cy, cz, col, false);
+      this._tri(fx, fy, fz, g[a + 3], g[a + 4], g[a + 5], g[b + 3], g[b + 4], g[b + 5], cx, cy, cz, col, false);
+    }
+  }
 }
+Mesh._rb = new Float64Array(12 * 15);
+Mesh._vl = new Float64Array(11 * 9);
 Mesh._ring = new Float64Array(17 * 9);
-Mesh._grid = new Float64Array(12 * 17 * 6);
+Mesh._grid = new Float64Array(20 * 17 * 6);
 Mesh._tmp = new Float64Array(24);
 Mesh._corners = [
   [-1, -1],
