@@ -1,5 +1,6 @@
 // 界面总控：搭布局、推进时间、分发点击和拖拽、调用各部分重绘。星球是主角，其他都是浮在四周的小块。
 // 实时玩法：每一帧把真实时间换成引擎的步数（stepGame），再照着 state.log 里新出现的条目更新日志和星球。
+import { icon } from './icons.js';
 import {
   createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
   gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf,
@@ -114,8 +115,9 @@ export function mountUI(root, { seed, debug }) {
       onPick: (hit) => {
         if (!ui.armed || !hit || state.phase !== 'play') return;
         if (ui.armed.kind === 'gather') gatherAt(hit.p);
+        else if (ui.armed.kind === 'item' && !hit.ok) refuseDrop(hit.why);
         else if (hit.village < 0) toast(t('toast.tooFar'), 2600);
-        else useOn(ui.armed, hit.village, hit.at, false);
+        else useOn(ui.armed, hit.village, hit.p, false);
       },
     }
   );
@@ -143,6 +145,8 @@ export function mountUI(root, { seed, debug }) {
     refreshCargo(els.cargo, state, ui);
     renderHint();
     els.pause.classList.toggle('on', ui.speed === 0 && state.phase === 'play');
+    // 手里拿着物品（正在拖，或点选后等着点星球）：星球上标出哪里能投、哪里不能投
+    planet.setZones(state.phase === 'play' && ((drag?.started && drag.kind === 'item') || ui.armed?.kind === 'item'));
     // 背景声跟着时代和数值走：有数值离开安全区就多一层不安
     let tension = 0;
     if (state.phase === 'play') {
@@ -688,11 +692,28 @@ export function mountUI(root, { seed, debug }) {
     hideTip();
     const ghost = document.createElement('div');
     ghost.className = 'drag-ghost';
-    ghost.textContent = dragName(drag);
     document.body.appendChild(ghost);
     drag.ghost = ghost;
     document.body.classList.add('dragging-item');
+    planet.setZones(drag.kind === 'item');
     moveDrag(drag.x, drag.y);
+  }
+
+  /** 这里不能投：提示原因，响一声 */
+  function refuseDrop(why) {
+    toast(t(why === 'blocked' ? 'toast.blocked' : 'toast.tooFar'), 2600);
+    audio.play('refuse');
+  }
+
+  /** 跟着鼠标走的小标签。no = true 时变红，前面加禁止标志 */
+  function setGhost(label, no) {
+    const g = drag.ghost;
+    const key = (no ? '!' : '') + label;
+    if (g._key === key) return;
+    g._key = key;
+    g.replaceChildren();
+    if (no) g.insertAdjacentHTML('afterbegin', icon('misc', 'forbid'));
+    g.append(label);
   }
 
   function moveDrag(x, y) {
@@ -720,15 +741,24 @@ export function mountUI(root, { seed, debug }) {
       } else if (hit) {
         label = t('gather.none');
       }
+    } else if (drag.kind === 'item') {
+      // 物品：鼠标指哪儿就悬在哪儿，不再被挤到旁边；不能投的地方变红并显示"禁止投放"
+      drag.hit = hit && hit.ok ? hit : null;
+      drag.far = !!hit && !hit.ok;
+      drag.why = hit ? hit.why : null;
+      planet.setHover(hit ? { village: hit.ok ? hit.village : -1, p: hit.p, itemId: drag.id, bad: !hit.ok } : null);
+      if (drag.far) label = t('drop.no');
     } else {
       drag.hit = hit && hit.village >= 0 ? hit : null;
       drag.far = !!hit && !drag.hit;
-      const isItem = drag.kind === 'item';
-      planet.setHover(drag.hit ? { village: drag.hit.village, p: isItem ? drag.hit.at : null, itemId: isItem ? drag.id : null } : null);
+      planet.setHover(drag.hit ? { village: drag.hit.village, p: null, itemId: null } : null);
     }
-    if (drag.ghost.textContent !== label) drag.ghost.textContent = label;
+    const no = drag.kind === 'item' && drag.far;
+    setGhost(label, no);
     drag.ghost.classList.toggle('ok', !!drag.hit);
-    drag.ghost.classList.toggle('far', drag.far);
+    drag.ghost.classList.toggle('far', drag.far && !no);
+    drag.ghost.classList.toggle('no', no);
+    document.body.classList.toggle('drop-no', no);
   }
 
   function endDrag(apply) {
@@ -738,17 +768,19 @@ export function mountUI(root, { seed, debug }) {
     drag = null;
     if (!d.started) return;
     d.ghost.remove();
-    document.body.classList.remove('dragging-item');
+    document.body.classList.remove('dragging-item', 'drop-no');
     suppressClick = true;
     setTimeout(() => (suppressClick = false), 0);
     if (apply && d.hit) {
       if (d.kind === 'miracle') cast(d.id, d.hit.p);
       else if (d.kind === 'gather') gatherAt(d.hit.p);
-      else useOn({ kind: d.kind, id: d.id }, d.hit.village, d.hit.at, true);
+      else useOn({ kind: d.kind, id: d.id }, d.hit.village, d.hit.p, true);
     } else if (apply && d.far) {
-      toast(t(d.kind === 'gather' ? 'toast.gatherNone' : 'toast.tooFar'), 2600);
+      if (d.kind === 'item') refuseDrop(d.why);
+      else toast(t(d.kind === 'gather' ? 'toast.gatherNone' : 'toast.tooFar'), 2600);
     }
     planet.setHover(null);
+    planet.setZones(ui.armed?.kind === 'item');
   }
 
   root.addEventListener('pointerdown', (ev) => {

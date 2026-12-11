@@ -51,9 +51,8 @@ const RING_SIZE = [1, 5, 6, 8];
 const RING_OFFSET = [0, 0, TAU / 12, TAU / 32];
 const RING_RADIUS = [0, 14, 25.5, 38]; // 长度单位
 export const VILLAGE_RADIUS = 44;
-export const DROP_RANGE = VILLAGE_RADIUS + 28; // 离村中心这么远以内都算"投给这个村"
-// 文物要离各类地块多远（按这类地块以后可能盖出的最大建筑算，免得日后被房子压住）
-const ROLE_CLEAR = { landmark: 11, craft: 9.5, foodA: 9, foodB: 9, home: 7 };
+export const DROP_RANGE = VILLAGE_RADIUS + 28; // 离村中心这么远以内都算"这个村附近"（观察、采集用）
+export const DROP_ZONE = VILLAGE_RADIUS + 12; // 离村中心这么远以内可以投放物品（画面上的绿色范围）
 const VILLAGE_NEAR = Math.cos((VILLAGE_RADIUS + 10) / PLANET_R);
 
 export function plotType(plot, era) {
@@ -208,6 +207,8 @@ export function setEra(world, era, instant = false) {
       plot.pop = instant ? 1 : 0;
     }
   }
+  // 新盖起来的建筑可能压到地上的文物：把文物挪到旁边的空地
+  for (const art of world.artifacts ?? []) art.p = clearSpot(world, art.village, art.p, art);
   // 人口：随时代增长，按各村的住房数量分配
   const want = 48 + era * 24;
   const vs = activeVillages(world);
@@ -275,32 +276,64 @@ function ringPoint(world, center, dist) {
 
 // ───── 文物 ─────
 /** 屏幕上指着 p：这算投给哪个村、东西实际会落在哪。离所有已建立的村落都太远就返回 null。 */
-export function landingSpot(world, p) {
+/** 离 p 最近的、已经建立的村落（DROP_RANGE 以内）；没有就返回 null */
+export function villageNear(world, p) {
   let best = null;
+  let bestA = DROP_RANGE * U;
   for (const v of activeVillages(world)) {
     const a = angleBetween(p, v.c);
-    if (!best || a < best.a) best = { a, v };
+    if (a <= bestA) {
+      best = v;
+      bestA = a;
+    }
   }
-  if (!best || best.a > DROP_RANGE * U) return null;
-  return { village: best.v.index, p: clearSpot(world, best.v, p) };
+  return best;
 }
 
-/** 把 p 挪到村子里的一块空地上：不出村、不压建筑和树、不和别的文物叠在一起 */
+/**
+ * 村子里放不了东西的地方：建筑、树和石头、已经在地上的文物。
+ * 返回 [{ p, r }]，r 是长度单位。判定和画面上的红圈用的是同一份。
+ */
+export function dropBlocks(world, v, skip = null) {
+  const out = [];
+  for (const plot of v.plots) {
+    if (!plot.type || WALKABLE.has(plot.type)) continue;
+    out.push({ p: plot.p, r: (FOOTPRINT[plot.type] ?? 4) + 1 });
+  }
+  for (const d of v.deco) if (!d.gone) out.push({ p: d.p, r: 2.4 * d.s });
+  for (const art of world.artifacts) if (art !== skip && art.village === v) out.push({ p: art.p, r: 4 });
+  return out;
+}
+
+/**
+ * 物品能不能投在 p。village：这里算哪个村（-1 = 不靠近任何村落）；
+ * ok：能不能放；why：放不了的原因，'far' = 在村落的投放范围外，'blocked' = 有东西挡着。
+ */
+export function dropCheck(world, p) {
+  const v = villageNear(world, p);
+  if (!v) return { village: -1, ok: false, why: 'far' };
+  if (angleBetween(p, v.c) > DROP_ZONE * U) return { village: v.index, ok: false, why: 'far' };
+  for (const blk of dropBlocks(world, v)) {
+    if (angleBetween(p, blk.p) < blk.r * U) return { village: v.index, ok: false, why: 'blocked' };
+  }
+  return { village: v.index, ok: true, why: null };
+}
+
+/** 把 p 挪到村子里的一块空地上（自动落点、读档、建筑后来盖到文物上时用；玩家亲手选的合法落点不会被挪动） */
 function clearSpot(world, v, p, skip = null) {
   let q = p;
-  const maxR = (VILLAGE_RADIUS + 5) * U;
+  const maxR = DROP_ZONE * U;
+  const blocks = dropBlocks(world, v, skip);
   for (let pass = 0; pass < 8; pass++) {
     if (angleBetween(q, v.c) > maxR) q = moveAlong(v.c, tangentToward(v.c, q), maxR);
     let moved = false;
-    const push = (c, rad) => {
-      const d = angleBetween(q, c);
-      if (d >= rad) return;
-      q = moveAlong(c, d < 1e-5 ? anyPerp(c) : tangentToward(c, q), rad + 0.4 * U);
+    for (const blk of blocks) {
+      const d = angleBetween(q, blk.p);
+      const rad = blk.r * U;
+      if (d >= rad) continue;
+      q = moveAlong(blk.p, d < 1e-5 ? anyPerp(blk.p) : tangentToward(blk.p, q), rad + 0.4 * U);
       moved = true;
-    };
-    for (const plot of v.plots) push(plot.p, ROLE_CLEAR[plot.role] * U);
-    for (const art of world.artifacts) if (art !== skip && art.village === v) push(art.p, 5.5 * U);
-    for (const d of v.deco) push(d.p, 2.8 * d.s * U);
+    }
     if (!moved) break;
   }
   return q;
@@ -387,8 +420,8 @@ export function gatherProbe(world, p, radius) {
   for (const d of world.deco) if (!d.gone) consider(DECO_SAMPLE[d.kind], d, d.kind === 'rock' ? 1.6 : 1);
   for (const a of world.fauna?.animals ?? []) if (!a.gone && a.scale > 0.5) consider('fauna', a, 2.4);
   if (!best) return null;
-  const spot = landingSpot(world, p);
-  return { kind: best.kind, village: spot ? spot.village : -1, thing: best.thing };
+  const near = villageNear(world, p);
+  return { kind: best.kind, village: near ? near.index : -1, thing: best.thing };
 }
 
 /** 被采走的树和石头过一阵会长回来。有变化时返回 true（要重新烤装饰物的网格） */

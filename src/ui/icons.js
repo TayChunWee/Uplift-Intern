@@ -59,8 +59,9 @@ const TOOLS = {
   gather: `<path d="M16 3v11" ${L(2.6, C.sky)}/><path d="M9 12l7 8 7-8z" fill="${C.sky}"/><path d="M6 27c3-4 17-4 20 0" ${L(2.4, C.leaf)}/>`,
 };
 
-// 时代进度条尽头的终点标记：一座小天线
+// 时代进度条尽头的终点标记：一座小天线；forbid 是"这里不能投"的禁止标志
 const MISC = {
+  forbid: `<circle cx="16" cy="16" r="11" fill="none" stroke="#fff" stroke-width="4"/><path d="M8.4 8.4l15.2 15.2" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
   antenna: `<path d="M16 29V14M10 29h12" ${L(2.6, C.paper)}/><circle cx="16" cy="12" r="3" fill="${C.coral}"/><path d="M8 6a11 11 0 0 0 0 12M24 6a11 11 0 0 1 0 12" ${L(2.2, C.sun)}/>`,
 };
 

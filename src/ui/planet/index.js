@@ -6,8 +6,8 @@ import {
   qAxisAngle, qMul, qNorm, qToMat3, mat3Apply, perspective, C, Mesh, icoSphere, createRenderer,
 } from './glkit.js';
 import {
-  PLANET_R, VILLAGE_RADIUS, createWorld, setEra, stepWorld, placeArtifact, syncArtifacts, attractResidents,
-  landingSpot, addPending, settleArtifact, removeArtifact, gatherProbe, regrowDeco,
+  PLANET_R, VILLAGE_RADIUS, DROP_ZONE, polar, activeVillages, createWorld, setEra, stepWorld, placeArtifact, syncArtifacts, attractResidents,
+  dropCheck, dropBlocks, addPending, settleArtifact, removeArtifact, gatherProbe, regrowDeco,
 } from './sim.js';
 import { createFauna, stepFauna, drawFauna, scareProwlers, setProwlers } from './fauna.js';
 import { MIRACLE_FX, drawScan } from './fx.js';
@@ -85,7 +85,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   const pointers = new Map();
   let pinch = 0;
   let bodies = []; // 各村落的人种 id（来自游戏状态）
-  let hover = null; // 拖拽物正悬在哪：{ village, p, itemId }
+  let hover = null; // 拖拽物正悬在哪：{ village, p, itemId, bad }
+  let zones = false; // 正拿着物品：把能投和不能投的地方用颜色标出来
   const plan = new Map(); // 已经投下、居民还没认定的物品：投放编号 → 地上的那件东西
   let rising = []; // 被收回、正往天上飞的物品
   let fxQueue = []; // 排着队演出的神迹
@@ -201,8 +202,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
       m[3] * h[0] + m[4] * h[1] + m[5] * h[2],
       m[6] * h[0] + m[7] * h[1] + m[8] * h[2],
     ]);
-    const spot = landingSpot(world, p);
-    return { p, village: spot ? spot.village : -1, at: spot ? spot.p : null };
+    const chk = dropCheck(world, p);
+    return { p, village: chk.village, ok: chk.ok, why: chk.why };
   }
 
   /** 星球上的一点（方向 p，离球心 height）画在屏幕上的哪里；在背面或镜头后面返回 null */
@@ -217,10 +218,41 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     return [view.cx + (vx / -vz) * view.fpx, view.cy - (vy / -vz) * view.fpx];
   }
 
-  /** 拖拽物正悬在哪。h = null 或 { village, p, itemId }：p 是落点，itemId 有值时在落点上方画出这件物品 */
+  /**
+   * 拖拽物正悬在哪。h = null 或 { village, p, itemId, bad }：p 是鼠标指着的那一点，
+   * itemId 有值时在它上方画出这件物品；bad = true 表示这里不能投，标记变红并竖起禁止标志。
+   */
   function setHover(h) {
     hover = h;
     idleFor = 0;
+  }
+
+  /** 玩家手里拿着物品时打开：各村能投的范围铺成绿色，放不了的地方盖上红圈 */
+  function setZones(on) {
+    zones = !!on;
+  }
+
+  /** 贴着球面的一块圆片或圆环：以村落 v 的中心为圆心，半径从 r0 到 r1（长度单位） */
+  function capAt(mesh, v, r0, r1, height, col) {
+    const sides = 40;
+    const rings = Math.max(1, Math.ceil((r1 - r0) / 10));
+    mesh._ensure(sides * rings * 6);
+    const pt = (i, k) => {
+      const d = polar(v.c, v.e1, v.e2, (i / sides) * TAU, (r0 + ((r1 - r0) * k) / rings) * U);
+      return [d[0] * height, d[1] * height, d[2] * height];
+    };
+    for (let k = 0; k < rings; k++) {
+      let a = pt(0, k);
+      let b = pt(0, k + 1);
+      for (let i = 1; i <= sides; i++) {
+        const c = pt(i, k);
+        const d = pt(i, k + 1);
+        mesh._tri(a[0], a[1], a[2], b[0], b[1], b[2], d[0], d[1], d[2], 0, 0, 0, col, true);
+        mesh._tri(a[0], a[1], a[2], d[0], d[1], d[2], c[0], c[1], c[2], 0, 0, 0, col, true);
+        a = c;
+        b = d;
+      }
+    }
   }
 
   /**
@@ -516,10 +548,28 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
       alphaMesh.ball(3.6 + Math.sin(time * 2) * 0.3, C('#ffd166', 0.16), 1, true);
     }
 
-    // 拖拽物悬停的村落：一圈转动的光点；落点上方悬着这件物品
+    // 手里拿着物品：能投的范围铺一层绿，放不了的地方（建筑、树、石头、已有的文物）盖上红圈
+    if (zones) {
+      // 草地本身就是绿的，所以用偏亮的薄荷色，再加一圈亮边
+      const green = C('#c9ffd9', 0.42);
+      const rim = C('#f2fff5', 0.95);
+      const red = C('#ff4d42', 0.62);
+      for (const v of activeVillages(world)) {
+        if (!facing(v.c, 0.6)) continue;
+        capAt(alphaMesh, v, 0, DROP_ZONE, R + 0.45, green);
+        capAt(alphaMesh, v, DROP_ZONE, DROP_ZONE + 1.6, R + 0.5, rim);
+        for (const blk of dropBlocks(world, v)) {
+          if (!facing(blk.p, 0.1)) continue;
+          frameAt(alphaMesh, blk.p, anyPerp(blk.p), R + 0.8, 1);
+          alphaMesh.disc(blk.r, 14, red, true);
+        }
+      }
+    }
+
+    // 拖拽物悬停的地方：观察、采集时村落外一圈转动的光点；物品悬在鼠标指着的那一点上方
     if (hover) {
       const v = world.villages[hover.village];
-      if (v) {
+      if (v && !zones) {
         const col = C('#ffd166', 0.75);
         for (let i = 0; i < 40; i++) {
           const a = (i / 40) * TAU + time * 0.5;
@@ -532,13 +582,32 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
       }
       if (hover.p && facing(hover.p, 0.1)) {
         const fwd = anyPerp(hover.p);
-        frameAt(alphaMesh, hover.p, fwd, R + 0.4, 1);
-        alphaMesh.disc(2.6, 12, C('#ffd166', 0.5), true);
+        const bad = !!hover.bad;
+        const hue = bad ? '#ff4d42' : '#ffd166';
+        frameAt(alphaMesh, hover.p, fwd, R + 1.1, 1);
+        alphaMesh.disc(bad ? 3.8 : 2.6, 14, C(hue, bad ? 0.7 : 0.5), true);
         if (hover.itemId) {
-          alphaMesh.cyl(0.3, 0.3, CARRY_H, 6, C('#ffd166', 0.3), true);
+          alphaMesh.cyl(0.3, 0.3, CARRY_H, 6, C(hue, 0.35), true);
           frameAt(dynMesh, hover.p, fwd, R + CARRY_H + Math.sin(time * 4) * 0.6, 1.25);
           dynMesh.rotY(time * 2);
           buildItem(dynMesh, hover.itemId);
+        }
+        if (bad) {
+          // 禁止标志：一个带斜杠的红圈，始终正对镜头，竖在物品上方
+          const h = R + (hover.itemId ? CARRY_H + 7.5 : 6);
+          const right = [m3[0], m3[3], m3[6]];
+          const up = [m3[1], m3[4], m3[7]];
+          const toCam = [m3[2], m3[5], m3[8]];
+          alphaMesh.setFrame(right, toCam, up, [hover.p[0] * h, hover.p[1] * h, hover.p[2] * h], 1);
+          const rr = 3.1;
+          alphaMesh.disc(rr + 0.5, 20, C('#ffffff', 0.92), true);
+          const redSolid = C('#e8362b', 1);
+          for (let i = 0; i < 20; i++) {
+            const a0 = (i / 20) * TAU;
+            const a1 = ((i + 1) / 20) * TAU;
+            alphaMesh.beam(Math.cos(a0) * rr, 0.2, Math.sin(a0) * rr, Math.cos(a1) * rr, 0.2, Math.sin(a1) * rr, 0.95, redSolid, true);
+          }
+          alphaMesh.beam(-rr * 0.68, 0.2, rr * 0.68, rr * 0.68, 0.2, -rr * 0.68, 0.95, redSolid, true);
         }
       }
     }
@@ -935,7 +1004,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
 
   requestAnimationFrame(frame);
   return {
-    setGame, sync, setSpeed, eraUp, zoomBy, focusOn, pick, setHover, dropItem, reveal, pop, clearPending, setLabels,
+    setGame, sync, setSpeed, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
     castMiracle, scan, probe, gather,
     debug: () => ({
       world, Q, cam, zoom, view, perf, project, fx: fxQueue, beams, pops, gl: renderer?.gl, verts: { fixed: fixedMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n },
