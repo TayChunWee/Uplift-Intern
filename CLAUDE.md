@@ -32,6 +32,7 @@
 - 界面分两种更新：`render*` 搭结构（开局、换语言、换时代、结局时才调用），`refresh*` 每帧只改数字和样式。不要每帧重建按钮，否则点击和拖拽会失灵。
 - 引擎发生的事都追加在 `state.log` 里，界面按顺序读新条目来更新日志和星球。
 - 预览面板不在前台时游戏的主循环也不走：用 `window.ui.run(秒数)` 推进游戏，再用 `window.planet.debug().advance(秒数)` 推进星球画面。
+- 版本管理：2026-12-11 起项目是一个 Git 仓库，远端是 GitHub 上的私有仓库 `TayChunWee/Uplift-Intern`（分支 `main`）。提交和推送要作者开口才做。本仓库的提交邮箱设成了 GitHub 的匿名邮箱，不要改回个人邮箱。`where-the-stars-were/` 是别的项目，已在 `.gitignore` 里，不要提交它。把仓库改成公开之前先问作者。
 - 投票期间不更新版本。比赛页面的原话是：投票期间不要上传新版本，除非是修"让人玩不了"的 bug。
 - 比赛规则（2026-12-11 读自 https://itch.io/jam/honest-ai-jam ）：提交截止 12/13 20:00 CET，投票到 12/20 20:00 CET；提交时在表单里回答 5 个短问题（Tools / Code / Art, sound and music / My three decisions / Where the AI got it wrong），并把 logbook 贴在游戏页面上；游戏必须由作者本人玩过、测过；优先做成浏览器可玩；只有提交了作品的人能投票，评 Fun / Direction / Honesty / Theme 四项。
 - 声音在 `src/ui/audio.js`：全部用 WebAudio 合成，不放音频文件。它是表现层，不能影响结算；需要随机的地方用 `src/rng.js` 的独立随机流。
