@@ -87,6 +87,9 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   let bodies = []; // 各村落的人种 id（来自游戏状态）
   let hover = null; // 拖拽物正悬在哪：{ village, p, itemId, bad }
   let zones = false; // 正拿着物品：把能投和不能投的地方用颜色标出来
+  let peaks = []; // 雪山的位置（只是布景）：[{ p, cos }]，山脚下的树和石头不画
+  let clouds = []; // 天上飘的云（只是布景）
+  let cloudFade = 1; // 云的浓淡：镜头拉近或手里拿着东西时变淡，免得挡住地面
   const plan = new Map(); // 已经投下、居民还没认定的物品：投放编号 → 地上的那件东西
   let rising = []; // 被收回、正往天上飞的物品
   let fxQueue = []; // 排着队演出的神迹
@@ -135,6 +138,24 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     tint = ONE;
     pulse = null;
     setYear(null);
+    // 云：十来朵，各自绕着一根轴慢慢飘。用独立的随机流，和别的都无关
+    {
+      const crng = makeRng(`${s.seed}/clouds`);
+      clouds = Array.from({ length: 11 }, () => {
+        const z = next(crng) * 2 - 1;
+        const a = next(crng) * TAU;
+        const k = Math.sqrt(1 - z * z);
+        const axis = [Math.cos(a) * k, Math.sin(a) * k, z];
+        const start = anyPerp(axis);
+        const puffs = Array.from({ length: 4 + Math.floor(next(crng) * 3) }, (_, i) => ({
+          x: (i - 2) * 3.2 + (next(crng) - 0.5) * 1.5,
+          y: (next(crng) - 0.3) * 1.6,
+          z: (next(crng) - 0.5) * 3.5,
+          r: 3 + next(crng) * 2.4,
+        }));
+        return { axis, start, w: (0.012 + next(crng) * 0.02) * (next(crng) < 0.5 ? -1 : 1), h: 30 + next(crng) * 9, puffs };
+      });
+    }
     buildPlanetMesh();
     buildDecoMesh();
     sync(s);
@@ -445,33 +466,132 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   function buildPlanetMesh() {
     if (!renderer) return;
     const tris = icoSphere(6);
-    const mesh = new Mesh(tris.length / 3);
+    const mesh = new Mesh(tris.length / 3 + 90000);
     const cols = {
       deep: C('#4aaee6'), water: C('#6cc5ee'), sand: C('#e6d28f'),
       forest: C('#5fb96b'), grass: C('#7ccf7a'), meadow: C('#93da86'), sunny: C('#b5e08a'),
     };
+    const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, 1];
+    const sm = (lo, hi, v) => {
+      const t = clamp((v - lo) / (hi - lo), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    // 地面的颜色按顶点算、在面内渐变：森林、草地、草甸之间是慢慢过渡的，不再是一块块拼出来的
+    const landAt = (p) => {
+      const n = world.noise(p);
+      let c = mix(cols.forest, cols.grass, sm(-0.8, -0.35, n));
+      c = mix(c, cols.meadow, sm(0.1, 0.6, n));
+      c = mix(c, cols.sunny, sm(0.85, 1.35, n));
+      const k = 1 + world.noise([p[1], p[2], p[0]]) * 0.03; // 大片的明暗起伏
+      return [c[0] * k, c[1] * k, c[2] * k, 1];
+    };
+    const colorAt = (p) => {
+      const near = world.pondAt(p);
+      if (!near) return landAt(p);
+      const r = near.pond.r;
+      const d = near.d;
+      if (d < r * 0.92) return mix(cols.deep, cols.water, sm(r * 0.4, r * 0.92, d));
+      if (d < r + 0.012) return mix(cols.water, cols.sand, sm(r * 0.92, r + 0.002, d));
+      return mix(cols.sand, landAt(p), sm(r + 0.012, r + 0.025, d));
+    };
     const count = tris.length / 9;
     for (let i = 0; i < count; i++) {
       const o = i * 9;
-      const c = norm([tris[o] + tris[o + 3] + tris[o + 6], tris[o + 1] + tris[o + 4] + tris[o + 7], tris[o + 2] + tris[o + 5] + tris[o + 8]]);
-      let col;
-      const near = world.pondAt(c);
-      if (near && near.d < near.pond.r * 0.55) col = cols.deep;
-      else if (near && near.d < near.pond.r) col = cols.water;
-      else if (near && near.d < near.pond.r + 0.022) col = cols.sand;
-      else {
-        const n = world.noise(c);
-        col = n < -0.55 ? cols.forest : n < 0.35 ? cols.grass : n < 1.1 ? cols.meadow : cols.sunny;
-      }
-      // 每个面的亮度略有不同，看起来像手工拼的
-      const k = 0.97 + (((i * 2654435761) >>> 0) % 1000) / 1000 * 0.06;
-      const tint = [col[0] * k, col[1] * k, col[2] * k, 1];
+      // 每个面的亮度仍然略有不同，留一点手工拼的质感
+      const k = 0.985 + (((i * 2654435761) >>> 0) % 1000) / 1000 * 0.03;
       for (let v = 0; v < 3; v++) {
         const x = tris[o + v * 3], y = tris[o + v * 3 + 1], z = tris[o + v * 3 + 2];
-        mesh._vert(x * R, y * R, z * R, x, y, z, tint);
+        const c = colorAt([x, y, z]);
+        mesh._vert(x * R, y * R, z * R, x, y, z, [c[0] * k, c[1] * k, c[2] * k, 1]);
       }
     }
+    buildScenery(mesh);
     renderer.upload(buffers.planet, mesh);
+  }
+
+  /**
+   * 地面上的点缀，和星球本体烤在同一个网格里：几座雪山，草地上的花、草丛和蘑菇。
+   * 只是画面，谁都不会和它们发生关系（居民和动物的活动范围里不放山）。用独立的随机流。
+   */
+  function buildScenery(mesh) {
+    const rng = makeRng(`${world.seed}/scenery`);
+    const dirRand = () => {
+      const z = next(rng) * 2 - 1;
+      const a = next(rng) * TAU;
+      const s = Math.sqrt(1 - z * z);
+      return [Math.cos(a) * s, Math.sin(a) * s, z];
+    };
+    const rnd = (lo, hi) => lo + next(rng) * (hi - lo);
+
+    // ── 雪山：离村落、池塘、动物的家、村落之间的路都远远的 ──
+    peaks = [];
+    const vs = world.villages;
+    const roads = [];
+    for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) roads.push([vs[i].c, vs[j].c, norm(cross(vs[i].c, vs[j].c))]);
+    const nearRoad = (p, gap) =>
+      roads.some(([a, b, n]) => Math.abs(dot(p, n)) < Math.sin(gap) && dot(cross(a, p), n) > 0 && dot(cross(p, b), n) > 0);
+    const homes = world.fauna?.animals ?? [];
+    for (let tries = 0; tries < 900 && peaks.length < 6; tries++) {
+      const p = dirRand();
+      if (vs.some((v) => angleBetween(p, v.c) < (VILLAGE_RADIUS + 40) * U)) continue;
+      if (world.ponds.some((pond) => angleBetween(p, pond.c) < pond.r + 20 * U)) continue;
+      if (homes.some((a) => angleBetween(p, a.home) < (a.range + 18) * U)) continue;
+      if (nearRoad(p, 20 * U)) continue;
+      if (peaks.some((m) => angleBetween(p, m.p) < 60 * U)) continue;
+      peaks.push({ p, cos: Math.cos(17 * U) });
+      const rockLow = C('#8f9a8c'), rock = C('#9a94a8'), rockHi = C('#aaa4b8'), snow = C('#f6f4ff');
+      const n = 3 + Math.floor(next(rng) * 2);
+      for (let k = 0; k < n; k++) {
+        const big = k === 0;
+        const at = big ? p : moveAlong(p, tangentToward(p, dirRand()), rnd(6, 10) * U);
+        const r = big ? rnd(9.5, 12) : rnd(5.5, 8);
+        const h = big ? rnd(10, 12.5) : rnd(5.5, 9);
+        frameAt(mesh, at, anyPerp(at), R - 0.4, 1);
+        mesh.rotY(next(rng) * TAU);
+        mesh.scale(1, 1, rnd(0.78, 1));
+        // 山用带棱角的锥体叠出来（下半截山坡、上半截山尖、一顶雪帽），棱面分明才像山
+        mesh.cyl(r, r * 0.5, h * 0.55, 7, big ? rockLow : rock);
+        mesh.at(0, h * 0.55, 0, () => mesh.cyl(r * 0.5, 0, h * 0.45, 7, big ? rock : rockHi));
+        mesh.at(0, h * 0.72, 0, () => mesh.cyl(r * 0.311 + 0.25, 0, h * 0.28 + 0.2, 7, snow));
+      }
+    }
+
+    // ── 花、草丛、蘑菇 ──
+    const plotCos = Math.cos(9 * U);
+    const petals = ['#ffffff', '#ffd166', '#ff9ab5', '#c9a6ff', '#ff8a5c', '#9fe6ff'].map((h) => C(h));
+    const blade = [C('#5fb96b'), C('#8fd67a'), C('#4fa862')];
+    const stem = C('#5aa860');
+    const capRed = C('#e8554d'), capTan = C('#e8c98f'), stalk = C('#f6efe0');
+    for (let i = 0; i < 6200; i++) {
+      const p = dirRand();
+      const roll = next(rng);
+      const turn = next(rng) * TAU;
+      const size = rnd(0.75, 1.3);
+      const pick = next(rng);
+      if (world.pondAt(p)) continue;
+      if (peaks.some((m) => dot(p, m.p) > m.cos)) continue;
+      if (world.plots.some((pl) => dot(p, pl.p) > plotCos)) continue;
+      const n = world.noise(p);
+      frameAt(mesh, p, anyPerp(p), R - 0.05, size);
+      mesh.rotY(turn);
+      if (n < -0.55) {
+        // 森林里：蘑菇，偶尔一丛草
+        if (roll < 0.35) {
+          mesh.tube(0, 0, 0, 0, 0.5, 0, 0.14, 0.1, 5, stalk);
+          mesh.at(0, 0.45, 0, () => mesh.lathe([[0.42, 0], [0.36, 0.16], [0.16, 0.3], [0, 0.34]], 6, pick < 0.6 ? capRed : capTan, false, true));
+        } else if (roll < 0.6) {
+          for (let k = 0; k < 3; k++) mesh.at(Math.cos(k * 2.1) * 0.22, 0, Math.sin(k * 2.1) * 0.22, () => mesh.cyl(0.13, 0, 0.8 + k * 0.25, 3, blade[k]));
+        }
+      } else if (n > 0.1 && roll < 0.6) {
+        // 草甸上：一朵小花（一根茎，一圈花瓣，一点花心）
+        const col = petals[Math.floor(pick * petals.length) % petals.length];
+        mesh.tube(0, 0, 0, 0, 0.55, 0, 0.05, 0.04, 4, stem);
+        mesh.at(0, 0.5, 0, () => mesh.lathe([[0.1, 0], [0.42, 0.14], [0.34, 0.2], [0.12, 0.16]], 6, col, false));
+        mesh.at(0, 0.66, 0, () => mesh.ball(0.12, C('#ffd166'), 0));
+      } else if (roll < 0.75) {
+        for (let k = 0; k < 3; k++) mesh.at(Math.cos(k * 2.1) * 0.22, 0, Math.sin(k * 2.1) * 0.22, () => mesh.cyl(0.13, 0, 0.7 + k * 0.3, 3, blade[k]));
+      }
+    }
   }
 
   // ───── 坐标系辅助 ─────
@@ -493,7 +613,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     decoMesh = decoMesh ?? new Mesh(200000);
     decoMesh.reset();
     for (const d of world.deco) {
-      if (d.gone) continue;
+      if (d.gone || peaks.some((m) => dot(d.p, m.p) > m.cos)) continue;
       frameAt(decoMesh, d.p, anyPerp(d.p), R, 1);
       buildDeco(decoMesh, d);
     }
@@ -635,6 +755,31 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
 
     // 动物
     drawFauna(dynMesh, alphaMesh, world, { facing, time, lod });
+
+    // 云和它们落在地上的影子
+    const cloudWant = clamp(1 - (zoomNow - 1.6) / 1.4, 0, 1) * (zones || hover ? 0.25 : 1);
+    cloudFade += (cloudWant - cloudFade) * 0.08;
+    if (cloudFade > 0.02) {
+      const white = C('#ffffff', 0.9 * cloudFade);
+      const grey = C('#f1f4ff', 0.9 * cloudFade);
+      const shade = C('#1a1440', 0.1 * cloudFade);
+      for (const cl of clouds) {
+        const ang = time * cl.w;
+        const side = cross(cl.axis, cl.start);
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const p = [cl.start[0] * ca + side[0] * sa, cl.start[1] * ca + side[1] * sa, cl.start[2] * ca + side[2] * sa];
+        if (!facing(p, 0.35)) continue;
+        const fwd = [side[0] * ca - cl.start[0] * sa, side[1] * ca - cl.start[1] * sa, side[2] * ca - cl.start[2] * sa];
+        frameAt(alphaMesh, p, fwd, R * 1.0008, 1);
+        alphaMesh.disc(8, 10, shade, true);
+        frameAt(alphaMesh, p, fwd, R + cl.h, 1);
+        for (const pf of cl.puffs) {
+          // 云不受光照（不然背光的一面发灰，看着像石头）；底下垫一层略暗的，有点厚度
+          alphaMesh.at(pf.z, pf.y - pf.r * 0.3, pf.x, () => alphaMesh.egg(pf.r * 1.3, pf.r * 0.42, pf.r * 1.15, grey, 0, true));
+          alphaMesh.at(pf.z, pf.y, pf.x, () => alphaMesh.egg(pf.r * 1.35, pf.r * 0.62, pf.r * 1.2, white, 0, true));
+        }
+      }
+    }
 
     // 神迹和观察的演出
     const fx = fxQueue[0];
@@ -1007,7 +1152,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     setGame, sync, setSpeed, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
     castMiracle, scan, probe, gather,
     debug: () => ({
-      world, Q, cam, zoom, view, perf, project, fx: fxQueue, beams, pops, gl: renderer?.gl, verts: { fixed: fixedMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n },
+      world, Q, cam, zoom, view, perf, project, peaks, fx: fxQueue, beams, pops, gl: renderer?.gl, verts: { fixed: fixedMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n },
       // 调试用：不等画面刷新，直接把模拟往前推若干秒（内置预览面板的刷新率很低时用它看动画的各个阶段）
       advance: (sec) => {
         for (let i = 0; i < sec / 0.033; i++) update(0.033);

@@ -428,7 +428,124 @@ export class Mesh {
     this.box(th, len, th, col, 1, unlit);
     this.pop();
   }
+
+  /** 椭球：中心在原点，三个方向的半径分别是 rx、ry、rz。做身体、头、树冠、石头 */
+  egg(rx, ry, rz, col, detail = 0, unlit = false) {
+    this.push();
+    this.scale(rx, ry, rz);
+    this.ball(1, col, detail, unlit);
+    this.pop();
+  }
+
+  /**
+   * 从局部点 1 到点 2 的一根圆管，两头半径 r1、r2 可以不一样粗。
+   * 法线取径向，所以看起来是圆的而不是方的。两头不封口（接在身体或关节的球上）。做四肢、脖子、尾巴、树干。
+   */
+  tube(x1, y1, z1, x2, y2, z2, r1, r2, sides, col) {
+    let dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-6) return;
+    dx /= len; dy /= len; dz /= len;
+    let ux, uy, uz;
+    if (Math.abs(dz) < 0.9) { ux = dy; uy = -dx; uz = 0; }
+    else { ux = 0; uy = dz; uz = -dy; }
+    const ul = Math.hypot(ux, uy, uz);
+    ux /= ul; uy /= ul; uz /= ul;
+    const wx = uy * dz - uz * dy, wy = uz * dx - ux * dz, wz = ux * dy - uy * dx;
+    if (sides > 16) sides = 16;
+    this._ensure(sides * 6);
+    const g = Mesh._ring;
+    const rn = Math.max(r1, r2, 1e-4);
+    const c1x = this._wx(x1, y1, z1), c1y = this._wy(x1, y1, z1), c1z = this._wz(x1, y1, z1);
+    for (let i = 0; i <= sides; i++) {
+      const a = (i / sides) * TAU;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const ox = ux * ca + wx * sa, oy = uy * ca + wy * sa, oz = uz * ca + wz * sa;
+      const o = i * 9;
+      g[o] = this._wx(x1 + ox * r1, y1 + oy * r1, z1 + oz * r1);
+      g[o + 1] = this._wy(x1 + ox * r1, y1 + oy * r1, z1 + oz * r1);
+      g[o + 2] = this._wz(x1 + ox * r1, y1 + oy * r1, z1 + oz * r1);
+      g[o + 3] = this._wx(x2 + ox * r2, y2 + oy * r2, z2 + oz * r2);
+      g[o + 4] = this._wy(x2 + ox * r2, y2 + oy * r2, z2 + oz * r2);
+      g[o + 5] = this._wz(x2 + ox * r2, y2 + oy * r2, z2 + oz * r2);
+      let nx = this._wx(x1 + ox * rn, y1 + oy * rn, z1 + oz * rn) - c1x;
+      let ny = this._wy(x1 + ox * rn, y1 + oy * rn, z1 + oz * rn) - c1y;
+      let nz = this._wz(x1 + ox * rn, y1 + oy * rn, z1 + oz * rn) - c1z;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      g[o + 6] = nx / nl; g[o + 7] = ny / nl; g[o + 8] = nz / nl;
+    }
+    for (let i = 0; i < sides; i++) {
+      const a = i * 9, b = a + 9;
+      this._vert(g[a], g[a + 1], g[a + 2], g[a + 6], g[a + 7], g[a + 8], col);
+      this._vert(g[b], g[b + 1], g[b + 2], g[b + 6], g[b + 7], g[b + 8], col);
+      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 6], g[b + 7], g[b + 8], col);
+      this._vert(g[a], g[a + 1], g[a + 2], g[a + 6], g[a + 7], g[a + 8], col);
+      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 6], g[b + 7], g[b + 8], col);
+      this._vert(g[a + 3], g[a + 4], g[a + 5], g[a + 6], g[a + 7], g[a + 8], col);
+    }
+  }
+
+  /**
+   * 旋转体：profile 是从下到上的 [半径, 高度] 列表，绕 y 轴转一圈；半径为 0 的一头自然收成尖。
+   * 法线平滑。col 可以是一个颜色，也可以是每一圈各一个颜色的列表（做雪顶、渐变）。
+   * 做袍子、罐子、树冠、山。capTop / capBottom：两头是平的时候要不要封口。
+   */
+  lathe(profile, sides, col, capTop = true, capBottom = false) {
+    const n = profile.length;
+    if (n < 2) return;
+    if (sides > 16) sides = 16;
+    const perRing = Array.isArray(col[0]);
+    this._ensure((n - 1) * sides * 6 + sides * 6);
+    const g = Mesh._grid;
+    const W = sides + 1;
+    for (let k = 0; k < n; k++) {
+      const r = profile[k][0], y = profile[k][1];
+      const lo = profile[Math.max(0, k - 1)], hi = profile[Math.min(n - 1, k + 1)];
+      // 轮廓线的切线 (dr, dy) → 法线 (dy, -dr)
+      let nr = hi[1] - lo[1], ny = -(hi[0] - lo[0]);
+      const nl = Math.hypot(nr, ny) || 1;
+      nr /= nl; ny /= nl;
+      for (let i = 0; i < W; i++) {
+        const a = (i / sides) * TAU;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const x = r * ca, z = r * sa;
+        const o = (k * W + i) * 6;
+        const px = this._wx(x, y, z), py = this._wy(x, y, z), pz = this._wz(x, y, z);
+        let qx = this._wx(x + nr * ca, y + ny, z + nr * sa) - px;
+        let qy = this._wy(x + nr * ca, y + ny, z + nr * sa) - py;
+        let qz = this._wz(x + nr * ca, y + ny, z + nr * sa) - pz;
+        const ql = Math.hypot(qx, qy, qz) || 1;
+        g[o] = px; g[o + 1] = py; g[o + 2] = pz;
+        g[o + 3] = qx / ql; g[o + 4] = qy / ql; g[o + 5] = qz / ql;
+      }
+    }
+    const put = (o, c) => this._vert(g[o], g[o + 1], g[o + 2], g[o + 3], g[o + 4], g[o + 5], c);
+    for (let k = 0; k < n - 1; k++) {
+      const c0 = perRing ? col[k] : col;
+      const c1 = perRing ? col[k + 1] : col;
+      for (let i = 0; i < sides; i++) {
+        const a = (k * W + i) * 6, b = a + 6, c = a + W * 6, d = c + 6;
+        if (profile[k][0] > 1e-5) { put(a, c0); put(b, c0); put(d, c1); }
+        if (profile[k + 1][0] > 1e-5) { put(a, c0); put(d, c1); put(c, c1); }
+      }
+    }
+    const cap = (k, dirY) => {
+      const r = profile[k][0], y = profile[k][1];
+      if (r <= 1e-5) return;
+      const c = perRing ? col[k] : col;
+      const ox = this._wx(0, y, 0), oy = this._wy(0, y, 0), oz = this._wz(0, y, 0);
+      const ix = this._wx(0, y - dirY, 0), iy = this._wy(0, y - dirY, 0), iz = this._wz(0, y - dirY, 0);
+      for (let i = 0; i < sides; i++) {
+        const a = (k * W + i) * 6, b = a + 6;
+        this._tri(ox, oy, oz, g[a], g[a + 1], g[a + 2], g[b], g[b + 1], g[b + 2], ix, iy, iz, c, false);
+      }
+    };
+    if (capTop) cap(n - 1, 1);
+    if (capBottom) cap(0, -1);
+  }
 }
+Mesh._ring = new Float64Array(17 * 9);
+Mesh._grid = new Float64Array(12 * 17 * 6);
 Mesh._tmp = new Float64Array(24);
 Mesh._corners = [
   [-1, -1],

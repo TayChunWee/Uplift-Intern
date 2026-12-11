@@ -1,4 +1,5 @@
-// 3D 模型：全部用基础形体（方块、圆柱、圆锥、球、屋顶、方柱）在代码里拼出来，没有外部素材。
+// 3D 模型：全部用基础形体在代码里拼出来，没有外部素材。
+// 建筑和物品以方块、圆柱、屋顶为主；居民、动物、树和石头用圆润的形体（椭球、圆管、旋转体）。
 // 约定：b 是 Mesh，调用前坐标系已经放在物体脚下（x 右、y 上、z 前）。
 // 尺寸单位：星球半径 = 100，成年居民身高 ≈ 5。
 import { C, TAU } from './glkit.js';
@@ -353,27 +354,81 @@ export function buildSmoke(b, t, seed) {
 }
 
 // ───── 树、灌木、石头 ─────
+const LEAF = [C('#4fae6a'), C('#63c07c'), C('#3f9a5c'), C('#7ccf7a'), C('#58b56e')];
+const LEAF_WARM = [C('#8fcf6a'), C('#b5d66a'), C('#6fbf6a')];
+const FRUIT = [C('#ff6b6b'), C('#ffb84d'), C('#ff8ab0')];
+const MOSS = C('#7fbf6a');
+
 export function buildDeco(b, d) {
+  const v = d.v;
+  const v2 = (v * 7.13) % 1;
+  const v3 = (v * 13.7) % 1;
   b.push();
   b.translate(0, -0.2, 0);
   b.rotY(d.yaw);
   b.scale(d.s);
   if (d.kind === 'tree') {
-    b.cyl(0.55, 0.4, 2.8, 5, K.wood);
-    b.at(0, 4.3, 0, () => b.ball(2.4, d.v < 0.5 ? K.green : K.greenL, 0));
-    b.at(1.2, 3.4, 0.6, () => b.ball(1.6, K.greenD, 0));
-    b.at(-1, 3.5, -0.6, () => b.ball(1.7, K.greenL, 0));
+    // 阔叶树：略歪的树干，几团大小不一的树冠；有的结果子，有的是瘦高的
+    const lean = (v2 - 0.5) * 0.7;
+    const tall = v3 > 0.7;
+    const trunkH = tall ? 3.6 : 2.9;
+    b.tube(0, 0, 0, lean, trunkH, 0, 0.62, 0.36, 6, K.wood);
+    b.tube(lean * 0.6, trunkH * 0.62, 0, lean + 1.1, trunkH + 0.5, 0.5, 0.2, 0.12, 4, K.woodD);
+    const pal = v < 0.25 ? LEAF_WARM : LEAF;
+    const c0 = pal[Math.floor(v2 * pal.length) % pal.length];
+    const c1 = pal[(Math.floor(v2 * pal.length) + 1) % pal.length];
+    const c2 = pal[(Math.floor(v2 * pal.length) + 2) % pal.length];
+    b.push();
+    b.translate(lean, trunkH + 1.3, 0);
+    if (tall) {
+      b.egg(1.7, 2.9, 1.7, c0, 0);
+      b.at(0.5, 1.5, 0.3, () => b.egg(1.1, 1.6, 1.1, c1, 0));
+      b.at(-0.7, -0.6, -0.4, () => b.egg(1.2, 1.4, 1.2, c2, 0));
+    } else {
+      b.egg(2.5, 2.1, 2.4, c0, 0);
+      b.at(1.5, -0.5, 0.7, () => b.egg(1.6, 1.4, 1.6, c2, 0));
+      b.at(-1.3, -0.3, -0.8, () => b.egg(1.8, 1.5, 1.7, c1, 0));
+      b.at(0.2, 1.3, -0.2, () => b.egg(1.5, 1.1, 1.5, c1, 0));
+      if (v3 < 0.22) {
+        const f = FRUIT[Math.floor(v2 * 3) % 3];
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.7 + v * 6;
+          b.at(Math.cos(a) * 2.1, -0.4 + (i % 2) * 0.9, Math.sin(a) * 2.0, () => b.ball(0.32, f, 0));
+        }
+      }
+    }
+    b.pop();
   } else if (d.kind === 'pine') {
-    b.cyl(0.45, 0.35, 1.7, 5, K.woodD);
-    b.at(0, 1.4, 0, () => b.cyl(2.3, 0, 3.2, 6, K.pine));
-    b.at(0, 3.2, 0, () => b.cyl(1.7, 0, 2.8, 6, K.pineL));
-    b.at(0, 4.9, 0, () => b.cyl(1.1, 0, 2.2, 6, K.pine));
+    // 针叶树：三层往下垂的伞盖，越往上越小
+    b.tube(0, 0, 0, 0, 2.2, 0, 0.48, 0.3, 6, K.woodD);
+    const dark = v < 0.5;
+    const tier = (y, r, h, col) =>
+      b.at(0, y, 0, () => b.lathe([[r, 0], [r * 0.92, 0.25], [r * 0.42, h * 0.55], [0, h]], 7, col, false, true));
+    tier(1.3, 2.5, 3.0, dark ? K.pine : K.pineL);
+    tier(3.0, 1.9, 2.7, dark ? K.pineL : K.pine);
+    tier(4.7, 1.25, 2.4, dark ? K.pine : K.pineL);
   } else if (d.kind === 'shrub') {
-    b.at(-0.5, 0.7, 0, () => b.ball(1.1, K.greenD, 0));
-    b.at(0.6, 0.8, 0.3, () => b.ball(1.2, K.green, 0));
+    // 灌木：三团叶子，有的开花或结浆果
+    b.at(-0.6, 0.7, 0, () => b.egg(1.1, 0.95, 1.05, K.greenD, 0));
+    b.at(0.6, 0.8, 0.3, () => b.egg(1.25, 1.05, 1.15, K.green, 0));
+    b.at(0.05, 1.2, -0.4, () => b.egg(0.9, 0.8, 0.9, K.greenL, 0));
+    if (v3 < 0.6) {
+      const f = v3 < 0.3 ? K.berry : FRUIT[Math.floor(v2 * 3) % 3];
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + v * 6;
+        b.at(Math.cos(a) * 0.9, 1.0 + (i % 2) * 0.4, Math.sin(a) * 0.8, () => b.ball(0.22, f, 0));
+      }
+    }
   } else {
-    b.scale(1.2, 0.7, 1);
-    b.at(0, 0.7, 0, () => b.ball(1.3, d.v < 0.5 ? K.rock : K.rockL, 0));
+    // 石头：一大一小两块，顶上亮一些；有的长了苔藓
+    const c = v < 0.5 ? K.rock : K.rockL;
+    b.at(0, 0.55, 0, () => {
+      b.rotZ((v2 - 0.5) * 0.5);
+      b.egg(1.55, 0.95, 1.25, c, 0);
+    });
+    b.at(1.1, 0.35, 0.5, () => b.egg(0.8, 0.55, 0.7, K.rockD, 0));
+    b.at(-0.2, 1.05, -0.1, () => b.egg(0.9, 0.4, 0.75, K.rockL, 0));
+    if (v3 < 0.35) b.at(-0.5, 0.95, 0.4, () => b.egg(0.6, 0.25, 0.5, MOSS, 0));
   }
   b.pop();
 }
@@ -599,6 +654,10 @@ export function buildShip(b, t) {
 const SKIN = C('#b9a2f5');
 const SKIN_KID = C('#cdbcff');
 const LIMB = C('#8f79d1');
+const LIMB_D = C('#7461b8');
+const CHEEK = C('#f29ac0');
+const EYE_W = C('#ffffff');
+const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k, c[3]];
 const TUNICS = [
   ['#a9744f', '#c08a5b', '#8d6a4f'],
   ['#a9744f', '#c08a5b', '#d9a066'],
@@ -611,12 +670,18 @@ const TUNICS = [
   ['#ff8a5c', '#5fd4b8', '#ffd166', '#7cc4ff', '#f28db2'],
   ['#f4f1ff', '#dfe7ff', '#ffe9c9'],
 ].map((pal) => pal.map((h) => C(h)));
+// 袍子下摆用深一点的同色，肩上用浅一点的，看起来有布料的层次
+const TUNICS_D = TUNICS.map((pal) => pal.map((c) => shade(c, 0.78)));
+const TUNICS_L = TUNICS.map((pal) => pal.map((c) => [Math.min(1, c[0] * 1.08), Math.min(1, c[1] * 1.08), Math.min(1, c[2] * 1.08), c[3]]));
 const HATS = { 1: 'feather', 2: 'straw', 5: 'helmet', 6: 'beret', 7: 'tophat', 8: 'headphones', 9: 'collar' };
 
 export function lookFor(r, era) {
   const pal = TUNICS[era];
+  const i = r.hue % pal.length;
   return {
-    tunic: pal[r.hue % pal.length],
+    tunic: pal[i],
+    tunicD: TUNICS_D[era][i],
+    tunicL: TUNICS_L[era][i],
     skin: r.kid ? SKIN_KID : SKIN,
     hat: !r.kid && r.hatRoll < (era === 9 ? 1 : 0.55) ? (HATS[era] ?? null) : null,
   };
@@ -760,7 +825,7 @@ function poseTarget(r) {
       p.hop = Math.max(0, Math.sin(t * 3.75)) * 0.5;
       p.legL = 0.4;
       p.legR = -0.4;
-      p.prop = 'spear';
+      p.prop = r.tool ?? 'spear';
       break;
     }
     case 'protest':
@@ -769,6 +834,250 @@ function poseTarget(r) {
       p.spreadL = p.spreadR = 0.15;
       p.prop = 'sign';
       break;
+
+    // ── 下面是围着某件物品时的动作（哪件物品对应哪个动作见 acts.js） ──
+    case 'peek': {
+      // 还不知道是什么：探着身子凑近看，时不时挠挠头
+      const scratch = Math.sin(t * 0.8) > 0.55;
+      p.lean = 0.38 + Math.sin(t * 1.9) * 0.14;
+      p.headYaw = Math.sin(t * 1.1) * 0.35;
+      p.headPitch = 0.2;
+      p.armL = 0.3;
+      p.armR = scratch ? 2.55 + Math.sin(t * 11) * 0.12 : 0.5;
+      p.spreadR = scratch ? -0.1 : 0.1;
+      break;
+    }
+    case 'warm': {
+      // 烤火：蹲下来，两只手伸向前面搓一搓
+      p.crouch = 0.75;
+      p.lean = 0.3;
+      p.armL = 1.25 + Math.sin(t * 7) * 0.07;
+      p.armR = 1.25 - Math.sin(t * 7) * 0.07;
+      p.spreadL = p.spreadR = -0.12;
+      p.headPitch = 0.12;
+      break;
+    }
+    case 'tug': {
+      // 两手拽着绳子往后拉
+      const s = Math.sin(t * 3.2);
+      p.lean = -0.32 + s * 0.12;
+      p.armL = p.armR = 1.2 - s * 0.15;
+      p.spreadL = p.spreadR = -0.2;
+      p.legL = 0.45;
+      p.legR = -0.3;
+      p.crouch = 0.25;
+      p.prop = 'rope';
+      break;
+    }
+    case 'skip': {
+      // 跳绳
+      const s = Math.sin(t * 7.5);
+      p.hop = Math.max(0, s) * 0.95;
+      p.armL = p.armR = 0.75;
+      p.spreadL = p.spreadR = 0.55;
+      p.prop = 'skiprope';
+      break;
+    }
+    case 'whip': {
+      // 把绳子抡在头顶上转
+      p.armR = 2.75;
+      p.spreadR = 0.25 + Math.sin(t * 9) * 0.25;
+      p.twist = Math.sin(t * 9) * 0.25;
+      p.armL = 0.7;
+      p.legL = 0.35;
+      p.legR = -0.35;
+      p.prop = 'lasso';
+      break;
+    }
+    case 'torch': {
+      // 举着火把挥
+      p.armR = 2.5 + Math.sin(t * 6) * 0.3;
+      p.spreadR = 0.3 + Math.sin(t * 3) * 0.25;
+      p.hop = Math.max(0, Math.sin(t * 6)) * 0.3;
+      p.lean = 0.1;
+      p.prop = 'torch';
+      break;
+    }
+    case 'stir': {
+      // 弯腰拿勺子在罐子里搅
+      p.lean = 0.5;
+      p.armR = 1.05 + Math.sin(t * 4) * 0.22;
+      p.spreadR = Math.cos(t * 4) * 0.25;
+      p.armL = 0.7;
+      p.headPitch = 0.3;
+      p.prop = 'ladle';
+      break;
+    }
+    case 'drum': {
+      // 两只手轮流敲
+      const s = Math.sin(t * 10);
+      p.lean = 0.38;
+      p.crouch = 0.35;
+      p.armL = 1.2 + s * 0.45;
+      p.armR = 1.2 - s * 0.45;
+      p.headPitch = Math.sin(t * 5) * 0.12;
+      break;
+    }
+    case 'fish': {
+      // 举着鱼竿等，隔一会儿猛地一提
+      const tug = Math.max(0, Math.sin(t * 1.3) - 0.8) * 5;
+      p.armR = 1.25 + tug * 0.9;
+      p.armL = 0.9 + tug * 0.5;
+      p.spreadL = -0.25;
+      p.lean = -0.05 - tug * 0.2;
+      p.headPitch = 0.1;
+      p.prop = 'rod';
+      break;
+    }
+    case 'sow': {
+      // 撒种：手臂一下一下往外扬，脚下慢慢挪
+      const s = Math.sin(t * 3.4);
+      p.armR = 1.1 + s * 0.45;
+      p.spreadR = 0.35 + s * 0.45;
+      p.armL = 0.9;
+      p.spreadL = -0.25;
+      p.lean = 0.22;
+      p.legL = Math.sin(t * 1.7) * 0.3;
+      p.legR = -Math.sin(t * 1.7) * 0.3;
+      break;
+    }
+    case 'toss': {
+      // 往上抛，再接住
+      const s = Math.max(0, Math.sin(t * 3.2));
+      p.armL = p.armR = 1 + s * 1.7;
+      p.spreadL = p.spreadR = 0.1;
+      p.hop = s * 0.25;
+      p.headPitch = -0.35 * s;
+      p.prop = 'tossed';
+      break;
+    }
+    case 'push': {
+      // 顶着往前推
+      const s = Math.sin(t * 5);
+      p.lean = 0.55;
+      p.armL = p.armR = 1.35;
+      p.legL = s * 0.6;
+      p.legR = -s * 0.6;
+      p.hop = Math.abs(Math.cos(t * 5)) * 0.08;
+      break;
+    }
+    case 'flute': {
+      // 吹笛子：两手举到嘴边，身子跟着晃
+      p.armL = p.armR = 1.95;
+      p.spreadL = -0.5;
+      p.spreadR = 0.15;
+      p.twist = Math.sin(t * 2) * 0.25;
+      p.hop = Math.abs(Math.sin(t * 4)) * 0.12;
+      p.headPitch = 0.08;
+      p.prop = 'flute';
+      break;
+    }
+    case 'count': {
+      // 一只手托着算盘，另一只手拨珠子
+      p.armL = 1.1;
+      p.armR = 1.12 + Math.sin(t * 8) * 0.18;
+      p.spreadL = p.spreadR = -0.18;
+      p.headPitch = 0.42;
+      p.prop = 'abacus';
+      break;
+    }
+    case 'point': {
+      // 举着它转来转去地指
+      const sweep = Math.sin(t * 0.9);
+      p.armR = 1.55;
+      p.spreadR = sweep * 0.55;
+      p.headYaw = -sweep * 0.5;
+      p.twist = -sweep * 0.2;
+      p.armL = r.tool === 'compass' ? 1.0 : 0.2;
+      p.prop = r.tool;
+      break;
+    }
+    case 'crank': {
+      // 摇把手
+      p.lean = 0.25;
+      p.armR = 1.3 + Math.sin(t * 5) * 0.5;
+      p.spreadR = 0.15 + Math.cos(t * 5) * 0.22;
+      p.armL = 0.9;
+      break;
+    }
+    case 'flinch': {
+      // 小心地凑上去戳一下，然后吓得往后跳
+      const s = Math.sin(t * 1.6);
+      if (s > 0) {
+        p.lean = 0.45 * s;
+        p.crouch = 0.4 * s;
+        p.armR = 1.35;
+        p.headPitch = 0.2;
+      } else {
+        p.lean = -0.35;
+        p.armL = p.armR = 2.15;
+        p.spreadL = p.spreadR = -0.2;
+        p.hop = Math.abs(Math.sin(t * 9)) * 0.35;
+      }
+      break;
+    }
+    case 'check': {
+      // 抬起手腕看一眼，再抬头看看天
+      const look = Math.sin(t * 0.9) > 0;
+      p.armL = 1.5;
+      p.spreadL = -0.45;
+      p.headPitch = look ? 0.45 : -0.4;
+      p.headYaw = look ? 0.25 : 0;
+      p.legR = Math.max(0, Math.sin(t * 6)) * 0.12;
+      break;
+    }
+    case 'shovel': {
+      // 一铲一铲地铲
+      const s = (Math.sin(t * 4.2) + 1) / 2;
+      p.armR = 1.7 - s * 1.0;
+      p.armL = 1.2 - s * 0.5;
+      p.lean = 0.25 + s * 0.45;
+      p.crouch = s * 0.3;
+      p.prop = 'shovel';
+      break;
+    }
+    case 'admire': {
+      // 仰着头，张开双臂
+      p.armL = p.armR = 2.55 + Math.sin(t * 1.4) * 0.12;
+      p.spreadL = p.spreadR = 0.55;
+      p.headPitch = -0.5;
+      p.lean = -0.12;
+      break;
+    }
+    case 'eat': {
+      // 坐着，一口一口往嘴里送
+      const s = (Math.sin(t * 3) + 1) / 2;
+      p.crouch = 1;
+      p.fold = 1;
+      p.lean = 0.1;
+      p.armR = 1.1 + s * 1.15;
+      p.spreadR = -0.3;
+      p.armL = 0.9;
+      p.headPitch = 0.15 - s * 0.1;
+      p.prop = 'food';
+      break;
+    }
+    case 'phone': {
+      // 两手捧着，低头盯着看
+      p.armL = p.armR = 1.45 + Math.sin(t * 9) * 0.03;
+      p.spreadL = p.spreadR = -0.3;
+      p.headPitch = 0.5;
+      p.lean = 0.1;
+      p.prop = 'phone';
+      break;
+    }
+    case 'selfie': {
+      // 一只手举着杆子，另一只手比划，身子往后仰
+      p.armR = 2.0;
+      p.spreadR = 0.3;
+      p.armL = 2.6 + Math.sin(t * 7) * 0.2;
+      p.spreadL = 0.5;
+      p.lean = -0.16;
+      p.headYaw = 0.2;
+      p.hop = Math.max(0, Math.sin(t * 2)) * 0.1;
+      p.prop = 'stick';
+      break;
+    }
     default:
       p.headYaw = Math.sin(t * 0.6) * 0.55;
       p.lean = Math.sin(t * 1.3) * 0.02;
@@ -788,24 +1097,32 @@ export function updatePose(r, dt) {
   r.pose.prop = target.prop;
 }
 
-function drawProp(b, prop, hx, hy, hz, ang) {
+const FLAME_O = C('#ff8a3c');
+const FLAME_Y = C('#ffe07a');
+const LASER = C('#ff3b3b');
+const SCREEN = C('#9fe6ff');
+
+/** 右手里的道具。hx/hy/hz 是手的位置，ang 是右臂抬起的角度，t 是这个居民自己的时间 */
+function drawProp(b, prop, hx, hy, hz, ang, t) {
   // 手臂方向（y, z）
   const dy = -Math.cos(ang);
   const dz = Math.sin(ang);
   switch (prop) {
     case 'spear':
-      b.beam(hx, hy - 2, hz, hx, hy + 4.2, hz, 0.16, K.wood);
-      b.at(hx, hy + 4.2, hz, () => b.cyl(0.3, 0, 0.9, 4, K.rockL));
+      b.tube(hx, hy - 2, hz, hx, hy + 4.2, hz, 0.09, 0.08, 5, K.wood);
+      b.at(hx, hy + 4.2, hz, () => b.cyl(0.3, 0, 0.9, 5, K.rockL));
       break;
     case 'hoe':
     case 'axe':
+    case 'shovel':
     case 'hammer': {
-      const len = prop === 'hoe' ? 2.4 : 1.8;
+      const len = prop === 'hoe' || prop === 'shovel' ? 2.4 : 1.8;
       const ex = hx, ey = hy + dy * len, ez = hz + dz * len;
-      b.beam(hx, hy, hz, ex, ey, ez, 0.16, K.wood);
+      b.tube(hx, hy, hz, ex, ey, ez, 0.09, 0.09, 5, K.wood);
       if (prop === 'hoe') b.beam(ex, ey, ez, ex, ey - dz * 0.9, ez + dy * 0.9, 0.3, K.iron);
       else if (prop === 'axe') b.beam(ex, ey + dz * 0.1, ez - dy * 0.1, ex, ey - dz * 0.8, ez + dy * 0.8, 0.42, K.rockL);
-      else b.beam(ex, ey + dz * 0.55, ez - dy * 0.55, ex, ey - dz * 0.55, ez + dy * 0.55, 0.55, K.iron);
+      else if (prop === 'shovel') b.at(ex + dy * 0, ey + dy * 0.35, ez + dz * 0.35, () => b.egg(0.42, 0.5, 0.12, K.iron, 0));
+      else b.tube(ex, ey + dz * 0.55, ez - dy * 0.55, ex, ey - dz * 0.55, ez + dy * 0.55, 0.3, 0.3, 6, K.iron);
       break;
     }
     case 'rock':
@@ -815,7 +1132,7 @@ function drawProp(b, prop, hx, hy, hz, ang) {
       b.at(0, hy - 0.2, hz + 0.25, () => b.box(1.3, 1.1, 0.16, K.cream));
       break;
     case 'scope':
-      b.beam(hx, hy - dy * 0.4, hz - dz * 0.4, hx, hy + dy * 1.7, hz + dz * 1.7, 0.32, C('#c9a45c'));
+      b.tube(hx, hy - dy * 0.4, hz - dz * 0.4, hx, hy + dy * 1.7, hz + dz * 1.7, 0.14, 0.2, 6, BRASS);
       break;
     case 'radio':
       b.at(hx - 0.2, hy - 0.3, hz, () => b.box(0.9, 0.65, 0.45, K.coral));
@@ -826,6 +1143,83 @@ function drawProp(b, prop, hx, hy, hz, ang) {
       b.at(0, hy + 1.6, hz, () => b.box(2.4, 1.5, 0.14, K.cream));
       b.at(0, hy + 2.1, hz + 0.08, () => b.box(1.4, 0.3, 0.06, K.flagRed));
       break;
+    case 'torch': {
+      b.tube(hx, hy - 0.5, hz, hx, hy + 1.5, hz, 0.1, 0.12, 5, K.woodD);
+      const f = 0.85 + Math.sin(t * 17) * 0.15;
+      b.at(hx, hy + 1.9, hz, () => b.egg(0.42 * f, 0.7 * f, 0.42 * f, FLAME_O, 0, true));
+      b.at(hx, hy + 1.8, hz, () => b.egg(0.22, 0.4 * f, 0.22, FLAME_Y, 0, true));
+      break;
+    }
+    case 'rod': {
+      const tx = hx, ty = hy + 3.0, tz = hz + 2.6;
+      b.tube(hx, hy - 0.3, hz - 0.2, tx, ty, tz, 0.09, 0.04, 5, K.wood);
+      b.beam(tx, ty, tz, tx, hy - 1.6, tz + 0.5, 0.05, K.white);
+      b.at(tx, hy - 1.7, tz + 0.5, () => b.ball(0.16, K.flagRed, 0));
+      break;
+    }
+    case 'rope':
+      // 一头攥在手里，另一头拉向面前的东西
+      b.tube(0, hy, hz, 0, hy - 0.9, hz + 3.2, 0.09, 0.09, 5, K.tan);
+      break;
+    case 'lasso': {
+      const cy = hy + 1.5;
+      b.tube(hx, hy, hz, hx, cy, hz, 0.06, 0.06, 4, K.tan);
+      const spin = t * 9;
+      for (let i = 0; i < 8; i++) {
+        const a0 = spin + (i / 8) * TAU;
+        const a1 = spin + ((i + 1) / 8) * TAU;
+        b.tube(hx + Math.cos(a0) * 1.3, cy, hz + Math.sin(a0) * 1.3, hx + Math.cos(a1) * 1.3, cy, hz + Math.sin(a1) * 1.3, 0.07, 0.07, 4, K.tan);
+      }
+      break;
+    }
+    case 'ladle':
+      b.tube(hx, hy, hz, hx, hy - 1.3, hz + 0.9, 0.07, 0.07, 5, K.wood);
+      b.at(hx, hy - 1.35, hz + 0.95, () => b.egg(0.28, 0.2, 0.28, K.woodD, 0));
+      break;
+    case 'flute':
+      b.tube(hx - 1.9, hy + 0.1, hz + 0.05, hx + 0.35, hy - 0.05, hz, 0.1, 0.1, 6, K.tan);
+      break;
+    case 'abacus':
+      b.at(0, hy - 0.45, hz + 0.2, () => {
+        b.box(1.5, 0.12, 0.2, K.wood);
+        b.at(0, 0.9, 0, () => b.box(1.5, 0.12, 0.2, K.wood));
+        for (const x of [-0.7, 0.7]) b.at(x, 0, 0, () => b.box(0.12, 1.0, 0.2, K.wood));
+        for (let row = 0; row < 3; row++) {
+          for (let i = 0; i < 3; i++) b.at(-0.4 + i * 0.4 + (row % 2) * 0.1, 0.27 + row * 0.24, 0, () => b.ball(0.11, row === 1 ? K.coral : K.gold, 0));
+        }
+      });
+      break;
+    case 'compass':
+      b.at(hx, hy + 0.05, hz, () => {
+        b.cyl(0.42, 0.42, 0.14, 8, BRASS);
+        b.at(0, 0.15, 0, () => {
+          b.rotY(t * 2.2);
+          b.box(0.1, 0.05, 0.62, K.flagRed);
+        });
+      });
+      break;
+    case 'laser':
+      b.tube(hx, hy, hz, hx, hy + dy * 0.6, hz + dz * 0.6, 0.11, 0.09, 5, K.dark);
+      b.beam(hx, hy + dy * 0.6, hz + dz * 0.6, hx, hy + dy * 0.6 - 2.6, hz + dz * 0.6 + 6.5, 0.07, LASER, true);
+      break;
+    case 'phone':
+      b.at(0, hy - 0.35, hz + 0.15, () => {
+        b.box(0.62, 1.0, 0.1, K.dark);
+        b.at(0, 0.08, 0.06, () => b.box(0.5, 0.84, 0.02, SCREEN, 1, true));
+      });
+      break;
+    case 'stick': {
+      const ex = hx + 0.25, ey = hy + 1.5, ez = hz + 1.7;
+      b.tube(hx, hy, hz, ex, ey, ez, 0.06, 0.06, 4, K.iron);
+      b.at(ex, ey - 0.3, ez, () => {
+        b.box(0.5, 0.8, 0.1, K.dark);
+        b.at(0, 0.06, -0.06, () => b.box(0.4, 0.66, 0.02, SCREEN, 1, true));
+      });
+      break;
+    }
+    case 'food':
+      b.at(hx, hy + 0.1, hz + 0.1, () => b.egg(0.32, 0.26, 0.32, K.tan, 0));
+      break;
     default:
   }
 }
@@ -833,34 +1227,34 @@ function drawProp(b, prop, hx, hy, hz, ang) {
 function drawHat(b, hat) {
   switch (hat) {
     case 'feather':
-      b.beam(-0.3, 0.85, -0.2, -0.5, 2, -0.5, 0.2, K.flagRed);
+      b.tube(-0.3, 0.85, -0.2, -0.5, 2, -0.5, 0.16, 0.03, 4, K.flagRed);
       break;
     case 'straw':
-      b.at(0, 0.5, 0, () => b.cyl(1.9, 0, 0.95, 8, C('#f2d27a')));
+      b.at(0, 0.45, 0, () => b.lathe([[1.95, 0], [1.1, 0.25], [0.75, 0.75], [0, 1.0]], 9, C('#f2d27a'), false));
       break;
     case 'helmet':
-      b.at(0, 0.3, 0, () => b.cyl(1.1, 0.5, 0.85, 6, C('#9aa3b5')));
-      b.at(0, 1.1, 0, () => b.box(0.2, 0.5, 0.9, K.flagRed));
+      b.at(0, 0.25, 0, () => b.lathe([[1.12, 0], [1.05, 0.45], [0.7, 0.85], [0, 1.02]], 8, C('#9aa3b5'), false));
+      b.at(0, 1.15, 0, () => b.egg(0.12, 0.38, 0.5, K.flagRed, 0));
       break;
     case 'beret':
       b.at(0.1, 0.72, 0, () => {
         b.rotZ(0.2);
-        b.cyl(1, 0.9, 0.32, 8, C('#3f5a8f'));
+        b.egg(1.05, 0.3, 1.0, C('#3f5a8f'), 0);
       });
       break;
     case 'tophat':
-      b.at(0, 0.68, 0, () => b.cyl(1.35, 1.35, 0.14, 8, K.dark));
-      b.at(0, 0.8, 0, () => b.cyl(0.8, 0.8, 1.1, 8, K.dark));
-      b.at(0, 0.85, 0, () => b.cyl(0.84, 0.84, 0.25, 8, K.flagRed));
+      b.at(0, 0.68, 0, () => b.cyl(1.35, 1.35, 0.14, 10, K.dark));
+      b.at(0, 0.8, 0, () => b.cyl(0.8, 0.8, 1.1, 10, K.dark));
+      b.at(0, 0.85, 0, () => b.cyl(0.84, 0.84, 0.25, 10, K.flagRed));
       break;
     case 'headphones':
-      b.beam(-1, 0.2, 0, -0.6, 1, 0, 0.16, K.dark);
-      b.beam(-0.6, 1, 0, 0.6, 1, 0, 0.16, K.dark);
-      b.beam(0.6, 1, 0, 1, 0.2, 0, 0.16, K.dark);
-      for (const x of [-1.05, 1.05]) b.at(x, -0.3, 0, () => b.box(0.3, 0.6, 0.6, K.coral));
+      b.tube(-1, 0.2, 0, -0.6, 1, 0, 0.08, 0.08, 4, K.dark);
+      b.tube(-0.6, 1, 0, 0.6, 1, 0, 0.08, 0.08, 4, K.dark);
+      b.tube(0.6, 1, 0, 1, 0.2, 0, 0.08, 0.08, 4, K.dark);
+      for (const x of [-1.05, 1.05]) b.at(x, 0, 0, () => b.egg(0.18, 0.36, 0.36, K.coral, 0));
       break;
     case 'collar':
-      b.at(0, -0.95, 0, () => b.cyl(1.15, 1.2, 0.4, 8, K.white));
+      b.at(0, -0.95, 0, () => b.lathe([[1.2, 0], [1.3, 0.2], [1.1, 0.4]], 8, K.white, true, true));
       break;
     default:
   }
@@ -868,26 +1262,33 @@ function drawHat(b, hat) {
 
 /**
  * 画一个居民。调用前坐标系在脚下，z 正方向 = 面朝的方向。
- * lod：0 = 很远（省掉眼睛和触角尖），1 = 中等，2 = 拉近（头部更圆）。
+ * lod：0 = 很远（省掉手脚、眼睛和触角尖），1 = 中等，2 = 拉近（头更圆，有眼白、嘴和腮红）。
+ * 身体是一件旋转出来的袍子，四肢是圆管，不再用方块拼。
  */
 export function drawResident(b, r, look, lod) {
   const p = r.pose;
   const S = r.shape ?? PLAIN;
+  const sides = lod >= 2 ? 8 : lod === 1 ? 6 : 5;
   const legLen = 1.35 * S.limb;
   const hipY = legLen * (1 - 0.5 * p.crouch);
-  const HX = 0.45 * S.wide;
-  const legT = 0.5 * S.thick;
+  const HX = 0.42 * S.wide;
+  const legRad = 0.25 * S.thick;
+  const t = r.t + r.seed;
   b.push();
   b.translate(0, p.hop, 0);
 
-  // 腿
+  // 腿和脚
+  const leg = (x, fy, fz) => {
+    b.tube(x, hipY + 0.2, 0, x, fy + 0.15, fz, legRad, legRad * 0.82, sides, LIMB);
+    if (lod >= 1) b.at(x, fy + 0.17, fz + legRad * 0.7, () => b.egg(legRad * 1.2, 0.19, legRad * 1.9, LIMB_D, 0));
+  };
   if (p.fold > 0.5) {
-    for (const x of [-HX, HX]) b.beam(x, hipY, 0, x, 0.25, 1.3 * S.limb, legT, LIMB);
+    for (const x of [-HX, HX]) leg(x, 0.1, 1.3 * S.limb);
   } else if (p.fold < -0.5) {
-    for (const x of [-HX, HX]) b.beam(x, hipY, 0, x, 0.2, -1.15 * S.limb, legT, LIMB);
+    for (const x of [-HX, HX]) leg(x, 0.05, -1.15 * S.limb);
   } else {
-    b.beam(-HX, hipY, 0, -HX, Math.max(0, hipY * (1 - Math.cos(p.legL))), Math.sin(p.legL) * hipY, legT, LIMB);
-    b.beam(HX, hipY, 0, HX, Math.max(0, hipY * (1 - Math.cos(p.legR))), Math.sin(p.legR) * hipY, legT, LIMB);
+    leg(-HX, Math.max(0, hipY * (1 - Math.cos(p.legL))), Math.sin(p.legL) * hipY);
+    leg(HX, Math.max(0, hipY * (1 - Math.cos(p.legR))), Math.sin(p.legR) * hipY);
   }
 
   // 上半身绕髋部前倾、扭转
@@ -896,11 +1297,25 @@ export function drawResident(b, r, look, lod) {
   b.rotY(p.twist);
   const TH = 1.9 * S.tall;
   const TW = 1.75 * S.wide;
-  b.box(TW, TH, 1.15 * (0.55 + 0.45 * S.wide), look.tunic, S.taper);
+  const rb = TW / 2; // 下摆的半径
+  const rt = (TW * S.taper) / 2; // 肩膀的半径
+  const flat = clamp01((1.3 * (0.55 + 0.45 * S.wide)) / TW, 0.55, 1); // 身体前后比左右薄一点
+  b.push();
+  b.scale(1, 1, flat);
+  b.lathe(
+    [[rb * 1.1, -0.3], [rb * 1.02, 0.15], [(rb + rt) * 0.53, TH * 0.48], [rt * 1.02, TH * 0.8], [rt * 0.62, TH * 0.97], [0.3, TH + 0.12]],
+    sides + 1,
+    [look.tunicD, look.tunic, look.tunic, look.tunicL, look.tunicL, look.skin],
+    false,
+    lod >= 2
+  );
+  b.pop();
 
-  const SH = TH - 0.3;
-  const SX = (TW * S.taper) / 2 + 0.27; // 肩膀的位置
+  // 手臂：上半截是袖子，下半截露出皮肤，末端一只圆手
+  const SH = TH * 0.82;
+  const SX = rt + 0.12;
   const L = 1.5 * S.limb;
+  const armRad = 0.21 * S.thick;
   const hand = (side, a, spread) => [
     side * (SX + Math.sin(spread) * L),
     SH - Math.cos(a) * Math.cos(spread) * L,
@@ -908,32 +1323,78 @@ export function drawResident(b, r, look, lod) {
   ];
   const hl = hand(-1, p.armL, p.spreadL + S.arm);
   const hr = hand(1, p.armR, p.spreadR + S.arm);
-  b.beam(-SX, SH, 0, hl[0], hl[1], hl[2], 0.42 * S.thick, LIMB);
-  b.beam(SX, SH, 0, hr[0], hr[1], hr[2], 0.42 * S.thick, LIMB);
-  if (p.prop && p.prop !== 'load') drawProp(b, p.prop, hr[0], hr[1], hr[2], p.armR);
+  const arm = (sx, h) => {
+    if (lod === 0) {
+      b.tube(sx, SH, 0, h[0], h[1], h[2], armRad, armRad * 0.8, sides, LIMB);
+      return;
+    }
+    const mx = sx + (h[0] - sx) * 0.45, my = SH + (h[1] - SH) * 0.45, mz = h[2] * 0.45;
+    b.tube(sx, SH, 0, mx, my, mz, armRad * 1.15, armRad * 1.05, sides, look.tunic);
+    b.tube(mx, my, mz, h[0], h[1], h[2], armRad * 0.9, armRad * 0.78, sides, LIMB);
+    b.at(h[0], h[1], h[2], () => b.ball(armRad * 1.25, look.skin, 0));
+  };
+  arm(-SX, hl);
+  arm(SX, hr);
+  if (p.prop === 'skiprope') {
+    // 跳绳：从左手到右手的一道弧，绕着身体转
+    const a = t * 7.5 + Math.PI / 2;
+    const cy = (hl[1] + hr[1]) / 2 + Math.cos(a) * 3.1;
+    const cz = Math.sin(a) * 3.1;
+    let px = hl[0], py = hl[1], pz = hl[2];
+    for (let i = 1; i <= 6; i++) {
+      const u = i / 6;
+      const w = 4 * u * (1 - u);
+      const x = hl[0] + (hr[0] - hl[0]) * u;
+      const y = hl[1] + (hr[1] - hl[1]) * u + (cy - hl[1]) * w;
+      const z = hl[2] + (hr[2] - hl[2]) * u + cz * w;
+      b.tube(px, py, pz, x, y, z, 0.06, 0.06, 4, K.tan);
+      px = x; py = y; pz = z;
+    }
+  } else if (p.prop && p.prop !== 'load' && p.prop !== 'tossed') {
+    drawProp(b, p.prop, hr[0], hr[1], hr[2], p.armR, t);
+  }
 
   // 头
+  const headY = TH + 0.9 * S.head;
   b.push();
-  b.translate(0, TH + 0.9 * S.head, 0);
+  b.translate(0, headY, 0);
   b.rotX(p.headPitch);
   b.rotY(p.headYaw);
   b.scale(S.head);
-  b.push();
-  b.scale(1.05, 0.95, 1);
-  b.ball(1, look.skin, lod >= 2 ? 1 : 0);
-  b.pop();
-  if (lod >= 1) {
-    for (const x of [-0.36, 0.36]) b.at(x, 0.02, 0.88, () => b.box(0.26 * S.eye, 0.32 * S.eye, 0.14, K.dark));
+  b.egg(1.05, 0.95, 1, look.skin, lod >= 2 ? 1 : 0);
+  if (lod >= 2) {
+    // 眼白 + 瞳孔、腮红、一张小嘴
+    for (const x of [-0.36, 0.36]) {
+      b.at(x, 0.06, 0.86, () => b.egg(0.21 * S.eye, 0.25 * S.eye, 0.12, EYE_W, 0));
+      b.at(x * 0.96, 0.04, 0.95, () => b.egg(0.11 * S.eye, 0.14 * S.eye, 0.07, K.dark, 0));
+      b.at(x * 1.75, -0.24, 0.72, () => b.egg(0.15, 0.1, 0.06, CHEEK, 0));
+    }
+    b.tube(-0.14, -0.4, 0.92, 0.14, -0.4, 0.92, 0.045, 0.045, 4, K.dark);
+  } else if (lod >= 1) {
+    for (const x of [-0.36, 0.36]) b.at(x, 0.04, 0.88, () => b.egg(0.15 * S.eye, 0.19 * S.eye, 0.1, K.dark, 0));
   }
+  // 触角：两节，稍微往后弯，顶上一颗小球
   for (const x of [-1, 1]) {
     const tx = x * (0.4 + 0.32 * S.ant);
     const ty = 0.8 + 0.9 * S.ant;
-    b.beam(x * 0.4, 0.8, 0, tx, ty, 0, 0.15, LIMB);
+    const mx = x * (0.4 + 0.1 * S.ant);
+    const my = 0.8 + 0.5 * S.ant;
+    b.tube(x * 0.4, 0.78, 0, mx, my, -0.12 * S.ant, 0.09, 0.075, 4, LIMB);
+    b.tube(mx, my, -0.12 * S.ant, tx, ty, 0, 0.075, 0.06, 4, LIMB);
     if (lod >= 1) b.at(tx, ty + 0.05, 0, () => b.ball(0.25, K.gold, 0));
   }
   drawHat(b, look.hat);
   b.pop();
 
-  if (p.prop === 'load') b.at(0, TH + 1.85 * S.head, 0.1, () => b.box(1.9, 1.2, 1.5, K.sand));
+  if (p.prop === 'load') b.at(0, TH + 1.85 * S.head, 0.1, () => b.egg(1.15, 0.8, 0.95, K.sand, 0));
+  if (p.prop === 'tossed') {
+    // 抛起来的小东西：手举得越高，它飞得越高
+    const up = Math.max(0, p.armR - 1);
+    b.at(0, SH + 1.2 + up * 2.6, 1.1, () => b.ball(0.38, K.gold, 0));
+  }
   b.pop();
+}
+
+function clamp01(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
 }

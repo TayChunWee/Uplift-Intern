@@ -4,6 +4,7 @@
 import { makeRng, next } from '../../rng.js';
 import { TAU, clamp, dot, cross, norm, anyPerp, tangentToward, moveAlong, angleBetween } from './glkit.js';
 import { VILLAGE_FOUNDED } from '../../../data/villages.js';
+import { actFor } from './acts.js';
 
 export const PLANET_R = 160;
 const MAX_ARTIFACTS = 36;
@@ -442,7 +443,12 @@ export function attractResidents(world, art, count = 9) {
     .map((r) => ({ r, d: angleBetween(r.p, art.p) }))
     .filter((x) => x.d < 70 * U)
     .sort((a, b) => a.d - b.d);
-  for (const { r } of near.slice(0, count)) goTo(world, r, 'artifact', art);
+  for (const { r } of near.slice(0, count)) {
+    // 已经站在它旁边的人不用再走一趟，原地换个动作就行（比如刚认定这是什么）
+    if (r.target?.ref === art && r.state !== 'walk') chooseAct(world, r);
+    else goTo(world, r, 'artifact', art);
+  }
+  for (const r of world.residents) if (r.target?.ref === art && r.state !== 'walk' && r.act === 'peek' && art.interp) chooseAct(world, r);
 }
 
 // ───── 居民：选目标 ─────
@@ -549,12 +555,10 @@ function chooseAct(world, r) {
 
   const kind = r.target?.kind;
   if (kind === 'artifact') {
-    const interp = r.target.ref.interp;
-    if (interp === 'relic') return set('pray');
-    if (interp === 'toy') return set('dance');
-    if (interp === 'weapon') return r.kid ? set('wave') : set('spar');
-    if (interp === 'tool') return coin < 0.55 ? set('swing', 'hammer') : set('read');
-    return set('wave'); // 还不知道是什么：围着看
+    // 围着物品做的动作要跟这件东西对得上（围着火种烤火，而不是对着它挥锤子），见 acts.js
+    const art = r.target.ref;
+    const [act, tool] = actFor(art.itemId, art.interp, coin, r.kid);
+    return set(act, tool ?? null);
   }
   if (kind === 'resident') return set('talk');
   if (kind === 'deco') {
