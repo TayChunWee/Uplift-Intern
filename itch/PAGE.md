@@ -11,7 +11,8 @@
 | `uplift-intern-web.zip` | 上传的游戏本体。用 `python tools/make_itch_zip.py` 生成（不进 Git，改了游戏要重新生成） |
 | `cover.png`（630×500） | Cover image，列表和 jam 作品墙上显示的封面 |
 | `banner.png`（1920×600） | Edit theme 里的 Banner，页面最上面代替标题文字。如果 itch 显示得太大，换 `banner-960.png` |
-| `background.png`（1920×1080） | Edit theme 里的 Background image，星空底图，设成平铺 |
+| `background.png`（1920×1080） | Edit theme 里的 Background，星空底图，设成平铺 |
+| `embed-bg.png`（1280×720） | Edit theme 里的 Embed BG：点 Run game 之前游戏框里显示的画面（开局画面压暗） |
 | `screenshot-1-misread.png` … `screenshot-5-review.png` | Screenshots，按编号顺序上传 |
 | `screenshot-6-halted.png` | 备用：失败时的评估表（F 级）。想多放一张就加上 |
 | `drop.gif`（640×400，约 0.8 MB，10 秒循环） | 动图：把指南针投到村子旁边，被当成圣物。放在正文最上面（怎么放见第 2 节） |
@@ -140,21 +141,26 @@ Drop gifts on a tiny planet. Watch its people misunderstand every single one.
 
 ## 4. 页面主题（Edit theme）
 
-页面保存后，在游戏页面顶部点 **Edit theme**。栏目名称可能和下面略有出入（AI 没能打开 itch 核对）。
+页面保存后，在游戏页面顶部点 **Edit theme**。下面的栏目名称已经对照作者 2026-12-12 发来的截图改过。
 
 | 栏目 | 值 | 来源 |
 |---|---|---|
-| Background（页面底色） | `#12102b` | 游戏里的太空底色 |
-| Background 2（正文区底色） | `#1b1740` | 游戏面板的颜色 |
+| BG（页面底色） | `#12102b` | 游戏里的太空底色 |
+| BG 2（正文区底色） | `#1b1740` | 游戏面板的颜色 |
 | Text | `#f3ead6` | 游戏里的米白色文字，略压暗一点，长文不刺眼 |
 | Link | `#5fd4b8` | 游戏里的青绿色 |
-| Border | `#3a3270` | |
-| Button | `#ff8a5c` | 游戏里的珊瑚色（"NEW RUN" 按钮的颜色） |
-| Embed BG（游戏框底色） | `#12102b` | |
-| Font | `Nunito`（没有的话选任何一款圆润的无衬线字体） | |
-| Banner | 上传 `banner.png` | |
-| Background image | 上传 `background.png`，Repeat / Tile | |
+| Headers（在 More options 里） | 留空，或 `#ffd166`（游戏里的黄色，想让小标题更显眼时用） | |
+| Buttons（在 More options 里） | `#ff8a5c` | 游戏里的珊瑚色（"NEW RUN" 按钮的颜色） |
+| BG2 Alpha | 拉到最右（不透明） | |
+| Font | `Nunito` | |
+| Size | Normal 或 Large 都行，正文很长，Large 会让页面更长 | |
+| Header font | Default font | |
 | Screenshots | Sidebar（放在正文右侧） | |
+| Banner | 上传 `banner.png`，Align = Center | |
+| Background | 上传 `background.png`，Repeat = Both，Align = Center，Fixed 不勾 | |
+| Embed BG | 上传 `embed-bg.png`（1280×720）。**这一栏是图片不是颜色**：它是点 Run game 之前游戏框里显示的画面 | |
+
+改完要点最下面的 **Save**。
 
 ## 5. 提交到 jam
 
@@ -176,7 +182,7 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 ## 6. AI 不确定、没验证的地方
 
-- **itch 的真实页面没看到。**栏目名称、Edit theme 里有哪些选项、横幅实际显示多大，都是凭 AI 对 itch 的了解写的。`preview.html` 是仿的版式。
+- **itch 的真实页面 AI 只看过作者发来的两张 Edit theme 截图。**第 4 节已经照截图改正（原来把 Embed BG 写成了颜色，其实是图片；原来写的 Border 一栏截图里没有）。第 2 节建页面的栏目名称仍是凭 AI 对 itch 的了解写的。`preview.html` 是仿的版式。
 - **压缩包只在本机试过。**AI 把它解压到一个子目录里，放进跨域的内嵌框架，用 1280×720 打开，游戏能启动、新手引导正常出现。没有在 itch 上试过。
 - **正文里的每一句"我"都是替作者写的**，要作者看过、认可才算数。
 - **标签和分类是 AI 选的。**
