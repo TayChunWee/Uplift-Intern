@@ -655,10 +655,18 @@ export function mountUI(root, { seed, debug }) {
     renderReview(els.overlay, state, { open: true, excuse });
   });
 
+  // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速
   window.addEventListener('keydown', (ev) => {
-    if (ev.code !== 'Space' || ev.target.closest?.('input, select, textarea, button') || state.phase !== 'play') return;
-    ev.preventDefault();
-    setSpeed(ui.speed === 0 ? ui.resume : 0);
+    if (state.phase !== 'play' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+    if (ev.target.closest?.('input, select, textarea')) return;
+    let v = -1;
+    if (ev.code === 'Space') v = ui.speed === 0 ? ui.resume : 0;
+    else if (ev.code === 'Digit1' || ev.code === 'Numpad1') v = 1;
+    else if (ev.code === 'Digit2' || ev.code === 'Numpad2') v = 2;
+    if (v < 0) return;
+    ev.preventDefault(); // 焦点停在某个按钮上时，空格不要顺便把那个按钮再点一次
+    if (document.activeElement?.closest?.('button')) document.activeElement.blur();
+    setSpeed(v);
   });
 
   // 鼠标停在投放仓的格子上：说明卡讲这个东西

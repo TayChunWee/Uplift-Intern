@@ -1069,7 +1069,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   }
 
   function drawFrame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = clamp((now - last) / 1000, 0, 0.05); // 时间戳偶尔会比上一帧早一点，不能让时间倒着走
     last = now;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = window.innerWidth;
@@ -1132,8 +1132,12 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   }
 
   function frame(now) {
-    drawFrame(now);
-    requestAnimationFrame(frame);
+    // 某一帧出错也要排下一帧，否则星球会整个停住
+    try {
+      drawFrame(now);
+    } finally {
+      requestAnimationFrame(frame);
+    }
   }
 
   // ───── 操作：拖动旋转（任意方向）、滚轮 / 双指缩放 ─────

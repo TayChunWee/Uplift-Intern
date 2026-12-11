@@ -452,19 +452,51 @@ export function attractResidents(world, art, count = 9) {
 }
 
 // ───── 居民：选目标 ─────
+/** 有多少人正要去、或者已经在 ref 这儿 */
+function crowdAt(world, ref, skip = null) {
+  let n = 0;
+  for (const o of world.residents) if (o !== skip && o.target?.ref === ref) n++;
+  return n;
+}
+
+/**
+ * 在 center 周围、离它 lo–hi 远的一圈里挑一个站位。已经有人要去同一个地方时，多试几个位置，
+ * 选离其他人的站位最远的那个：大家围成一圈，而不是挤在同一小段上。人多了圈也跟着放宽。
+ */
+function spreadPoint(world, r, ref, center, lo, hi) {
+  const { rng } = world;
+  const taken = [];
+  for (const o of world.residents) if (o !== r && o.target?.ref === ref) taken.push(o.target.p);
+  if (!taken.length) return ringPoint(world, center, rnd(rng, lo, hi));
+  const wide = hi + Math.min(taken.length, 14) * 0.22;
+  let best = null;
+  let bestGap = -1;
+  for (let i = 0; i < 6; i++) {
+    const p = ringPoint(world, center, rnd(rng, lo, wide));
+    let gap = Infinity;
+    for (const q of taken) gap = Math.min(gap, 1 - dot(p, q));
+    if (gap > bestGap) {
+      bestGap = gap;
+      best = p;
+    }
+  }
+  return best;
+}
+
 function goTo(world, r, kind, ref) {
   const { rng } = world;
   let p;
   let face = null;
   if (kind === 'artifact') {
-    p = ringPoint(world, ref.p, rnd(rng, 2.4, 5));
+    p = spreadPoint(world, r, ref, ref.p, 2.4, 5);
     face = ref.p;
   } else if (kind === 'plot') {
     const fp = FOOTPRINT[ref.type] ?? 4;
     if (WALKABLE.has(ref.type)) {
       p = ringPoint(world, ref.p, rnd(rng, 0.5, fp * 0.72));
     } else {
-      p = ringPoint(world, ref.p, fp + (ref.type === 'campfire' ? rnd(rng, 1.6, 2.4) : rnd(rng, 0.9, 1.8)));
+      const lo = fp + (ref.type === 'campfire' ? 1.6 : 0.9);
+      p = spreadPoint(world, r, ref, ref.p, lo, lo + (ref.type === 'campfire' ? 0.8 : 0.9));
       face = ref.p;
     }
   } else if (kind === 'resident') {
@@ -478,6 +510,8 @@ function goTo(world, r, kind, ref) {
   }
   r.target = { kind, ref, p, face };
   r.state = 'walk';
+  r.best = Infinity; // 离目标最近到过多远、是什么时候：用来发现"被堵住走不动了"
+  r.bestT = r.t;
   r.giveUp = r.t + 12 + (angleBetween(r.p, p) / U / r.speed) * 1.6; // 走太久还没到（目标被挡住）就放弃
   // 路上手里拿什么
   const roll = next(rng);
@@ -495,8 +529,14 @@ function chooseTarget(world, r) {
   const arts = world.artifacts.filter((a) => a.village === v && !a.hidden);
   const fresh = arts.filter((a) => world.time - a.born < 70);
 
-  if (fresh.length && roll < 0.4) return goTo(world, r, 'artifact', fresh[Math.floor(next(rng) * fresh.length)]);
-  if (arts.length && roll < 0.12) return goTo(world, r, 'artifact', arts[Math.floor(next(rng) * arts.length)]);
+  // 去看物品。一件东西旁边围的人有上限（新东西 12 个，旧东西 5 个），满了就去干别的，免得全村都堵在那儿
+  if (fresh.length && roll < 0.4) {
+    const art = fresh[Math.floor(next(rng) * fresh.length)];
+    if (crowdAt(world, art, r) < 12) return goTo(world, r, 'artifact', art);
+  } else if (arts.length && roll < 0.12) {
+    const art = arts[Math.floor(next(rng) * arts.length)];
+    if (crowdAt(world, art, r) < 5) return goTo(world, r, 'artifact', art);
+  }
 
   // 偶尔搬去另一个村落（长途跋涉）
   if (!r.kid && roll > 0.955) {
@@ -649,9 +689,15 @@ export function stepWorld(world, dt) {
       const remain = angleBetween(r.p, r.target.p);
       const speed = r.speed * (r.shape?.speed ?? 1) * (r.walkProp === 'spear' ? 1.3 : 1);
       const step = speed * dt * U;
-      if (r.t > r.giveUp) {
+      if (remain < r.best - 0.3 * U) {
+        r.best = remain;
+        r.bestT = r.t;
+      }
+      const stuck = r.t - r.bestT;
+      if (r.t > r.giveUp || (stuck > 4 && remain >= 6 * U)) {
         chooseTarget(world, r);
-      } else if (remain <= step + 0.4 * U) {
+      } else if (remain <= step + 0.4 * U || (stuck > 1.2 && remain < 6 * U)) {
+        // 到了；或者就差几步但位置被别人占着：不往里硬挤，站在外圈就开始
         r.state = 'act';
         chooseAct(world, r);
         r.until = r.t + 4 + next(world.rng) * 7;
@@ -683,7 +729,9 @@ export function stepWorld(world, dt) {
     r.h = norm([r.h[0] - r.p[0] * hd, r.h[1] - r.p[1] * hd, r.h[2] - r.p[2] * hd]);
   }
 
-  // 居民之间互相让开，不叠在一起
+  // 居民之间互相让开，不叠在一起。
+  // 两个都在走路：擦身而过，不互相推（否则迎面走来会顶牛，一群人堵成一团）。
+  // 一个在走、一个站着干活：只有走路的那个让开，站着的不会被挤走。
   const minD = 1.0 * U;
   const minD2 = minD * minD;
   for (let i = 0; i < residents.length; i++) {
@@ -696,10 +744,15 @@ export function stepWorld(world, dt) {
       const dz = a.p[2] - b.p[2];
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 >= minD2 || d2 < 1e-12) continue;
+      const aw = a.state === 'walk';
+      const bw = b.state === 'walk';
+      if (aw && bw) continue;
       const d = Math.sqrt(d2);
       const push = ((minD - d) / d) * 0.25;
-      a.p = norm([a.p[0] + dx * push, a.p[1] + dy * push, a.p[2] + dz * push]);
-      b.p = norm([b.p[0] - dx * push, b.p[1] - dy * push, b.p[2] - dz * push]);
+      const ka = aw ? 2 : bw ? 0 : 1;
+      const kb = 2 - ka;
+      if (ka) a.p = norm([a.p[0] + dx * push * ka, a.p[1] + dy * push * ka, a.p[2] + dz * push * ka]);
+      if (kb) b.p = norm([b.p[0] - dx * push * kb, b.p[1] - dy * push * kb, b.p[2] - dz * push * kb]);
     }
   }
   return popDone;

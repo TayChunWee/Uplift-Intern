@@ -81,6 +81,7 @@
   "hud.pause": "暂停",
   "hud.pauseTip": "暂停（空格键）",
   "hud.speed": "时间流速",
+  "hud.speedTip": "{n} 倍速（按 {n} 键）",
   "hud.energyTip": "飞船能量：投放、神迹和观察都要用，会自己慢慢充回来",
   "feed.title": "地面日志",
   "feed.gen": "第 {n} 代",

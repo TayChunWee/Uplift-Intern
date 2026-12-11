@@ -81,6 +81,7 @@
   "hud.pause": "Pause",
   "hud.pauseTip": "Pause (Space)",
   "hud.speed": "Time speed",
+  "hud.speedTip": "{n}× speed (press {n})",
   "hud.energyTip": "Ship energy: drops, miracles and observing all use it. It recharges on its own.",
   "feed.title": "GROUND LOG",
   "feed.gen": "Gen {n}",

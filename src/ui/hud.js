@@ -30,10 +30,10 @@ export function fillPips(nodes, value) {
 const pipRow = (n, cls = '') => `<span class="pips charge ${cls}">${'<span class="pip"></span>'.repeat(n)}</span>`;
 
 export function renderTopbar(el, s, { debug }) {
-  const speeds = [0, 1, 2, 3]
+  const speeds = [0, 1, 2]
     .map(
       (v) =>
-        `<button class="spd" data-action="speed" data-speed="${v}" title="${esc(t(v ? 'hud.speed' : 'hud.pauseTip'))}">${
+        `<button class="spd" data-action="speed" data-speed="${v}" title="${esc(v ? t('hud.speedTip', { n: v }) : t('hud.pauseTip'))}">${
           v ? `${v}×` : esc(t('hud.pause'))
         }</button>`
     )
