@@ -1,0 +1,94 @@
+// 组合反应（GDD §4.5）和重新发现（GDD §4.3）。每个组合一局只触发一次。
+// 条件全是数据：
+//   items：这些物品都要作为文物存在
+//   allInterp：上面这些文物都要是这种解读（被重新发现的算工具）
+//   allRediscovered：上面这些文物都要被重新发现过
+//   minStat：数值下限
+//   minInterpCount：某种解读的文物至少有几件
+// 效果：deltas 数值变化；randomSign 随机取正负；setEra 直接跳到某个时代。文案为 AI 草稿。
+export const COMBOS = [
+  {
+    id: 'cooking',
+    when: { items: ['ember', 'pot'], allInterp: 'tool' },
+    deltas: { contentment: 10, tech: 15 },
+    name: { en: 'The Cooking Revolution', zh: '烹饪革命' },
+    text: {
+      en: 'Someone put the hollow stone on the sky-ember. Food is now soft, hot, and discussed at length.',
+      zh: '有人把空心石头架在了天火上。食物从此又软又热，还成了大家最爱聊的话题。',
+    },
+  },
+  {
+    id: 'cart',
+    when: { items: ['wheel', 'rope'], allInterp: 'tool' },
+    deltas: { tech: 20 },
+    name: { en: 'The First Cart', zh: '第一辆车' },
+    text: {
+      en: 'Round stone, sky-vine, a plank, a reluctant ox. Things can now be somewhere else by evening.',
+      zh: '圆石，天藤，一块木板，一头不情愿的牛。东西现在可以在天黑前到达别的地方了。',
+    },
+  },
+  {
+    id: 'library',
+    when: { items: ['alphabet', 'press'], allInterp: 'tool' },
+    deltas: { tech: 25, aggression: -10 },
+    name: { en: 'The Great Library', zh: '大图书馆' },
+    text: {
+      en: 'Marks plus the copying machine: a building full of arguments nobody has to shout.',
+      zh: '记号加上抄写机器：一座装满争论的大房子，而且谁也不用喊。',
+    },
+  },
+  {
+    id: 'star_church',
+    when: { items: ['telescope'], allInterp: 'relic', minStat: { faith: 61 } },
+    deltas: { faith: 15 },
+    name: { en: 'Church of the Long Eye', zh: '观星教会' },
+    text: {
+      en: 'They have started looking for you, nightly, in shifts, with a rota.',
+      zh: '他们开始找你了。每天晚上，轮班，还排了值日表。',
+    },
+  },
+  {
+    id: 'arms_race',
+    when: { items: ['gunpowder'], minInterpCount: { interp: 'weapon', n: 2 } },
+    deltas: { aggression: 20 },
+    name: { en: 'Arms Race', zh: '军备竞赛' },
+    text: {
+      en: 'Thunder-dust met everything else they already hit each other with. Budgets have been approved.',
+      zh: '雷尘遇上了他们原本就用来互殴的一切。预算批下来了。',
+    },
+  },
+  {
+    id: 'duck_schism',
+    when: { items: ['duck', 'microwave'], allInterp: 'relic' },
+    deltas: { contentment: -15 },
+    randomSign: { faith: 12 },
+    name: { en: 'The Duck–Oven Schism', zh: '鸭神与烤箱之争' },
+    text: {
+      en: 'The Yellow One floats. The Box of Waiting hums. Only one can be the true god. Families are not speaking.',
+      zh: '黄神会浮，等待之箱会嗡嗡响。真神只能有一个。很多家庭已经不说话了。',
+    },
+  },
+  {
+    id: 'early_contact',
+    when: { items: ['radio', 'smartphone'], allRediscovered: true },
+    deltas: {},
+    setEra: 8,
+    name: { en: 'Early Contact', zh: '提前接触' },
+    text: {
+      en: 'They opened both. They compared the insides. Then, very carefully, they built a third one and switched it on.',
+      zh: '他们把两样东西都拆开，对比了里面的构造，然后小心翼翼地造出第三台，按下了开关。',
+    },
+  },
+];
+
+export const COMBO_BY_ID = Object.fromEntries(COMBOS.map((c) => [c.id, c]));
+
+// 重新发现：时代升级时，不是工具的文物如果 era ≥ tier − 1，有一定概率被搞懂。
+// minGap 是 AI 加的平衡限制（待作者确认）：只有投放时超前当时时代至少这么多级的东西才算"伏笔"，
+// 否则同时代的小物件会成片地被重新发现，科技一路连跳。
+export const REDISCOVERY = {
+  chance: 0.5,
+  minGap: 3,
+  techPerPower: 25,
+  faith: -10,
+};

@@ -1,0 +1,30 @@
+// 小工具
+import { t, tx } from '../i18n.js';
+import { STAT_BY_ID } from '../../data/stats.js';
+
+export const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** 数值变化现在可能是小数（时间连续流动），显示时取整 */
+export const fmtDelta = (n) => (n > 0 ? '+' : '−') + Math.round(Math.abs(n));
+
+export const statLabel = (id) => (id === 'tech' ? t('stat.tech') : tx(STAT_BY_ID[id].name));
+
+/** 数值变化小标签：满足 +3  科技 +30 */
+export function deltaChips(deltas) {
+  if (!deltas) return '';
+  return Object.entries(deltas)
+    .filter(([, v]) => Math.round(Math.abs(v)) > 0)
+    .map(([k, v]) => `<span class="chip ${v > 0 ? 'up' : 'down'}">${esc(statLabel(k))} ${fmtDelta(v)}</span>`)
+    .join('');
+}
+
+/** 把带 data-i18n 的静态标签刷新成当前语言 */
+export function applyStaticI18n(root) {
+  for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of root.querySelectorAll('[data-i18n-label]')) {
+    const text = t(el.dataset.i18nLabel);
+    el.setAttribute('aria-label', text);
+    el.title = text;
+  }
+}

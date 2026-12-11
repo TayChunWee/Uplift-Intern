@@ -1,0 +1,328 @@
+// 声音：全部用 WebAudio 当场合成，不带任何音频文件。只是表现层，不读写结算用的状态。
+// 结构：音效和音乐各走一条总线，再汇到总音量，最后过一个限幅器。静音只动总音量。
+// 浏览器要求先有一次点击或按键才能出声，所以第一次操作时才真正创建。
+import { makeRng, next } from '../rng.js';
+
+const KEY = 'upliftIntern.sound';
+const MASTER = 0.8;
+const MIN_GAP = 0.07; // 同一种声音两次之间最少隔这么久（秒），快进时不会叠成一片噪音
+const note = (semi) => 220 * Math.pow(2, semi / 12); // 以 A3 为 0，按半音算频率
+const PENTA = [0, 2, 4, 7, 9];
+
+export function createAudio() {
+  let ctx = null;
+  let master, sfxBus, musicBus, padFilter, tensionGain, noiseBuf, analyser;
+  let muted = false;
+  try {
+    muted = localStorage.getItem(KEY) === 'off';
+  } catch {
+    /* 存不了就算了 */
+  }
+  const rs = makeRng('audio'); // 只用来给音高和节奏加一点变化
+  const last = {};
+  let mood = { era: 1, tension: 0 };
+  let plinkTimer = null;
+
+  function ensure() {
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      ctx = new AC();
+    } catch {
+      return false;
+    }
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 8;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.2;
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : MASTER;
+    sfxBus = ctx.createGain();
+    sfxBus.gain.value = 0.9;
+    musicBus = ctx.createGain();
+    musicBus.gain.value = 0.3; // 背景要明显压在音效下面
+    sfxBus.connect(master);
+    musicBus.connect(master);
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
+    // 只用来在调试时量输出的峰值，确认没有爆音
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    limiter.connect(analyser);
+
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = next(rs) * 2 - 1;
+
+    startMusic();
+    return true;
+  }
+
+  /** 第一次点击或按键时调用 */
+  function unlock() {
+    if (!ensure()) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    // 有的浏览器要先问一次，朗读用的声音列表才会加载
+    try {
+      window.speechSynthesis?.getVoices();
+    } catch {
+      /* 忽略 */
+    }
+  }
+
+  /** 一个带包络的音。f → to 是音高滑动；t0 是延后多久开始 */
+  function tone({ type = 'sine', f, to = 0, t0 = 0, dur = 0.2, vol = 0.1, attack = 0.006, bus = sfxBus, detune = 0 }) {
+    const t = ctx.currentTime + t0;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    o.detune.value = detune;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(bus);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  /** 一段过了滤波的噪声（风声、落地、嘶嘶声） */
+  function noise({ t0 = 0, dur = 0.2, vol = 0.1, f = 1200, to = 0, q = 1, type = 'bandpass' }) {
+    const t = ctx.currentTime + t0;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const flt = ctx.createBiquadFilter();
+    flt.type = type;
+    flt.Q.value = q;
+    flt.frequency.setValueAtTime(f, t);
+    if (to) flt.frequency.exponentialRampToValueAtTime(to, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.05, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(sfxBus);
+    src.start(t);
+    src.stop(t + dur + 0.05);
+  }
+
+  /** 依次响起的一串音 */
+  const run = (semis, { type = 'triangle', step = 0.08, dur = 0.16, vol = 0.09, v = 1 } = {}) =>
+    semis.forEach((s, i) => tone({ type, f: note(s) * v, t0: i * step, dur, vol }));
+
+  // v 是每次略有不同的音高系数，同一个声音连着响也不会一模一样
+  const SOUNDS = {
+    tick: (v) => tone({ type: 'triangle', f: 880 * v, dur: 0.05, vol: 0.05 }),
+    refuse: () => {
+      tone({ type: 'triangle', f: 196, dur: 0.08, vol: 0.08 });
+      tone({ type: 'triangle', f: 174, t0: 0.09, dur: 0.1, vol: 0.08 });
+    },
+    // 物品离开飞船往下掉
+    drop: (v) => {
+      noise({ dur: 0.5, vol: 0.07, f: 2600, to: 320, q: 2 });
+      tone({ f: 560 * v, to: 140, dur: 0.5, vol: 0.09 });
+    },
+    // 四种解读，各有各的脾气
+    tool: (v) => run([12, 16, 19], { v, step: 0.09, dur: 0.22 }),
+    toy: (v) => run([19, 24, 19, 28], { v, step: 0.075, dur: 0.1, vol: 0.08 }),
+    weapon: (v) => {
+      tone({ type: 'sawtooth', f: note(-12) * v, to: note(-15), dur: 0.55, vol: 0.09 });
+      tone({ type: 'sawtooth', f: note(-6) * v, to: note(-8), dur: 0.45, vol: 0.05 });
+      noise({ dur: 0.18, vol: 0.09, f: 900, q: 0.8 });
+    },
+    relic: (v) => [12, 19, 24, 31].forEach((s, i) => tone({ f: note(s) * v, t0: i * 0.03, dur: 1.5, vol: 0.06, detune: i * 3 })),
+    // 采集：植物、动物、矿物各一个音色
+    gather: (v, kind) => {
+      if (kind === 'mineral') {
+        tone({ type: 'triangle', f: 1320 * v, dur: 0.07, vol: 0.09 });
+        noise({ dur: 0.06, vol: 0.06, f: 3000, q: 3 });
+      } else if (kind === 'fauna') {
+        tone({ f: 440 * v, to: 660 * v, dur: 0.1, vol: 0.09 });
+        tone({ f: 520 * v, to: 780 * v, t0: 0.11, dur: 0.1, vol: 0.07 });
+      } else {
+        tone({ type: 'triangle', f: 660 * v, to: 990 * v, dur: 0.13, vol: 0.09 });
+      }
+    },
+    unlock: (v) => run([12, 16, 19, 24], { v, step: 0.07, dur: 0.2 }),
+    miracle: (v) => {
+      noise({ dur: 0.9, vol: 0.08, f: 300, to: 3200, q: 1.5 });
+      tone({ f: note(7) * v, to: note(19) * v, dur: 0.9, vol: 0.08, attack: 0.3 });
+    },
+    observe: (v) => {
+      tone({ f: 1320 * v, dur: 0.6, vol: 0.07 });
+      tone({ f: 1320 * v, t0: 0.26, dur: 0.5, vol: 0.03 });
+    },
+    sparkle: (v) => run([24, 28, 31, 36], { v, type: 'sine', step: 0.05, dur: 0.25, vol: 0.05 }),
+    // 换时代：三个往上走的和弦
+    era: () => {
+      [[0, 7, 12], [5, 12, 17], [7, 12, 16, 19]].forEach((chord, i) =>
+        chord.forEach((s) => tone({ type: 'triangle', f: note(s), t0: i * 0.3, dur: i === 2 ? 1.3 : 0.5, vol: 0.07 }))
+      );
+    },
+    warn: () => {
+      tone({ f: 660, dur: 0.14, vol: 0.07 });
+      tone({ f: 660, t0: 0.2, dur: 0.14, vol: 0.07 });
+    },
+    crisis: () => {
+      for (let i = 0; i < 3; i++) {
+        tone({ type: 'triangle', f: 740, t0: i * 0.3, dur: 0.14, vol: 0.1 });
+        tone({ type: 'triangle', f: 554, t0: i * 0.3 + 0.15, dur: 0.14, vol: 0.1 });
+      }
+    },
+    calm: () => tone({ f: 554, to: 740, dur: 0.32, vol: 0.07 }),
+    fail: () => {
+      run([12, 8, 5, 0], { step: 0.22, dur: 0.42, vol: 0.09 });
+      tone({ type: 'sawtooth', f: note(-24), t0: 0.66, dur: 1.2, vol: 0.06 });
+    },
+    // 发出信号：三声短促的电波，然后一个慢慢展开的和弦
+    final: () => {
+      for (let i = 0; i < 3; i++) tone({ f: 1046, t0: i * 0.18, dur: 0.09, vol: 0.08 });
+      [0, 7, 12, 16, 19].forEach((s, i) => tone({ type: 'triangle', f: note(s), t0: 0.7 + i * 0.12, dur: 2.2, vol: 0.06 }));
+    },
+  };
+
+  function play(name, arg) {
+    if (muted || !ctx || ctx.state !== 'running' || !SOUNDS[name]) return;
+    const now = ctx.currentTime;
+    if (now - (last[name] ?? -1) < MIN_GAP) return;
+    last[name] = now;
+    SOUNDS[name](1 + (next(rs) - 0.5) * 0.06, arg);
+  }
+
+  // ───── 背景：一层很低的铺底，上面零星落下几个五声音阶的音；有数值告急时多一层不安的脉动 ─────
+  function startMusic() {
+    padFilter = ctx.createBiquadFilter();
+    padFilter.type = 'lowpass';
+    padFilter.frequency.value = 420;
+    padFilter.Q.value = 0.7;
+    const padGain = ctx.createGain();
+    padGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    padGain.gain.exponentialRampToValueAtTime(0.11, ctx.currentTime + 4);
+    for (const [semi, detune] of [[-24, -6], [-24, 7], [-17, 3], [-12, -4]]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = note(semi);
+      o.detune.value = detune;
+      o.connect(padFilter);
+      o.start();
+    }
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.07;
+    const lfoAmt = ctx.createGain();
+    lfoAmt.gain.value = 140;
+    lfo.connect(lfoAmt);
+    lfoAmt.connect(padFilter.frequency);
+    lfo.start();
+    padFilter.connect(padGain);
+    padGain.connect(musicBus);
+
+    // 不安的那一层：比根音高半音的低音，音量一下一下地起伏
+    const tense = ctx.createOscillator();
+    tense.type = 'triangle';
+    tense.frequency.value = note(-23);
+    const trem = ctx.createGain();
+    trem.gain.value = 0.5;
+    const tremLfo = ctx.createOscillator();
+    tremLfo.frequency.value = 2.6;
+    const tremAmt = ctx.createGain();
+    tremAmt.gain.value = 0.5;
+    tremLfo.connect(tremAmt);
+    tremAmt.connect(trem.gain);
+    tensionGain = ctx.createGain();
+    tensionGain.gain.value = 0;
+    tense.connect(trem);
+    trem.connect(tensionGain);
+    tensionGain.connect(musicBus);
+    tense.start();
+    tremLfo.start();
+
+    schedulePlink();
+  }
+
+  function schedulePlink() {
+    // 时代越靠后，音落得越密
+    const wait = 1.6 + next(rs) * (4.2 - Math.min(8, mood.era) * 0.3);
+    plinkTimer = setTimeout(() => {
+      if (ctx.state === 'running' && !muted) {
+        const semi = PENTA[Math.floor(next(rs) * PENTA.length)] + (next(rs) < 0.35 ? 24 : 12);
+        tone({ f: note(semi), dur: 2.4, vol: 0.1, attack: 0.02, bus: musicBus });
+        tone({ f: note(semi + 12), dur: 1.2, vol: 0.025, attack: 0.02, bus: musicBus });
+      }
+      schedulePlink();
+    }, wait * 1000);
+  }
+
+  /** 每帧调用也没关系：只有变了才动。era 是当前时代，tension 是 0–1 的紧张程度 */
+  function setMood(era, tension) {
+    if (era === mood.era && tension === mood.tension) return;
+    mood = { era, tension };
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tensionGain.gain.setTargetAtTime(tension * 0.22, t, 0.6);
+    padFilter.frequency.setTargetAtTime(380 + Math.min(8, era) * 45, t, 2);
+  }
+
+  function setMuted(v) {
+    muted = !!v;
+    try {
+      localStorage.setItem(KEY, muted ? 'off' : 'on');
+    } catch {
+      /* 存不了就算了 */
+    }
+    if (ctx) master.gain.setTargetAtTime(muted ? 0 : MASTER, ctx.currentTime, 0.03);
+    if (muted) hush();
+  }
+
+  // ───── 语音：用浏览器自带的朗读功能念一句英文。没有这个功能、或者静音时什么都不做 ─────
+  let spoken = null; // 调试用：最近一次念的是什么
+  function speak(text) {
+    if (muted || !('speechSynthesis' in window)) return false;
+    try {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      const voice = synth.getVoices().find((v) => /^en[-_]/i.test(v.lang));
+      if (voice) u.voice = voice;
+      u.rate = 0.95;
+      u.pitch = 1.25;
+      u.volume = 0.9;
+      synth.speak(u);
+      spoken = text;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function hush() {
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* 忽略 */
+    }
+  }
+
+  /** 调试用：当前这一小段输出的峰值（0–1） */
+  function peak() {
+    if (!analyser) return 0;
+    const buf = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(buf);
+    let m = 0;
+    for (const x of buf) m = Math.max(m, Math.abs(x));
+    return m;
+  }
+
+  return {
+    unlock, play, speak, hush, setMood, setMuted,
+    isMuted: () => muted,
+    debug: () => ({ state: ctx?.state ?? 'none', muted, mood, last, peak: peak(), spoken }),
+  };
+}

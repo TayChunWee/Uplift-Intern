@@ -1,0 +1,784 @@
+// 界面总控：搭布局、推进时间、分发点击和拖拽、调用各部分重绘。星球是主角，其他都是浮在四周的小块。
+// 实时玩法：每一帧把真实时间换成引擎的步数（stepGame），再照着 state.log 里新出现的条目更新日志和星球。
+import {
+  createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
+  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf,
+} from '../state.js';
+import { stepGame } from '../resolve.js';
+import { autoRun, autoPlayToEnd, makeStrategyRng } from '../autoplay.js';
+import { randomSeedString } from '../rng.js';
+import { CONFIG } from '../../data/config.js';
+import { ERAS } from '../../data/eras.js';
+import { ITEM_BY_ID } from '../../data/items.js';
+import { MIRACLE_BY_ID } from '../../data/miracles.js';
+import { INTERPS } from '../../data/interpretations.js';
+import { COMBO_BY_ID } from '../../data/combos.js';
+import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
+import { BODY_TYPES } from '../../data/villages.js';
+import { getLang, setLang, t, tx } from '../i18n.js';
+import { applyStaticI18n } from './dom.js';
+import { renderTopbar, refreshTopbar, renderStats, refreshStats } from './hud.js';
+import { renderFeed, appendFeed } from './chronicle.js';
+import { renderCargo, refreshCargo, renderTip } from './cargo.js';
+import { renderDossier, villageTag } from './dossier.js';
+import { renderReview, renderSignal } from './review.js';
+import { EXCUSES } from '../../data/excuses.js';
+import { renderDebug, applyDebugForm } from './debug.js';
+import { createPlanet } from './planet/index.js';
+import { createAudio } from './audio.js';
+
+const COACH_KEY = 'upliftIntern.coachDone';
+// 新手引导的步骤：投下第一件东西 → 看它被当成什么 → 采集 → 解锁 → 看住数值
+const COACH = ['drop', 'reveal', 'gather', 'unlock', 'stats'];
+
+const LAYOUT = `
+  <canvas id="sky" class="sky-canvas"></canvas>
+  <canvas id="planet" class="planet-canvas"></canvas>
+  <div id="vlabels" class="vlabels"></div>
+  <div class="console">
+    <header class="topbar" id="topbar"></header>
+    <main class="grid">
+      <section class="col left card">
+        <h2 data-i18n="feed.title"></h2>
+        <div id="chronicle" class="chronicle"></div>
+        <div id="dossier" class="dossier"></div>
+      </section>
+      <section class="col center">
+        <div class="stage" id="stage">
+          <div class="toast" id="toast"></div>
+          <div class="year-label" id="yearlabel"></div>
+          <div class="pause-badge" id="pausebadge" data-i18n="stage.paused"></div>
+          <div class="coach" id="coach"></div>
+          <div class="quote-pop" id="quote"></div>
+          <div class="stage-tools">
+            <span class="stage-hint" id="stagehint"></span>
+            <button class="btn round" data-action="zoom-out" data-i18n-label="stage.zoomOut">−</button>
+            <button class="btn round" data-action="zoom-in" data-i18n-label="stage.zoomIn">+</button>
+          </div>
+        </div>
+        <footer class="statsbar card" id="stats"></footer>
+      </section>
+      <aside class="col right" id="cargo"></aside>
+    </main>
+    <div class="overlay" id="overlay"></div>
+    <div id="debug"></div>
+    <div class="tip" id="tip"></div>
+  </div>`;
+
+export function mountUI(root, { seed, debug }) {
+  root.innerHTML = LAYOUT;
+  const $ = (id) => root.querySelector('#' + id);
+  const els = {
+    canvas: $('planet'),
+    topbar: $('topbar'),
+    dossier: $('dossier'),
+    chronicle: $('chronicle'),
+    cargo: $('cargo'),
+    stats: $('stats'),
+    overlay: $('overlay'),
+    debug: $('debug'),
+    hint: $('stagehint'),
+    toast: $('toast'),
+    pause: $('pausebadge'),
+    coach: $('coach'),
+    quote: $('quote'),
+    tip: $('tip'),
+  };
+
+  let state;
+  let strategyRng;
+  let reviewOpen = false;
+  let debugCollapsed = true; // 默认收起，免得挡住界面
+  // armed：点选后等着点星球的东西；detail：说明卡正在讲的东西；speed：0 = 暂停，1–3 = 倍速
+  const audio = createAudio();
+  const ui = { armed: null, detail: null, speed: 1, resume: 1, muted: audio.isMuted() };
+  let coach = -1; // 新手引导讲到第几步；-1 = 不显示
+  let coachClock = 0; // 当前这一步已经显示了多久（秒）
+  let tipTile = null; // 悬停提示正挂在哪个格子上
+  let quoteTimer = null;
+  let endTimers = []; // 结局演出用的定时器
+  let signalStage = -1; // 信号回应演到第几步；-1 = 没在演
+  let excuse = null; // 这次失败说的那句辩解
+  let fails = 0; // 这次打开页面以来失败了几次（决定说哪一句）
+  let drag = null; // 正在进行的拖拽
+  let suppressClick = false;
+  let toastTimer = null;
+  let seen = 0; // state.log 里已经显示到第几条
+  let acc = 0; // 还没凑够一步的时间
+  let lastNow = performance.now();
+  let detailClock = 0;
+
+  const planet = createPlanet(
+    { canvas: els.canvas, sky: $('sky'), stage: $('stage'), yearEl: $('yearlabel'), labelsEl: $('vlabels') },
+    {
+      onPick: (hit) => {
+        if (!ui.armed || !hit || state.phase !== 'play') return;
+        if (ui.armed.kind === 'gather') gatherAt(hit.p);
+        else if (hit.village < 0) toast(t('toast.tooFar'), 2600);
+        else useOn(ui.armed, hit.village, hit.at, false);
+      },
+    }
+  );
+
+  /** 搭结构。只在开局、换语言、换时代、解锁、结局这类时候调用；平时每帧走 refresh() */
+  function render() {
+    renderTopbar(els.topbar, state, { debug });
+    renderDossier(els.dossier, state);
+    renderCargo(els.cargo, state, ui);
+    renderStats(els.stats, state);
+    if (signalStage >= 0 && state.phase === 'review' && !reviewOpen) renderSignal(els.overlay, state, { stage: signalStage });
+    else renderReview(els.overlay, state, { open: reviewOpen, excuse });
+    if (debug) renderDebug(els.debug, state, { collapsed: debugCollapsed });
+    planet.setLabels(state.villages.map((v, i) => (isVillageFounded(state, i) ? { text: tx(v.name), tag: villageTag(v) } : null)));
+    document.title = root.querySelector('.brand')?.textContent || document.title;
+    renderCoach();
+    refresh();
+    updateTip();
+  }
+
+  /** 每帧：只更新会变的数字、进度和格子状态 */
+  function refresh() {
+    refreshTopbar(els.topbar, state, ui);
+    refreshStats(els.stats, state);
+    refreshCargo(els.cargo, state, ui);
+    renderHint();
+    els.pause.classList.toggle('on', ui.speed === 0 && state.phase === 'play');
+    // 背景声跟着时代和数值走：有数值离开安全区就多一层不安
+    let tension = 0;
+    if (state.phase === 'play') {
+      for (const v of Object.values(state.stats)) {
+        const z = zoneOf(v);
+        tension = Math.max(tension, z === 'crisis' ? 1 : z === 'warn' ? 0.35 : 0);
+      }
+    }
+    audio.setMood(state.era, tension);
+  }
+
+  // ───── 新手引导：第一局一步一步提示。只是界面上的提示，不影响结算 ─────
+  const coachSeen = () => {
+    try {
+      return localStorage.getItem(COACH_KEY) === '1';
+    } catch {
+      return false;
+    }
+  };
+
+  function renderCoach() {
+    const step = state.phase === 'play' ? COACH[coach] : undefined;
+    els.coach.classList.toggle('on', !!step);
+    // 投放仓和数值条按这个标记给对应的格子加一圈提示
+    els.cargo.dataset.coach = step ?? '';
+    els.stats.dataset.coach = step ?? '';
+    if (!step) return;
+    els.coach.innerHTML = `<span class="coach-step">${coach + 1}/${COACH.length}</span><span class="coach-text"></span><button class="coach-skip" data-action="coach-skip"></button>`;
+    els.coach.querySelector('.coach-text').textContent = t(`coach.${step}`, { item: ITEM_BY_ID.rope.name });
+    els.coach.querySelector('.coach-skip').textContent = t('coach.skip');
+  }
+
+  function coachSet(i) {
+    coach = i;
+    coachClock = 0;
+    if (coach >= COACH.length) {
+      coach = -1;
+      try {
+        localStorage.setItem(COACH_KEY, '1');
+      } catch {
+        /* 存不了就算了：下一局会再讲一遍 */
+      }
+    }
+    renderCoach();
+  }
+
+  const coachDone = (step) => {
+    if (COACH[coach] === step) coachSet(coach + 1);
+  };
+
+  /** 有些步骤玩家可能已经自己做过了，有些只需要看一会儿 */
+  function coachCheck(dt) {
+    const step = COACH[coach];
+    if (!step) return;
+    coachClock += dt;
+    if (step === 'gather' && Object.values(state.samples).some((n) => n > 0)) coachDone('gather');
+    else if (step === 'unlock' && (state.unlocked.length > STARTING_ITEMS.length || coachClock > 90)) coachDone('unlock');
+    else if (step === 'stats' && coachClock > 20) coachDone('stats');
+  }
+
+  function renderHint() {
+    const a = ui.armed;
+    const text =
+      a?.kind === 'item'
+        ? t('stage.armed', { name: ITEM_BY_ID[a.id].name })
+        : a?.kind === 'observe'
+          ? t('stage.armedObserve')
+          : a?.kind === 'gather'
+            ? t('stage.armedGather')
+            : t('stage.dragHint');
+    if (els.hint.textContent !== text) els.hint.textContent = text;
+    els.hint.classList.toggle('armed', !!a);
+  }
+
+  function toast(text, ms = 9000) {
+    clearTimeout(toastTimer);
+    els.toast.textContent = text;
+    els.toast.classList.add('on');
+    toastTimer = setTimeout(() => els.toast.classList.remove('on'), ms);
+  }
+
+  function setSpeed(v) {
+    ui.speed = v;
+    if (v > 0) ui.resume = v;
+    planet.setSpeed(state.phase === 'play' ? v : 1);
+  }
+
+  /** 暂停的时候一动手，时间就继续走 */
+  function wake() {
+    if (ui.speed === 0) setSpeed(ui.resume);
+  }
+
+  function newGame(newSeed) {
+    state = createGame(newSeed);
+    strategyRng = makeStrategyRng(state);
+    reviewOpen = false;
+    ui.armed = null;
+    hideTip();
+    stopEnding();
+    acc = 0;
+    els.toast.classList.remove('on');
+    els.quote.classList.remove('on');
+    planet.setGame(state);
+    setSpeed(1);
+    // 第一次玩：时间先停着，等玩家投下第一件东西再走
+    coach = coachSeen() ? -1 : 0;
+    coachClock = 0;
+    if (coach === 0) setSpeed(0);
+    if (debug) {
+      // 方便在控制台里查看和快进
+      window.game = state;
+      window.planet = planet;
+      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null };
+    }
+    // 把种子写进地址栏，方便复现和分享。托管在网页（沙盒框架）里时可能不允许改地址，失败就算了
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set('seed', state.seed);
+      history.replaceState(null, '', url);
+    } catch {
+      /* 忽略 */
+    }
+    applyStaticI18n(root);
+    renderFeed(els.chronicle, state);
+    seen = state.log.length;
+    render();
+  }
+
+  /** 整个界面和星球对齐到当前状态（回退、调试改数值、自动对局之后） */
+  function resync() {
+    if (debug) window.game = state;
+    stopEnding();
+    planet.clearPending();
+    planet.sync(state);
+    renderFeed(els.chronicle, state);
+    seen = state.log.length;
+    if (state.phase !== 'play') reviewOpen = true;
+    setSpeed(ui.speed);
+    render();
+  }
+
+  // ───── 时间 ─────
+  /** 把引擎往前推 n 步，然后照着新出现的日志条目更新界面 */
+  function advance(n) {
+    while (n-- > 0 && state.phase === 'play') stepGame(state);
+    flushLog();
+  }
+
+  function flushLog() {
+    let structural = false;
+    let dossier = false;
+    let ended = null;
+    for (; seen < state.log.length; seen++) {
+      const e = state.log[seen];
+      appendFeed(els.chronicle, state, e);
+      switch (e.kind) {
+        case 'item':
+          planet.reveal(e.dropId, e.index, e.itemId, e.interp, e.village, tx(INTERPS[e.interp].name));
+          audio.play(e.interp);
+          showQuote(e);
+          coachDone('reveal');
+          dossier = true;
+          break;
+        case 'rediscover':
+          planet.sync(state);
+          toast(t('report.rediscoverHead', { item: ITEM_BY_ID[e.itemId].name }), 5000);
+          audio.play('sparkle');
+          dossier = true;
+          break;
+        case 'era':
+          planet.eraUp(state, t('stage.eraUp', { era: ERAS[e.era].name }));
+          audio.play('era');
+          structural = true;
+          break;
+        case 'combo':
+          toast(t('report.comboHead', { name: COMBO_BY_ID[e.combo].name }), 5000);
+          audio.play('sparkle');
+          break;
+        case 'warn':
+          audio.play('warn');
+          break;
+        case 'calm':
+          audio.play('calm');
+          break;
+        case 'crisis':
+          toast(t(e.key), 6000);
+          audio.play('crisis');
+          break;
+        case 'fail':
+        case 'final':
+          ended = e.kind;
+          ui.armed = null;
+          audio.play(e.kind);
+          planet.sync(state);
+          planet.setSpeed(1);
+          structural = true;
+          break;
+      }
+    }
+    if (ended) endRun(ended);
+    if (structural) render();
+    else if (dossier) renderDossier(els.dossier, state);
+  }
+
+  /** 物品被认定的那一刻：把居民说的那句话在星球旁亮几秒 */
+  function showQuote(e) {
+    const item = ITEM_BY_ID[e.itemId];
+    clearTimeout(quoteTimer);
+    els.quote.innerHTML = '<div class="quote-head"><b></b><span class="stamp"></span></div><p></p>';
+    els.quote.querySelector('b').textContent = t('report.itemHeadAt', { item: item.name, village: state.villages[e.village]?.name });
+    const stamp = els.quote.querySelector('.stamp');
+    stamp.textContent = tx(INTERPS[e.interp].name);
+    stamp.classList.add(e.interp);
+    els.quote.querySelector('p').textContent = tx(item.lines[e.interp]);
+    els.quote.classList.add('on');
+    quoteTimer = setTimeout(() => els.quote.classList.remove('on'), 6500);
+  }
+
+  // ───── 结局 ─────
+  function stopEnding() {
+    endTimers.forEach(clearTimeout);
+    endTimers = [];
+    signalStage = -1;
+    audio.hush();
+  }
+
+  /**
+   * 一局结束。失败：直接出任务中止通知，实习生用英文说一句辩解。
+   * 发出信号（或议会等不下去了）：先演一小段"他们怎么回应"，再出评估表。
+   */
+  function endRun(kind) {
+    stopEnding();
+    hideTip();
+    els.quote.classList.remove('on');
+    if (kind === 'fail') {
+      reviewOpen = true;
+      excuse = EXCUSES[fails++ % EXCUSES.length];
+      const line = excuse.en;
+      endTimers.push(setTimeout(() => audio.speak(line), 1300)); // 等失败的音效先落下
+      return;
+    }
+    reviewOpen = false;
+    signalStage = 0;
+    const step = (n, ms) =>
+      endTimers.push(
+        setTimeout(() => {
+          signalStage = n;
+          renderSignal(els.overlay, state, { stage: n });
+          if (n === 3) audio.play('sparkle');
+        }, ms)
+      );
+    step(1, 300);
+    step(2, 2300);
+    step(3, 4300);
+    step(4, 5800);
+  }
+
+  // ───── 悬停提示：鼠标停在哪个格子上，就在格子旁边讲哪个 ─────
+  function updateTip() {
+    if (!ui.detail || !renderTip(els.tip, state, ui.detail)) {
+      els.tip.classList.remove('on');
+      return;
+    }
+    els.tip.classList.add('on');
+    if (!tipTile?.isConnected) tipTile = root.querySelector(`.tile[data-kind="${ui.detail.kind}"][data-id="${ui.detail.id}"]`);
+    if (!tipTile) return;
+    const r = tipTile.getBoundingClientRect();
+    const w = els.tip.offsetWidth;
+    const h = els.tip.offsetHeight;
+    let x = r.left - w - 10; // 投放仓在右边，提示默认出现在格子左侧
+    if (x < 8) x = Math.min(window.innerWidth - w - 8, r.right + 10);
+    const y = Math.max(8, Math.min(window.innerHeight - h - 8, r.top - 4));
+    els.tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+
+  function hideTip() {
+    ui.detail = null;
+    tipTile = null;
+    els.tip.classList.remove('on');
+  }
+
+  /** 一帧：按真实时间和倍速推进游戏，再刷新界面 */
+  function tick(now) {
+    const dt = Math.max(0, Math.min(0.25, (now - lastNow) / 1000));
+    lastNow = now;
+    if (state.phase === 'play' && ui.speed > 0) {
+      acc += dt * ui.speed * CONFIG.tps;
+      const n = Math.floor(acc);
+      acc -= n;
+      advance(n);
+    }
+    refresh();
+    detailClock += dt;
+    if (detailClock > 0.5) {
+      detailClock = 0;
+      coachCheck(0.5);
+      updateTip(); // 概率、样本数量和冷却会随时间变
+    }
+  }
+
+  function frame(now) {
+    tick(now);
+    requestAnimationFrame(frame);
+  }
+
+  /** 调试用：不等画面刷新，直接把游戏往前推若干秒 */
+  function run(seconds) {
+    advance(Math.round(seconds * CONFIG.tps));
+    refresh();
+    updateTip();
+    return state;
+  }
+
+  // ───── 玩家的动作 ─────
+  /** 把点选或拖拽着的东西用在某个村落上：物品 = 落到 p，一两秒后居民认定它是什么；观察 = 立刻得到线索 */
+  function useOn(tool, village, p, quick) {
+    if (state.phase !== 'play') return;
+    if (tool.kind === 'item') {
+      const dropId = dropItem(state, tool.id, village);
+      if (dropId) {
+        wake();
+        planet.dropItem(dropId, tool.id, village, p, quick);
+        audio.play('drop');
+        coachDone('drop');
+      }
+    } else if (tool.kind === 'observe') {
+      const res = observeVillage(state, village);
+      if (res) {
+        const v = state.villages[village];
+        const body = BODY_TYPES[v.body];
+        planet.scan(village);
+        audio.play('observe');
+        toast(t('toast.observe', { village: v.name, text: res.revealed ? body.reveal : body.clue }));
+        renderDossier(els.dossier, state);
+        planet.setLabels(state.villages.map((x, i) => (isVillageFounded(state, i) ? { text: tx(x.name), tag: villageTag(x) } : null)));
+      } else if (!canObserve(state, village)) {
+        toast(t('toast.observeNo'), 3500);
+        audio.play('refuse');
+      }
+    }
+    ui.armed = null;
+    refresh();
+  }
+
+  /** 施放神迹：星球上立刻开始演出（p 是拖到的位置，没有就演在画面正中），约一秒后生效 */
+  function cast(id, p = null) {
+    if (state.phase !== 'play') return;
+    if (castMiracle(state, id)) {
+      wake();
+      planet.castMiracle(id, t('stage.miracle', { name: MIRACLE_BY_ID[id].name }), p);
+      audio.play('miracle');
+      coachDone('stats');
+    } else {
+      toast(whyNot('miracle', id), 2600);
+      audio.play('refuse');
+    }
+    ui.armed = null;
+    refresh();
+  }
+
+  /** 在 p 这个地方采集：采到什么由那里有什么决定。采集工具用完不收起，可以接着采 */
+  function gatherAt(p) {
+    if (state.phase !== 'play') return;
+    if (!canGather(state)) {
+      toast(t('toast.gatherNoBeam'), 2600);
+      audio.play('refuse');
+      return;
+    }
+    const probe = planet.probe(p);
+    if (!probe) {
+      toast(t('toast.gatherNone'), 3200);
+      audio.play('refuse');
+      return;
+    }
+    const res = gather(state, probe.kind, probe.village);
+    if (!res) return;
+    wake();
+    planet.gather(probe);
+    audio.play('gather', res.kind);
+    coachDone('gather');
+    toast(t('toast.gather', { n: res.n, name: SAMPLE_BY_ID[res.kind].name }), 2200);
+    flushLog();
+    refresh();
+  }
+
+  /** 这个格子现在为什么用不了 */
+  function whyNot(kind, id) {
+    const left = cooldownLeft(state, `${kind}:${id}`);
+    if (left > 0) return t('toast.cooldown', { s: Math.ceil(left) });
+    return t('toast.noEnergy');
+  }
+
+  const actions = {
+    'toggle-lang': () => {
+      setLang(getLang() === 'zh' ? 'en' : 'zh');
+      applyStaticI18n(root);
+      renderFeed(els.chronicle, state);
+      render();
+    },
+    speed: (el) => {
+      setSpeed(Number(el.dataset.speed));
+      audio.play('tick');
+    },
+    'toggle-sound': () => {
+      audio.setMuted(!audio.isMuted());
+      ui.muted = audio.isMuted();
+      audio.play('tick');
+      refresh();
+    },
+    'coach-skip': () => coachSet(COACH.length),
+    // 点物品：没解锁的，样本够就解锁；解锁了的，点选它，再点星球就投下去
+    'tile-item': (el) => {
+      const id = el.dataset.id;
+      if (!isUnlocked(state, id)) {
+        if (canUnlock(state, id)) {
+          unlockItem(state, id);
+          toast(t('toast.unlock', { name: ITEM_BY_ID[id].name }), 3200);
+          audio.play('unlock');
+          coachDone('unlock');
+          ui.detail = { kind: 'item', id };
+          render();
+        } else {
+          const need = Object.entries(missingFor(state, id))
+            .map(([k, n]) => `${tx(SAMPLE_BY_ID[k].short)} ×${n}`)
+            .join(getLang() === 'zh' ? '、' : ', ');
+          toast(t('toast.unlockNo', { need }), 3200);
+          audio.play('refuse');
+        }
+        return;
+      }
+      if (ui.armed?.kind === 'item' && ui.armed.id === id) ui.armed = null;
+      else if (canDropItem(state, id)) {
+        ui.armed = { kind: 'item', id };
+        audio.play('tick');
+      } else if (state.phase === 'play') {
+        toast(whyNot('item', id), 2600);
+        audio.play('refuse');
+      }
+      refresh();
+    },
+    'tile-observe': () => {
+      ui.armed = ui.armed?.kind === 'observe' ? null : { kind: 'observe', id: 'observe' };
+      audio.play('tick');
+      refresh();
+    },
+    'tile-gather': () => {
+      ui.armed = ui.armed?.kind === 'gather' ? null : { kind: 'gather', id: 'gather' };
+      audio.play('tick');
+      refresh();
+    },
+    'tile-miracle': (el) => cast(el.dataset.id),
+    'zoom-in': () => planet.zoomBy(1.35),
+    'zoom-out': () => planet.zoomBy(1 / 1.35),
+    'close-review': () => {
+      reviewOpen = false;
+      renderReview(els.overlay, state, { open: false });
+    },
+    // 信号回应演完，翻到评估表
+    'open-review': () => {
+      stopEnding();
+      reviewOpen = true;
+      audio.play('tick');
+      renderReview(els.overlay, state, { open: true, excuse });
+    },
+    rollback: () => {
+      if (!rollback(state)) return;
+      reviewOpen = false;
+      resync();
+    },
+    'new-run': () => newGame(randomSeedString()),
+    'replay-seed': () => newGame(state.seed),
+    'debug-toggle': () => {
+      debugCollapsed = !debugCollapsed;
+      renderDebug(els.debug, state, { collapsed: debugCollapsed });
+    },
+    'debug-auto-step': () => {
+      autoRun(state, strategyRng, CONFIG.cycle, 'careful');
+      resync();
+    },
+    'debug-auto-play': () => {
+      autoPlayToEnd(state, strategyRng, 'careful');
+      resync();
+    },
+    'debug-restart': () => {
+      const input = els.debug.querySelector('input[name="seed"]');
+      newGame(input.value.trim() || randomSeedString());
+    },
+  };
+
+  // 浏览器要有一次点击或按键之后才允许出声
+  window.addEventListener('pointerdown', audio.unlock, true);
+  window.addEventListener('keydown', audio.unlock, true);
+
+  root.addEventListener('click', (ev) => {
+    if (suppressClick) return; // 刚结束一次拖拽，这次点击不算
+    const el = ev.target.closest('[data-action]');
+    if (!el || !root.contains(el) || el.disabled) return;
+    actions[el.dataset.action]?.(el, ev);
+  });
+
+  // 结局之后想回去看星球：点一下右上角的"审查"可以再打开
+  els.topbar.addEventListener('click', (ev) => {
+    if (state.phase === 'play' || !ev.target.closest('[data-ref="gen"]')) return;
+    if (signalStage >= 0) return; // 回应还没演完
+    reviewOpen = true;
+    renderReview(els.overlay, state, { open: true, excuse });
+  });
+
+  window.addEventListener('keydown', (ev) => {
+    if (ev.code !== 'Space' || ev.target.closest?.('input, select, textarea, button') || state.phase !== 'play') return;
+    ev.preventDefault();
+    setSpeed(ui.speed === 0 ? ui.resume : 0);
+  });
+
+  // 鼠标停在投放仓的格子上：说明卡讲这个东西
+  root.addEventListener('pointerover', (ev) => {
+    const tile = ev.target.closest('.tile[data-kind]');
+    if (!tile || drag?.started || tipTile === tile) return;
+    tipTile = tile;
+    ui.detail = { kind: tile.dataset.kind, id: tile.dataset.id };
+    updateTip();
+  });
+  root.addEventListener('pointerout', (ev) => {
+    const tile = ev.target.closest('.tile[data-kind]');
+    if (!tile || tile.contains(ev.relatedTarget)) return;
+    hideTip();
+  });
+
+  // ───── 拖拽：把物品、神迹、"观察"或"采集"从投放仓拖到星球上，松手即生效 ─────
+  const dragName = (d) =>
+    d.kind === 'item'
+      ? tx(ITEM_BY_ID[d.id].name)
+      : d.kind === 'miracle'
+        ? tx(MIRACLE_BY_ID[d.id].name)
+        : d.kind === 'gather'
+          ? t('gather.name')
+          : t('observe.name');
+
+  function startDrag() {
+    if (!drag || drag.started) return;
+    drag.started = true;
+    ui.armed = null;
+    hideTip();
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    ghost.textContent = dragName(drag);
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    document.body.classList.add('dragging-item');
+    moveDrag(drag.x, drag.y);
+  }
+
+  function moveDrag(x, y) {
+    drag.x = x;
+    drag.y = y;
+    if (!drag.started) return;
+    drag.ghost.style.transform = `translate(${x}px, ${y}px) translate(-50%, -160%)`;
+    const over = document.elementFromPoint(x, y) === els.canvas;
+    const hit = over ? planet.pick(x, y) : null;
+    let label = dragName(drag);
+    if (drag.kind === 'miracle') {
+      // 神迹对整个星球生效，拖到星球上哪里都行（只决定演出的中心）
+      drag.hit = hit;
+      drag.far = false;
+      planet.setHover(hit ? { village: -1, p: hit.p, itemId: null } : null);
+    } else if (drag.kind === 'gather') {
+      // 采集：那里有什么就采什么；在村落附近采得多，但他们看得见
+      const probe = hit ? planet.probe(hit.p) : null;
+      drag.hit = probe ? hit : null;
+      drag.far = !!hit && !probe;
+      planet.setHover(hit ? { village: probe ? probe.village : -1, p: hit.p, itemId: null } : null);
+      if (probe) {
+        const n = probe.village >= 0 ? GATHER.villageYield : GATHER.wildYield;
+        label = t('toast.gather', { n, name: SAMPLE_BY_ID[probe.kind].name });
+      } else if (hit) {
+        label = t('gather.none');
+      }
+    } else {
+      drag.hit = hit && hit.village >= 0 ? hit : null;
+      drag.far = !!hit && !drag.hit;
+      const isItem = drag.kind === 'item';
+      planet.setHover(drag.hit ? { village: drag.hit.village, p: isItem ? drag.hit.at : null, itemId: isItem ? drag.id : null } : null);
+    }
+    if (drag.ghost.textContent !== label) drag.ghost.textContent = label;
+    drag.ghost.classList.toggle('ok', !!drag.hit);
+    drag.ghost.classList.toggle('far', drag.far);
+  }
+
+  function endDrag(apply) {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    const d = drag;
+    drag = null;
+    if (!d.started) return;
+    d.ghost.remove();
+    document.body.classList.remove('dragging-item');
+    suppressClick = true;
+    setTimeout(() => (suppressClick = false), 0);
+    if (apply && d.hit) {
+      if (d.kind === 'miracle') cast(d.id, d.hit.p);
+      else if (d.kind === 'gather') gatherAt(d.hit.p);
+      else useOn({ kind: d.kind, id: d.id }, d.hit.village, d.hit.at, true);
+    } else if (apply && d.far) {
+      toast(t(d.kind === 'gather' ? 'toast.gatherNone' : 'toast.tooFar'), 2600);
+    }
+    planet.setHover(null);
+  }
+
+  root.addEventListener('pointerdown', (ev) => {
+    const tile = ev.target.closest('[data-drag]');
+    if (!tile || tile.classList.contains('off') || tile.classList.contains('locked') || state.phase !== 'play' || ev.button > 0) return;
+    const kind = tile.dataset.drag;
+    const id = tile.dataset.id;
+    if (kind === 'item' && !canDropItem(state, id)) return;
+    if (kind === 'miracle' && !canCastMiracle(state, id)) return;
+    drag = { kind, id, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, started: false, ghost: null, hit: null, far: false };
+    drag.timer = setTimeout(startDrag, 180); // 按住不动一小会儿也算开始拖
+  });
+  window.addEventListener('pointermove', (ev) => {
+    if (!drag) return;
+    if (!drag.started && Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 3) startDrag();
+    moveDrag(ev.clientX, ev.clientY);
+  });
+  window.addEventListener('pointerup', () => endDrag(true));
+  window.addEventListener('pointercancel', () => endDrag(false));
+  window.addEventListener('blur', () => endDrag(false));
+
+  root.addEventListener('submit', (ev) => {
+    const form = ev.target.closest('[data-form="debug"]');
+    if (!form) return;
+    ev.preventDefault();
+    applyDebugForm(form, state);
+    reviewOpen = false;
+    resync();
+  });
+
+  newGame(seed);
+  requestAnimationFrame(frame);
+}

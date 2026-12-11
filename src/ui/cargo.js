@@ -1,0 +1,193 @@
+// 右栏：投放仓（物品 / 神迹 / 工具）和样本仓。每个格子是一个图标加名字，详细信息在鼠标停上去时弹出的小提示里。
+// renderCargo 搭结构；refreshCargo 每帧只改格子的状态（能不能用、冷却进度、样本数量），不重建按钮。
+import { CONFIG } from '../../data/config.js';
+import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
+import { MIRACLES, MIRACLE_BY_ID } from '../../data/miracles.js';
+import { OBSERVE_COST } from '../../data/villages.js';
+import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
+import { SAMPLES, SAMPLE_BY_ID } from '../../data/samples.js';
+import { canDropItem, canCastMiracle, canUnlock, isUnlocked, recipeOf, cooldownLeft, canGather } from '../state.js';
+import { interpretProbabilities, obsoleteMult } from '../interpret.js';
+import { t, tx } from '../i18n.js';
+import { esc, deltaChips } from './dom.js';
+import { setText, fillPips } from './hud.js';
+import { icon } from './icons.js';
+
+const costPips = (n) => `<span class="cost">${'<span class="pip on"></span>'.repeat(n)}</span>`;
+
+const needDots = (recipe) =>
+  `<span class="needs">${Object.entries(recipe)
+    .map(([k, n]) => `<span class="need ${k}">${n}</span>`)
+    .join('')}</span>`;
+
+function probBars(s, item) {
+  const p = interpretProbabilities(s, item, null);
+  return `<div class="probs">${INTERP_IDS.map(
+    (id) =>
+      `<span class="prob ${id}" style="flex:${Math.max(p[id], 0.001)}">${esc(tx(INTERPS[id].name))} ${Math.round(p[id] * 100)}%</span>`
+  ).join('')}</div>`;
+}
+
+/** ui.armed：已经点选、等着点星球的东西 { kind:'item'|'observe'|'gather', id } */
+export function renderCargo(el, s, ui) {
+  const items = ITEMS.map((item) => {
+    const locked = !isUnlocked(s, item.id);
+    return `
+      <button class="tile icon-tile ${locked ? 'locked' : ''}" data-action="tile-item" data-drag="item"
+        data-kind="item" data-id="${item.id}" aria-label="${esc(tx(item.name))}">
+        <span class="cd"></span>
+        <span class="tier">${esc(t('item.tier', { tier: item.tier }))}</span>
+        <span class="tile-ico">${icon('item', item.id)}</span>
+        <span class="tile-name">${esc(tx(item.name))}</span>
+        <span class="tile-meta">${locked ? needDots(recipeOf(item.id)) : costPips(item.cost)}</span>
+      </button>`;
+  }).join('');
+
+  const miracles = MIRACLES.map(
+    (m) => `
+      <button class="tile mini miracle" data-action="tile-miracle" data-drag="miracle"
+        data-kind="miracle" data-id="${m.id}">
+        <span class="cd"></span>
+        <span class="mini-ico">${icon('miracle', m.id)}</span>
+        <span class="tile-name">${esc(tx(m.name))}</span>
+        ${costPips(m.cost)}
+      </button>`
+  ).join('');
+
+  const tools = `
+    <button class="tile mini observe" data-action="tile-observe" data-drag="observe" data-kind="observe" data-id="observe">
+      <span class="mini-ico">${icon('observe', 'observe')}</span>
+      <span class="tile-name">${esc(t('observe.name'))}</span>
+      ${costPips(OBSERVE_COST)}
+    </button>
+    <button class="tile mini gather" data-action="tile-gather" data-drag="gather" data-kind="gather" data-id="gather">
+      <span class="mini-ico">${icon('gather', 'gather')}</span>
+      <span class="tile-name">${esc(t('gather.name'))}</span>
+      <span class="pips charge beam">${'<span class="pip"></span>'.repeat(CONFIG.beamMax)}</span>
+    </button>`;
+
+  const samples = SAMPLES.map(
+    (k) => `<span class="sample ${k.id}" title="${esc(tx(k.name))}"><i></i>${esc(tx(k.short))} <b data-sample="${k.id}">0</b></span>`
+  ).join('');
+
+  // 神迹、工具和样本单独放一块，不跟着物品列表滚动：救急的时候要一眼找得到
+  el.innerHTML = `
+    <section class="card grow cargo">
+      <h2>${esc(t('panel.cargo'))}<span class="h-hint">${esc(t('panel.cargoHint'))}</span></h2>
+      <div class="tiles icons">${items}</div>
+    </section>
+    <section class="card kit">
+      <h3>${esc(t('panel.miracles'))}</h3>
+      <div class="tiles grid2">${miracles}</div>
+      <h3>${esc(t('panel.tools'))}</h3>
+      <div class="tiles grid2">${tools}</div>
+      <div class="sample-row" title="${esc(t('panel.samplesHint'))}"><span class="tb-label">${esc(t('panel.samples'))}</span>${samples}</div>
+    </section>`;
+  el._refs = {
+    items: [...el.querySelectorAll('.tile[data-kind="item"]')],
+    miracles: [...el.querySelectorAll('.tile[data-kind="miracle"]')],
+    observe: el.querySelector('.tile.observe'),
+    gather: el.querySelector('.tile.gather'),
+    beam: [...el.querySelectorAll('.tile.gather .pip')],
+    samples: [...el.querySelectorAll('[data-sample]')],
+  };
+  refreshCargo(el, s, ui);
+}
+
+function setTile(node, { off, armed = false, cd = 0, can = false }) {
+  const key = `${off ? 1 : 0}${armed ? 1 : 0}${can ? 1 : 0}${cd.toFixed(2)}`;
+  if (node._k === key) return;
+  node._k = key;
+  node.classList.toggle('off', off);
+  node.classList.toggle('armed', armed);
+  node.classList.toggle('can', can);
+  node.setAttribute('aria-disabled', off ? 'true' : 'false');
+  node.querySelector('.cd')?.style.setProperty('--cd', cd.toFixed(2));
+}
+
+export function refreshCargo(el, s, ui) {
+  const r = el._refs;
+  if (!r) return;
+  const playing = s.phase === 'play';
+  const armed = ui.armed;
+  for (const node of r.items) {
+    const id = node.dataset.id;
+    if (!isUnlocked(s, id)) {
+      const can = canUnlock(s, id);
+      setTile(node, { off: !can, can });
+      continue;
+    }
+    setTile(node, {
+      off: !canDropItem(s, id),
+      armed: armed?.kind === 'item' && armed.id === id,
+      cd: cooldownLeft(s, `item:${id}`) / CONFIG.itemCooldown,
+    });
+  }
+  for (const node of r.miracles) {
+    const id = node.dataset.id;
+    setTile(node, { off: !canCastMiracle(s, id), cd: cooldownLeft(s, `miracle:${id}`) / CONFIG.miracleCooldown });
+  }
+  setTile(r.observe, { off: !playing || s.energy < OBSERVE_COST, armed: armed?.kind === 'observe' });
+  setTile(r.gather, { off: !canGather(s), armed: armed?.kind === 'gather' });
+  fillPips(r.beam, s.beam);
+  for (const node of r.samples) setText(node, String(s.samples[node.dataset.sample]));
+}
+
+/**
+ * 悬停提示：鼠标停在哪个格子上就讲哪个。尽量短：名字、一句说明、要紧的数字。
+ * focus = { kind, id }；没有可讲的东西时返回 false（调用的人负责把提示藏起来）。
+ */
+export function renderTip(el, s, focus) {
+  if (!el) return false;
+  let html = '';
+  if (focus?.kind === 'item' && ITEM_BY_ID[focus.id]) {
+    const item = ITEM_BY_ID[focus.id];
+    const locked = !isUnlocked(s, item.id);
+    const cd = Math.ceil(cooldownLeft(s, `item:${item.id}`));
+    const needs = locked
+      ? `<p class="recipe">${esc(t('detail.recipe'))} ${Object.entries(recipeOf(item.id))
+          .map(
+            ([k, n]) =>
+              `<span class="sample ${k} ${s.samples[k] >= n ? 'ok' : 'short'}"><i></i>${esc(tx(SAMPLE_BY_ID[k].short))} ${Math.min(
+                s.samples[k],
+                n
+              )}/${n}</span>`
+          )
+          .join('')}</p>
+         <p class="tip-note">${esc(t(canUnlock(s, item.id) ? 'detail.unlockReady' : 'detail.unlockHint'))}</p>`
+      : '';
+    html = `
+      <div class="tip-head"><span class="tip-ico">${icon('item', item.id)}</span><b>${esc(tx(item.name))}</b>
+        <span class="tier">${esc(t('item.tier', { tier: item.tier }))}</span>${costPips(item.cost)}</div>
+      <p>${esc(tx(item.desc))}</p>
+      ${needs}
+      ${probBars(s, item)}
+      ${obsoleteMult(s, item) < 1 ? `<p class="tip-note warn">${esc(t('detail.obsolete', { pct: Math.round(obsoleteMult(s, item) * 100) }))}</p>` : ''}
+      ${!locked && cd > 0 ? `<p class="tip-note">${esc(t('toast.cooldown', { s: cd }))}</p>` : ''}`;
+  } else if (focus?.kind === 'miracle' && MIRACLE_BY_ID[focus.id]) {
+    const m = MIRACLE_BY_ID[focus.id];
+    const cd = Math.ceil(cooldownLeft(s, `miracle:${m.id}`));
+    html = `
+      <div class="tip-head"><span class="tip-ico">${icon('miracle', m.id)}</span><b>${esc(tx(m.name))}</b>${costPips(m.cost)}</div>
+      <p>${esc(tx(m.desc))}</p>
+      <div>${deltaChips(m.effects)}</div>
+      ${cd > 0 ? `<p class="tip-note">${esc(t('toast.cooldown', { s: cd }))}</p>` : ''}`;
+  } else if (focus?.kind === 'observe') {
+    html = `
+      <div class="tip-head"><span class="tip-ico">${icon('observe', 'observe')}</span><b>${esc(t('observe.name'))}</b>${costPips(OBSERVE_COST)}</div>
+      <p>${esc(t('observe.desc'))}</p>`;
+  } else if (focus?.kind === 'gather') {
+    html = `
+      <div class="tip-head"><span class="tip-ico">${icon('gather', 'gather')}</span><b>${esc(t('gather.name'))}</b></div>
+      <p>${esc(t('gather.tip'))}</p>
+      <div class="gather-table">${SAMPLES.map(
+        (k) => `<div><span class="sample ${k.id}"><i></i>${esc(tx(k.short))}</span>${deltaChips(k.local)}</div>`
+      ).join('')}</div>`;
+  }
+  if (!html) return false;
+  if (el._html !== html) {
+    el._html = html;
+    el.innerHTML = html;
+  }
+  return true;
+}

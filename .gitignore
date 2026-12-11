@@ -1,0 +1,12 @@
+# 别的项目放在这个文件夹里的东西，不属于本仓库
+where-the-stars-were/
+light-years-late/
+
+# 本机和工具产生的文件
+.claude/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
+*.zip
