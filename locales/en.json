@@ -200,11 +200,11 @@
   "vrell.crisis.aggression.low": "They just apologised to a wolf.",
   "vrell.crisis.aggression.high": "Every village is sharpening something. This is how wars start, intern.",
   "menu.story": "Story",
-  "story.1": "The galaxy is full of worlds. Almost none of them has ever said a word.",
-  "story.2": "The Galactic Aid Bureau was founded on a single sentence: it would be nice to have someone to talk to.",
-  "story.3": "So the Bureau finds young civilizations and quietly helps them along, until one day they can answer our signal. It is slow work, and it takes experienced field officers.",
-  "story.4": "This season every field officer is already out. What is left: one low-priority Stone Age planet, and one intern who has spent three weeks restocking the cargo bay.",
-  "story.5": "One ship, one cargo bay, one supervisor on the line. Nobody down there knows you are coming.",
+  "story.1": "The galaxy is full of worlds. Almost none has ever said a word.",
+  "story.2": "The Galactic Aid Bureau has one wish: someone to talk to.",
+  "story.3": "It finds young civilizations and quietly helps them, until they answer.",
+  "story.4": "Every officer is out. That leaves one unwanted planet and one intern.",
+  "story.5": "One ship, one cargo bay. Nobody down there knows you're coming.",
   "story.skip": "Skip",
   "story.hint": "Press Space or Esc to skip"
 }

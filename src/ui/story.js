@@ -9,23 +9,19 @@ import { t, getLang } from '../i18n.js';
 import { esc } from './dom.js';
 
 export const STORY_STEPS = 5;
-const MIN_SCENE = 6; // 每一段至少停这么久
-// 每段视频的长度（秒）。原片是 6 秒 24 帧，直接慢放到一半速度每秒只剩 12 帧，镜头慢慢移动时画面会一顿一顿地抖
-// （作者 2026-12-13 指出）。所以事先用补帧把每段拉长到和旁白差不多长（30 帧，做法见 tools/story_video/slow.sh），
-// 播放时只在 RATE_MIN–RATE_MAX 之间微调速度去对齐旁白，不再大幅慢放。重新生成视频后要改这张表。
-const CLIP_SECONDS = [6.9, 8.5, 15.0, 15.2, 9.7];
-const RATE_MIN = 0.8;
-const RATE_MAX = 1.3;
-const LEAD = 0.5; // 画面换过来之后，隔这么久旁白才开口
-const TAIL = 0.6; // 旁白念完之后再停这么久才换下一段（录音末尾自己还留了 0.3 秒）
+const MIN_SCENE = 6; // 每一段至少停这么久：视频本身就是 6 秒
+// 视频一律按原速播放（作者 2026-12-13：放慢了看得出来，要求把旁白改短来配合，而不是把画面放慢）。
+// 所以每一句旁白要短到 6 秒的画面盖得住：录音不超过 5.7 秒左右。超出一点时画面停在最后一帧等它念完。
+const LEAD = 0.3; // 画面换过来之后，隔这么久旁白才开口
+const TAIL = 0.3; // 旁白念完之后再停这么久才换下一段（录音末尾自己还留了 0.3 秒）
 const FADE_OUT = 0.7; // 整段结束前画面淡出的时间
 
 // 旁白录音每一句的长度（秒）。没有录音的语言留空，那时按字数估一个阅读时间。
 // 换了录音要跟着改（长度用 ffprobe 量）。录音是 Seed Audio 1.5 生成的（作者 2026-12-13 要求配低沉的男声），
 // 做法见 tools/story_video/narration.py。
 const VOICE_SECONDS = {
-  zh: [4.38, 6.65, 13.52, 13.08, 7.75],
-  en: [7.36, 8.92, 15.53, 16.32, 10.29],
+  zh: [4.38, 4.02, 4.42, 5.69, 4.87],
+  en: [4.8, 4.52, 4.86, 5.6, 4.55],
 };
 
 const clip = (i) => `assets/story/s${i + 1}.mp4`;
@@ -336,8 +332,7 @@ export function updateStory(el, time, audio) {
       }
       try {
         v.currentTime = 0;
-        // 让这段视频差不多刚好在这一段结束时播完；差得太多就不硬凑（先播完的停在最后一帧）
-        v.playbackRate = Math.max(RATE_MIN, Math.min(RATE_MAX, CLIP_SECONDS[i] / plan.durs[i]));
+        v.playbackRate = 1;
       } catch {
         /* 还没加载好就先不管，照常播 */
       }
