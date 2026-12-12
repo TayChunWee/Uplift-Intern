@@ -18,8 +18,8 @@ const FADE_OUT = 0.7; // 整段结束前画面淡出的时间
 // 换了录音要跟着改（长度用 ffprobe 量）。录音是 Seed Audio 1.5 生成的（作者 2026-12-13 要求配低沉的男声），
 // 做法见 tools/story_video/narration.py。
 const VOICE_SECONDS = {
-  zh: [4.45, 6.25, 12.17, 13.16, 7.46],
-  en: [6.29, 7.34, 13.67, 12.97, 8.15],
+  zh: [4.38, 6.65, 13.52, 13.08, 7.75],
+  en: [7.36, 8.92, 15.53, 16.32, 10.29],
 };
 
 const clip = (i) => `assets/story/s${i + 1}.mp4`;

@@ -199,4 +199,5 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 - [ ] **把 itch 上的 logbook 换成新文字（必须在截止前做，Honesty 是评分项）**：新文字作者已确认（2026-12-12，"就这么改，但不要写价格"），已写进 `SUBMISSION_LOGBOOK.md` 和 `itch/description.html`。还要做两件事：① 在 itch 后台把游戏页面正文换成新的 `description.html`；② 在 jam 提交页上把 Tools 和 Art 两栏改成新文字（Tools 最后一句、Art 开头两句和新加的那一段）。
 - [ ] 上传包现在包含 `assets/story/` 里的视频（打包脚本已改）。五幕视频都已放进游戏（2026-12-12），最后打包时会带上。
 - [ ] **旁白用了语音生成工具（2026-12-13）**：开场故事现在有 Seed Audio 1.5 生成的旁白录音，页面上"No image, music or voice generators"和"No audio files"两句又不属实了。新文字要先给作者看过（AI 已起草，等作者确认），确认后改 `SUBMISSION_LOGBOOK.md`、`itch/description.html`、`itch/preview.html`，最后和上传包一起换到 itch 页面和 jam 表单里。上传包现在也包含 `.mp3`（打包脚本已改）。
-- [ ] 开场故事改成了连着放的一段（约 50 秒），页面文字或截图里如果提到"五幕""翻页"要对一下。
+- [ ] 开场故事改成了连着放的一段（中文约 51 秒，英文约 64 秒），页面文字或截图里如果提到"五幕""翻页"要对一下。
+- [ ] 旁白的声音换成了作者选的两个（2026-12-13）。给作者看过的 logbook 草稿里"Claude cannot hear, so it picked the voices by measuring pitch"这句已经不对了（声音是作者听过后选的），定稿时要改。
