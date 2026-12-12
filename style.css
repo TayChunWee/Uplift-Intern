@@ -3027,3 +3027,51 @@ body.dragging-item * {
     animation: none;
   }
 }
+
+/* 数值被某件事改动时，在条上跳出来的小数字（2026-12-12） */
+.stat-pop {
+  position: absolute;
+  bottom: 2px;
+  z-index: 5;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 19px;
+  white-space: nowrap;
+  background: rgba(24, 20, 56, 0.94);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 0);
+  animation: stat-pop 1.5s ease-out forwards;
+}
+
+.stat-pop.up {
+  color: var(--teal);
+}
+
+.stat-pop.down {
+  color: var(--red);
+}
+
+@keyframes stat-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 2px) scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -24px) scale(1.2);
+  }
+  28% {
+    transform: translate(-50%, -26px) scale(1);
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -40px) scale(1);
+  }
+}

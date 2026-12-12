@@ -8,7 +8,7 @@ import { zoneOf, generationOf } from '../state.js';
 import { crisisLeft, computeDrift } from '../resolve.js';
 import { FAIL_ENDINGS } from '../../data/endings.js';
 import { t, tx } from '../i18n.js';
-import { esc } from './dom.js';
+import { esc, fmtDelta } from './dom.js';
 import { icon } from './icons.js';
 
 /** 只在内容变了的时候才写 DOM */
@@ -141,6 +141,28 @@ export function renderStats(el, s) {
       },
     ])
   );
+}
+
+/**
+ * 某件事（投放、神迹、采集、组合、重新发现）改了数值时，在那条数值上跳一个"+3"这样的小数字。
+ * 被动漂移是连续的，不跳。同一条上同时有几个就错开一点时间。
+ */
+export function popStats(el, deltas) {
+  const refs = el._refs;
+  if (!refs || !deltas) return;
+  for (const [k, v] of Object.entries(deltas)) {
+    const r = refs[k];
+    if (!r || Math.round(Math.abs(v)) < 1) continue;
+    const at = parseFloat(k === 'tech' ? r.fill.style.width : r.marker.style.left);
+    const pop = document.createElement('span');
+    pop.className = `stat-pop ${v > 0 ? 'up' : 'down'}`;
+    pop.textContent = fmtDelta(v);
+    pop.style.left = `${Math.max(7, Math.min(93, Number.isFinite(at) ? at : 50))}%`;
+    const wait = r.node.querySelectorAll('.stat-pop').length * 0.22;
+    pop.style.animationDelay = `${wait}s`;
+    r.node.appendChild(pop);
+    setTimeout(() => pop.remove(), (wait + 1.7) * 1000);
+  }
 }
 
 export function refreshStats(el, s) {

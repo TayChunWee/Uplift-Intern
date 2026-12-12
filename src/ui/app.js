@@ -18,7 +18,7 @@ import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { BODY_TYPES } from '../../data/villages.js';
 import { getLang, setLang, t, tx } from '../i18n.js';
 import { applyStaticI18n, statLabel } from './dom.js';
-import { renderTopbar, refreshTopbar, renderStats, refreshStats } from './hud.js';
+import { renderTopbar, refreshTopbar, renderStats, refreshStats, popStats } from './hud.js';
 import { renderFeed, appendFeed } from './chronicle.js';
 import { renderCargo, refreshCargo, renderTip } from './cargo.js';
 import { renderDossier, villageTag } from './dossier.js';
@@ -484,6 +484,7 @@ export function mountUI(root, { seed, debug }) {
       // 上司的话进手机，星球上的事进地面日志
       if (isPhoneEntry(e)) phoneEnqueue(e);
       else appendFeed(els.chronicle, state, e);
+      if (e.deltas) popStats(els.stats, e.deltas);
       switch (e.kind) {
         case 'item':
           planet.reveal(e.dropId, e.index, e.itemId, e.interp, e.village, tx(INTERPS[e.interp].name));
