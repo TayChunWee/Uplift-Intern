@@ -61,6 +61,8 @@ export function createGame(seed) {
     dropSeq: 0,
     artifacts: [], // [{ itemId, interp, tick, era, village, dropId, rediscovered?, from? }]
     villages, // [{ id, body, founded, scans, name }]
+    gifts: {}, // { [村落编号]: 收到过几件礼物 }，偏心规则用（GDD §5.2）
+    envySeen: false, // 这一局有没有出现过"别的村不满"
     planetBias: bias, // 这个星球上占多数的两种人种（隐藏，只给调试面板看）
     zones: {}, // { [statId]: 'safe' | 'warn:low' | 'crisis:high' … } 上一步所在的区间，用来只在变化时提醒一次
     crisis: {}, // { [statId]: { side:'low'|'high', since } } 从第几步起停在危机区
@@ -107,6 +109,24 @@ export const foundedVillages = (state) => state.villages.filter((v) => state.era
 export const expressionOf = (state) => EXPRESSION[Math.min(state.era, EXPRESSION.length - 1)];
 export const bodyOf = (state, i) => BODY_TYPES[state.villages[i]?.body] ?? BODY_TYPES.plain;
 export const isVillageRevealed = (state, i) => (state.villages[i]?.scans ?? 0) >= MAX_SCANS;
+
+// ───── 礼物和偏心（GDD §5.2）─────
+/** 各个已建立的村落收到过几件礼物。新建立的村落从当前最少的数量起算，免得它一出现别人就都成了"偏心" */
+export function giftCounts(state) {
+  const vs = foundedVillages(state);
+  const known = vs.map((v) => state.gifts[v.id]).filter((n) => n != null);
+  const floor = known.length ? Math.min(...known) : 0;
+  return Object.fromEntries(vs.map((v) => [v.id, state.gifts[v.id] ?? floor]));
+}
+
+/** 现在再给这个村一件礼物，别的村会有多不满：返回满足要扣、好斗要加的量（0 = 没人有意见） */
+export function envyOf(state, village) {
+  const counts = giftCounts(state);
+  if (counts[village] == null) return 0;
+  const lead = counts[village] - Math.min(...Object.values(counts));
+  const { gap, base, step, max } = CONFIG.envy;
+  return lead < gap ? 0 : Math.min(max, base + (lead - gap) * step);
+}
 
 // ───── 冷却 ─────
 /** 还要等多少秒才能再用（0 = 现在就能用） */

@@ -13,6 +13,7 @@ import { BODY_TYPES } from '../data/villages.js';
 import { FINAL_ENDINGS, FAIL_ENDINGS, ENDING_BY_ID } from '../data/endings.js';
 import {
   applyDeltas, zoneOf, foundedVillages, expressionOf, saveCheckpoint, pushLog, secondsOf, ticksOf, generationsBetween,
+  giftCounts, envyOf,
 } from './state.js';
 import { rollInterpretation, interpretationEffects } from './interpret.js';
 import { chance } from './rng.js';
@@ -94,6 +95,15 @@ function settle(state, p) {
     const deltas = applyDeltas(state, interpretationEffects(state, item, interp, p.village));
     state.artifacts.push({ itemId: item.id, interp, tick: state.tick, era: state.era, village: p.village, dropId: p.dropId });
     pushLog(state, { kind: 'item', itemId: item.id, interp, village: p.village, dropId: p.dropId, index: state.artifacts.length - 1, deltas });
+    // 偏心：这个村已经比别人多收了好几件，别的村看在眼里
+    const envy = envyOf(state, p.village);
+    Object.assign(state.gifts, giftCounts(state));
+    state.gifts[p.village] = (state.gifts[p.village] ?? 0) + 1;
+    if (envy) {
+      const cost = applyDeltas(state, Object.fromEntries(Object.entries(CONFIG.envy.per).map(([k, m]) => [k, m * envy])));
+      pushLog(state, { kind: 'envy', village: p.village, first: !state.envySeen, deltas: cost });
+      state.envySeen = true;
+    }
   } else if (p.type === 'miracle') {
     const deltas = applyDeltas(state, MIRACLE_BY_ID[p.id].effects);
     pushLog(state, { kind: 'miracle', id: p.id, deltas });

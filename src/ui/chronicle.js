@@ -49,6 +49,14 @@ function entryView(e, s) {
         meta: deltaChips(e.deltas),
       };
     }
+    case 'envy':
+      return {
+        cls: 'envy',
+        ico: '<i class="entry-dot envy"></i>',
+        row: esc(t('report.envyRow')),
+        text: t('report.envyLine', { village: s.villages[e.village]?.name }),
+        meta: deltaChips(e.deltas),
+      };
     case 'era':
       return { cls: 'era', text: t('report.eraUp', { era: ERAS[e.era].name }) };
     case 'village':

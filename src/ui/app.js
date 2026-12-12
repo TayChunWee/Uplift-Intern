@@ -3,7 +3,7 @@
 import { icon } from './icons.js';
 import {
   createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
-  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf,
+  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf, envyOf,
 } from '../state.js';
 import { stepGame, crisisLeft } from '../resolve.js';
 import { autoRun, autoPlayToEnd, makeStrategyRng } from '../autoplay.js';
@@ -482,8 +482,8 @@ export function mountUI(root, { seed, debug }) {
     for (; seen < state.log.length; seen++) {
       const e = state.log[seen];
       // 上司的话进手机，星球上的事进地面日志
-      if (isPhoneEntry(e)) phoneEnqueue(e);
-      else appendFeed(els.chronicle, state, e);
+      phoneEnqueue(e); // 不进手机的条目在这里什么也不做
+      if (!isPhoneEntry(e)) appendFeed(els.chronicle, state, e);
       if (e.deltas) popStats(els.stats, e.deltas);
       switch (e.kind) {
         case 'item':
@@ -1031,6 +1031,9 @@ export function mountUI(root, { seed, debug }) {
       drag.why = hit ? hit.why : null;
       planet.setHover(hit ? { village: hit.ok ? hit.village : -1, p: hit.p, itemId: drag.id, bad: !hit.ok } : null);
       if (drag.far) label = t('drop.no');
+      // 这个村已经比别人多收了好几件：照样能投，但提醒一句别的村会不满
+      drag.envy = !!drag.hit && envyOf(state, hit.village) > 0;
+      if (drag.envy) label = t('drop.envy', { name: label });
     } else {
       drag.hit = hit && hit.village >= 0 ? hit : null;
       drag.far = !!hit && !drag.hit;
@@ -1041,6 +1044,7 @@ export function mountUI(root, { seed, debug }) {
     drag.ghost.classList.toggle('ok', !!drag.hit);
     drag.ghost.classList.toggle('far', drag.far && !no);
     drag.ghost.classList.toggle('no', no);
+    drag.ghost.classList.toggle('warn', drag.kind === 'item' && !!drag.envy);
     document.body.classList.toggle('drop-no', no);
   }
 

@@ -193,5 +193,12 @@
   "stat.now.down": "Right now: falling.",
   "stat.now.steady": "Right now: holding steady.",
   "stat.ends": "Too low: {low} · Too high: {high}",
-  "stat.rule": "{seconds} seconds in a row in the red and the mission is aborted."
+  "stat.rule": "{seconds} seconds in a row in the red and the mission is aborted.",
+  "report.envyRow": "The other villages are sulking",
+  "report.envyLine": "The other villages are muttering: why is it always {village}?",
+  "vrell.envy": "The other villages can see the sky too. Keep giving to the same one and they will remember it.",
+  "dossier.gifts": "Gifts {n}",
+  "dossier.giftsTip": "How many gifts this village has received.",
+  "dossier.giftsLead": "Far ahead of the others. One more gift here will upset them.",
+  "drop.envy": "{name} · the others will sulk"
 }

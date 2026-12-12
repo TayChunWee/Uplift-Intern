@@ -2,7 +2,7 @@
 import { ITEM_BY_ID } from '../../data/items.js';
 import { INTERPS } from '../../data/interpretations.js';
 import { BODY_TYPES, MAX_SCANS } from '../../data/villages.js';
-import { foundedVillages } from '../state.js';
+import { foundedVillages, giftCounts, envyOf } from '../state.js';
 import { t, tx } from '../i18n.js';
 import { esc } from './dom.js';
 
@@ -14,12 +14,16 @@ export function villageTag(v) {
 }
 
 export function renderDossier(el, s) {
+  const gifts = giftCounts(s);
   const villages = foundedVillages(s)
     .map((v) => {
       const body = BODY_TYPES[v.body];
       const note = v.scans >= MAX_SCANS ? tx(body.reveal) : v.scans > 0 ? tx(body.clue) : t('dossier.unknown');
       const tag = villageTag(v);
-      return `<li class="${v.scans ? 'seen' : ''}"><b>${esc(tx(v.name))}</b>${tag ? `<span class="vtag">${esc(tag)}</span>` : ''}
+      // 收到过几件礼物；已经比别的村多太多（再给就有人不满）的标黄
+      const lead = envyOf(s, v.id) > 0;
+      const count = `<span class="vgifts${lead ? ' lead' : ''}" title="${esc(t(lead ? 'dossier.giftsLead' : 'dossier.giftsTip'))}">${esc(t('dossier.gifts', { n: gifts[v.id] ?? 0 }))}</span>`;
+      return `<li class="${v.scans ? 'seen' : ''}"><b>${esc(tx(v.name))}</b>${tag ? `<span class="vtag">${esc(tag)}</span>` : ''}${count}
         <p>${esc(note)}</p></li>`;
     })
     .join('');

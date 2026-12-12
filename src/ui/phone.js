@@ -20,6 +20,8 @@ export function isPhoneEntry(e) {
  * wait：上一条出现后隔几秒再出现（真实时间）。ping：出现时响一声（警告和危机自己有音效，就不再响）。
  */
 export function partsOf(e) {
+  // 这一局第一次有村落因为偏心不满：上司提醒一句。这条日志本身仍然留在地面日志里
+  if (e.kind === 'envy') return e.first ? [{ gen: e.gen, cls: 'vrell', key: 'vrell.envy', wait: 1.4, ping: true }] : [];
   if (!isPhoneEntry(e)) return [];
   const base = { gen: e.gen };
   switch (e.kind) {

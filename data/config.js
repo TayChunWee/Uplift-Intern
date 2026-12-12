@@ -24,6 +24,10 @@ export const CONFIG = {
   signalEra: 8, // 走到这个时代（无线电）就发出信号，一局结束
   termCycles: 24, // 议会的耐心：这么多周期还没发出信号，就按当前进度结算（AI 加的兜底，待作者确认）
   rollbackGradeCap: 'A', // 用过特批回退后，评级最高到这里
+  // 偏心（GDD §5.2，2026-12-12 作者决定）：一个村已经比收得最少的村多收了 gap 件，还接着投给它，别的村会不满：
+  // 不满的程度 n = base + 每多一件 step，最多 max；每条数值变 n × per 里的倍数
+  // 数值是用 200 个种子的自动对局比出来的（见 LOGBOOK 2026-12-12）：只扣满足不起作用，gap 小于 4 会连随手乱投的人一起罚
+  envy: { gap: 4, base: 1, step: 1, max: 3, per: { contentment: -1, aggression: 1 } },
 };
 
 // 科技增长修正（GDD §3.3）。条件区间为闭区间。

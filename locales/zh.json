@@ -193,5 +193,12 @@
   "stat.now.down": "现在：正在下降。",
   "stat.now.steady": "现在：基本不动。",
   "stat.ends": "太低：{low} · 太高：{high}",
-  "stat.rule": "在红色区域连续停 {seconds} 秒，任务中止。"
+  "stat.rule": "在红色区域连续停 {seconds} 秒，任务中止。",
+  "report.envyRow": "别的村落不高兴了",
+  "report.envyLine": "别的村落在嘀咕：凭什么又是{village}。",
+  "vrell.envy": "别的村落也在抬头看。礼物总往一个地方送，他们会记在心里。",
+  "dossier.gifts": "礼物 {n}",
+  "dossier.giftsTip": "这个村落收到过几件礼物。",
+  "dossier.giftsLead": "比别的村多太多了。再给一件，别的村会不满。",
+  "drop.envy": "{name} · 别的村会不满"
 }

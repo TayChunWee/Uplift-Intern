@@ -3075,3 +3075,32 @@ body.dragging-item * {
     transform: translate(-50%, -40px) scale(1);
   }
 }
+
+/* ───── 偏心（GDD §5.2，2026-12-12）：礼物数、拖拽时的提醒、日志里的一行 ───── */
+.vgifts {
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--dim);
+  background: rgba(255, 244, 220, 0.08);
+}
+
+.vgifts.lead {
+  color: var(--space-1);
+  background: #ff8a5c;
+  font-weight: 700;
+}
+
+.drag-ghost.warn {
+  color: var(--space-1);
+  background: #ff8a5c;
+}
+
+.entry-dot.envy {
+  background: #ff8a5c;
+}
+
+.entry.envy {
+  box-shadow: inset 3px 0 0 #ff8a5c;
+}
