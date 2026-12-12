@@ -20,8 +20,8 @@ export const BODY_TYPES = {
     drift: { contentment: 5 }, // 容易变懒
     tech: 12,
     clue: {
-      en: 'They have argued for a generation about how your last gift works. Nobody has picked it up yet.',
-      zh: '他们为你上一件礼物的原理争论了整整一代人。至今还没人把它拿起来。',
+      en: 'They can argue all evening about how a thing works. The thing itself stays on the ground, untouched.',
+      zh: '他们能为一样东西的原理争上一整晚。东西本身一直放在地上，没人去碰。',
     },
     reveal: {
       en: 'Thinkers. They usually work out what a thing is really for. Then they lie down.',
@@ -34,8 +34,8 @@ export const BODY_TYPES = {
     tech: -12,
     effect: { tech: 0.6, other: 1.3 }, // 想得少、做得多：科技收益打折，其他效果放大
     clue: {
-      en: 'They carried your last gift around the whole valley before anyone asked what it was. Nobody asked.',
-      zh: '他们扛着你上一件礼物跑遍了整个山谷，才有人想起来问这是什么。最后也没人问。',
+      en: 'They are always halfway to somewhere, carrying something. Ask what it is for and they look surprised.',
+      zh: '他们总是扛着点什么，走在去某处的半路上。问那东西是干什么用的，他们一脸意外。',
     },
     reveal: {
       en: 'Runners. Quick to act, slow to understand. Whatever they decide a thing is, they do a great deal of it.',
@@ -47,8 +47,8 @@ export const BODY_TYPES = {
     interp: { weapon: 1.9, toy: 0.8 },
     drift: { aggression: 6 },
     clue: {
-      en: 'Every gift so far has been tested the same way: by hitting something with it.',
-      zh: '到目前为止，每件礼物的检验方式都一样：拿它砸点什么。',
+      en: 'Anything new gets tested the same way here: by hitting something with it.',
+      zh: '这里检验新东西的办法只有一种：拿它砸点什么。',
     },
     reveal: {
       en: 'Brawlers. Most things look like weapons to them.',
@@ -86,8 +86,8 @@ export const BODY_TYPES = {
     name: { en: 'Ordinary folk', zh: '寻常人' },
     interp: {},
     clue: {
-      en: 'Nothing unusual. They squint at your gifts the way anyone would.',
-      zh: '没什么特别的。他们眯着眼打量礼物的样子，换谁都一样。',
+      en: 'Nothing unusual. They squint at new things the way anyone would.',
+      zh: '没什么特别的。他们眯着眼打量新东西的样子，换谁都一样。',
     },
     reveal: {
       en: 'Ordinary folk. No particular leaning.',

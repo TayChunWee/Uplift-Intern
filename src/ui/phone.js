@@ -33,7 +33,8 @@ export function partsOf(e) {
     }
     case 'crisis':
       return [
-        { ...base, cls: 'vrell', key: e.key, strip: true, wait: 0 },
+        // 进危机区时换一句更重的话，不把刚才那句警告原样再说一遍
+        { ...base, cls: 'vrell', key: `vrell.crisis.${e.stat}.${e.side}`, wait: 0 },
         { ...base, cls: 'alert', key: `vrell.lastChance.${e.side}`, stat: e.stat, vars: { seconds: e.seconds ?? CONFIG.crisisSeconds }, wait: 0.9, ping: true },
       ];
     case 'calm':

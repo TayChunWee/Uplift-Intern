@@ -10,8 +10,8 @@ export const FINAL_ENDINGS = [
     when: { minEra: 8, minStat: { aggression: 70 } },
     name: { en: 'Reverse Uplift', zh: '反向提升' },
     text: {
-      en: 'Their probe found your ship before your signal found them. They come in peace. Probably.',
-      zh: '你的信号还没找到他们，他们的探测器先找到了你的飞船。他们是来和平访问的。大概吧。',
+      en: 'The signal was a courtesy. Their probe is already parked beside your ship. They come in peace. Probably.',
+      zh: '那段信号只是打个招呼。他们的探测器已经停在你的飞船旁边了。他们是来和平访问的。大概吧。',
     },
   },
   {

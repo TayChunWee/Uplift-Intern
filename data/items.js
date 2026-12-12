@@ -36,7 +36,7 @@ export const ITEMS = [
     power: 2,
     affinity: ["tool", "relic"],
     name: { en: "Ember", zh: "火种" },
-    desc: { en: "Portable fire. Hard to misunderstand. Probably.", zh: "便携火源。很难被误解。大概吧。" },
+    desc: { en: "Portable fire. Hard to misunderstand, one would think.", zh: "便携火源。按理说很难被误解。" },
     lines: {
       tool: {
         en: "A burning seed fell from the sky. We learned to carry fire from cave to cave. Nights are shorter now.",
@@ -306,7 +306,7 @@ export const ITEMS = [
     power: 2,
     affinity: ["relic"],
     name: { en: "Telescope", zh: "望远镜" },
-    desc: { en: "Makes far things near. Do not point at the supervisor's ship.", zh: "把远处的东西拉近。请勿对准上司的飞船。" },
+    desc: { en: "Makes far things near. Do not point it at this ship.", zh: "把远处的东西拉近。请勿对准本飞船。" },
     lines: {
       tool: {
         en: "The long eye shows that the wandering lights are worlds. One of them seems to have something parked beside it.",
@@ -576,7 +576,7 @@ export const ITEMS = [
     power: 3,
     affinity: ["relic", "weapon"],
     name: { en: "Smartphone", zh: "智能手机" },
-    desc: { en: "Standard-issue intern phone. 3% battery.", zh: "实习生标配手机。电量 3%。" },
+    desc: { en: "A spare handset from the supply cupboard. 3% battery.", zh: "物资柜里的备用机。电量 3%。" },
     lines: {
       tool: {
         en: "Pressing the slab makes light and numbers. Our counters now count very fast. Nobody knows what they are counting.",

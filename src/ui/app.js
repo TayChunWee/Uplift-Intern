@@ -327,8 +327,33 @@ export function mountUI(root, { seed, debug }) {
     else if (step === 'stats' && coachClock > 20) coachDone('stats');
   }
 
+  // "先点物品、再点村落"的投法：鼠标停在已经领先太多的村落上时，鼠标旁边出现和拖拽时一样的橙色提醒
+  let armTip = null;
+  function armedHover(x, y) {
+    const a = ui.armed;
+    let warn = false;
+    if (a?.kind === 'item' && !drag && !ui.menu && state.phase === 'play' && document.elementFromPoint(x, y) === els.canvas) {
+      const hit = planet.pick(x, y);
+      warn = !!hit && hit.ok && envyOf(state, hit.village) > 0;
+    }
+    if (!warn) {
+      armTip?.remove();
+      armTip = null;
+      return;
+    }
+    if (!armTip) {
+      armTip = document.createElement('div');
+      armTip.className = 'drag-ghost warn';
+      document.body.appendChild(armTip);
+    }
+    const text = t('drop.envy', { name: ITEM_BY_ID[a.id].name });
+    if (armTip.textContent !== text) armTip.textContent = text;
+    armTip.style.transform = `translate(${x}px, ${y}px) translate(-50%, -160%)`;
+  }
+
   function renderHint() {
     const a = ui.armed;
+    if (armTip && a?.kind !== 'item') armedHover(-1, -1); // 已经不在点选状态了：收起提醒
     const text =
       a?.kind === 'item'
         ? t('stage.armed', { name: ITEM_BY_ID[a.id].name })
@@ -1081,6 +1106,7 @@ export function mountUI(root, { seed, debug }) {
     drag.timer = setTimeout(startDrag, 180); // 按住不动一小会儿也算开始拖
   });
   window.addEventListener('pointermove', (ev) => {
+    armedHover(ev.clientX, ev.clientY);
     if (!drag) return;
     if (!drag.started && Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 3) startDrag();
     moveDrag(ev.clientX, ev.clientY);
