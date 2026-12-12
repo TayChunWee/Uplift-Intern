@@ -5,6 +5,13 @@
 > 第 4 段用的是 AI 推荐的三个决定，作者已同意。
 > 提交前请逐句核对：里面每一句"我做了什么"都必须是真的。
 
+> **2026-12-12 实际提交到 jam 的版本**（AI 在提交页 `https://itch.io/jam/honest-ai-jam/rate/5581483` 上核对过）和下面的原文有三处不同，都是作者提交时自己定的：
+> - Code 一栏只填了 "Written by AI"（表单里这一栏的形式和其他几栏不同）。
+> - Art, sound and music 一段的最后加了一句：`These answers were drafted by Claude from the dev log it kept during the jam; I checked and edited them.`
+> - Where the AI got it wrong 只放了第一个例子（拖拽投放）。
+>
+> 游戏页面正文里贴的 logbook 仍是下面的原文（5 段完整，没有上面加的那一句）。
+
 ---
 
 ## 1. Tools
