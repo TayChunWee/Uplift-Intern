@@ -197,5 +197,5 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 - [ ] 截图和动图里还是旧图标、旧顶栏，没有主页面：按最终界面重拍（脚本在 `itch/src/capture/`，现在要先调 `window.ui.start()`）。
 - [ ] 封面、横幅、嵌入背景看一眼是否需要跟着换。
 - [ ] **页面上的 logbook 和 5 个短问题要改（作者定稿的原文，改之前先问作者）**：现在写的是 "No image, music or voice generators." 和 "There are no image files."，加了 Seedance 生成的开场视频之后这两句不再属实。Tools 一节要加上 Seedance 2.0（通过 EvoLink），Art 一节要写明开场故事的视频是 AI 视频模型生成的、参考图是真实游戏截图。
-- [ ] 上传包现在包含 `assets/story/` 里的视频（打包脚本已改）。开场故事五幕全部换成视频之后再重新打包。
+- [ ] 上传包现在包含 `assets/story/` 里的视频（打包脚本已改）。五幕视频都已放进游戏（2026-12-12），最后打包时会带上。
 
