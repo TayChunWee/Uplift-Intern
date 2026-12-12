@@ -5,7 +5,8 @@ import { CONFIG } from '../../data/config.js';
 import { ERAS, MAX_ERA } from '../../data/eras.js';
 import { STATS, ZONES } from '../../data/stats.js';
 import { zoneOf, generationOf } from '../state.js';
-import { crisisLeft } from '../resolve.js';
+import { crisisLeft, computeDrift } from '../resolve.js';
+import { FAIL_ENDINGS } from '../../data/endings.js';
 import { t, tx } from '../i18n.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
@@ -76,9 +77,23 @@ export function refreshTopbar(el, s, ui) {
 }
 
 export function renderStats(el, s) {
+  // 两头各会出什么事：用对应的失败结局的名字（有的结局要到某个时代之后才会出现）
+  const endName = (id, side) => {
+    const mine = FAIL_ENDINGS.filter((e) => e.stat === id && e.side === side);
+    const e = mine.find((x) => x.minEra == null || s.era >= x.minEra) ?? mine[0];
+    return e ? tx(e.name) : '';
+  };
+  const tip = (def) => `
+        <div class="stat-tip" role="tooltip">
+          <b>${esc(tx(def.name))}</b>
+          <p>${esc(t(`stat.what.${def.id}`))}</p>
+          <p>${esc(t(`stat.drift.${def.id}`, { era: ERAS[def.drift?.minEra ?? 0].name }))} <span class="st-now"></span></p>
+          <p class="st-ends">${esc(t('stat.ends', { low: endName(def.id, 'low'), high: endName(def.id, 'high') }))}</p>
+          <p class="st-rule">${esc(t('stat.rule', { seconds: CONFIG.crisisSeconds }))}</p>
+        </div>`;
   const bars = STATS.map(
     (def) => `
-      <div class="stat" data-stat="${def.id}">
+      <div class="stat" data-stat="${def.id}" tabindex="0">
         <div class="stat-head"><span class="stat-name">${esc(tx(def.name))}</span><span class="stat-alarm"></span><span class="stat-val"></span></div>
         <div class="stat-track">
           <span class="zone crisis" style="left:0;width:${ZONES.crisisLow}%"></span>
@@ -86,8 +101,9 @@ export function renderStats(el, s) {
           <span class="zone safe" style="left:${ZONES.safeMin}%;width:${ZONES.safeMax - ZONES.safeMin}%"></span>
           <span class="zone warn" style="left:${ZONES.safeMax}%;width:${ZONES.crisisHigh - ZONES.safeMax}%"></span>
           <span class="zone crisis" style="left:${ZONES.crisisHigh}%;width:${100 - ZONES.crisisHigh}%"></span>
+          <span class="stat-trend"><i></i><i></i></span>
           <span class="stat-marker"></span>
-        </div>
+        </div>${tip(def)}
       </div>`
   ).join('');
 
@@ -119,6 +135,8 @@ export function renderStats(el, s) {
         val: node.querySelector('.stat-val'),
         alarm: node.querySelector('.stat-alarm'),
         marker: node.querySelector('.stat-marker'),
+        trend: node.querySelector('.stat-trend'),
+        now: node.querySelector('.st-now'),
         fill: node.querySelector('.tech-fill'),
       },
     ])
@@ -128,10 +146,22 @@ export function renderStats(el, s) {
 export function refreshStats(el, s) {
   const refs = el._refs;
   if (!refs) return;
+  // 趋势：这条数值没人管的时候自己正在往哪边走（每个周期变多少，规则见 resolve.js 的 computeDrift）
+  const drift = s.phase === 'play' ? computeDrift(s) : {};
   for (const def of STATS) {
     const r = refs[def.id];
     const v = s.stats[def.id];
     const zone = zoneOf(v);
+    const d = drift[def.id] ?? 0;
+    const dir = Math.abs(d) < 0.5 ? 0 : Math.sign(d);
+    const fast = Math.abs(d) >= 6;
+    const outward = dir !== 0 && Math.sign(v - 50) === dir && Math.abs(v - 50) > 15; // 正在往危险的那一头走
+    const trendKey = `${dir}|${fast}|${outward}`;
+    if (r.trend._k !== trendKey) {
+      r.trend._k = trendKey;
+      r.trend.className = `stat-trend${dir > 0 ? ' up' : dir < 0 ? ' down' : ''}${fast ? ' fast' : ''}${outward ? ' out' : ''}`;
+      setText(r.now, t(dir > 0 ? 'stat.now.up' : dir < 0 ? 'stat.now.down' : 'stat.now.steady'));
+    }
     if (r.node._zone !== zone) {
       r.node.classList.remove('safe', 'warn', 'crisis');
       r.node.classList.add(zone);
@@ -142,6 +172,7 @@ export function refreshStats(el, s) {
     if (r.marker._l !== left) {
       r.marker._l = left;
       r.marker.style.left = left;
+      r.trend.style.left = left;
     }
     const cl = s.phase === 'play' ? crisisLeft(s, def.id) : null;
     setText(r.alarm, cl == null ? '' : t('stat.crisis', { s: Math.ceil(cl) }));

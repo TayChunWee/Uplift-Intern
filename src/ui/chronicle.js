@@ -1,64 +1,51 @@
-// 地面日志：星球上发生的事一条条往下加（实时版里它代替了原来的"过境报告"）
-import { CONFIG } from '../../data/config.js';
+// 地面日志：星球上发生的事一条条往下加（实时版里它代替了原来的"过境报告"）。
+// 上司的话不在这里，在手机里（phone.js）。
+// 2026-12-12 起每条压成一行：图标、是什么、解读的印章、数值变化；居民说的那句话点一下才展开
+// （它在星球旁已经弹出过一次，不再重复写）。连续的几次采集合成一行。
 import { ERAS } from '../../data/eras.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { INTERPS } from '../../data/interpretations.js';
 import { MIRACLE_BY_ID } from '../../data/miracles.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID } from '../../data/samples.js';
-import { t, tx } from '../i18n.js';
-import { esc, deltaChips, statLabel } from './dom.js';
+import { getLang, t, tx } from '../i18n.js';
+import { esc, deltaChips } from './dom.js';
+import { icon } from './icons.js';
 import { isPhoneEntry } from './phone.js';
 
+/**
+ * 一条日志怎么显示。
+ * row：那一行的内容（已经是 HTML）；ico：行首的图标；text：点开才看到的那句话；meta：数值变化的小标签。
+ * 没有 row 的是一句系统提示（新时代、新村落），直接显示 text。
+ */
 function entryView(e, s) {
   switch (e.kind) {
-    case 'intro':
-      return { cls: 'vrell', text: t(e.key, { gens: Math.round((CONFIG.termCycles * CONFIG.cycle) / CONFIG.genSeconds) }) };
-    case 'vrell':
-    case 'warn':
-    case 'final':
-      return { cls: 'vrell', text: t(e.key) };
-    case 'crisis':
-      return { cls: 'vrell crisis', text: `${t(e.key)} ${t('vrell.lastChance', { seconds: e.seconds ?? CONFIG.crisisSeconds })}` };
-    case 'calm':
-      return { cls: 'sys', text: t('report.calm', { stat: statLabel(e.stat) }) };
-    case 'fail':
-      return { cls: 'vrell crisis', text: t(e.key) };
     case 'miracle': {
       const m = MIRACLE_BY_ID[e.id];
-      return { cls: 'item miracle', head: esc(t('report.miracleHead', { name: m.name })), text: tx(m.line), quote: true, meta: deltaChips(e.deltas) };
+      return { cls: 'miracle', ico: icon('miracle', e.id), row: esc(t('report.miracleHead', { name: m.name })), text: tx(m.line), meta: deltaChips(e.deltas) };
     }
     case 'rediscover': {
       const item = ITEM_BY_ID[e.itemId];
       return {
-        cls: 'item redis',
-        head: esc(t('report.rediscoverHead', { item: item.name })),
+        cls: 'redis',
+        ico: icon('item', e.itemId),
+        row: esc(t('report.rediscoverHead', { item: item.name })),
         text: t(`report.rediscover.${e.from}`, { gens: e.gens, item: item.name }),
-        quote: true,
         meta: deltaChips(e.deltas),
       };
     }
     case 'combo': {
       const c = COMBO_BY_ID[e.combo];
-      return { cls: 'item combo', head: esc(t('report.comboHead', { name: c.name })), text: tx(c.text), quote: true, meta: deltaChips(e.deltas) };
+      return { cls: 'combo', ico: '<i class="entry-dot"></i>', row: esc(t('report.comboHead', { name: c.name })), text: tx(c.text), meta: deltaChips(e.deltas) };
     }
     case 'item': {
       const item = ITEM_BY_ID[e.itemId];
       const village = s.villages[e.village]?.name;
       return {
         cls: 'item',
-        head: `${esc(t('report.itemHeadAt', { item: item.name, village }))} <span class="stamp ${e.interp}">${esc(tx(INTERPS[e.interp].name))}</span>`,
+        ico: icon('item', e.itemId),
+        row: `<span class="entry-what">${esc(t('report.itemRow', { item: item.name, village }))}</span><span class="stamp ${e.interp}">${esc(tx(INTERPS[e.interp].name))}</span>`,
         text: tx(item.lines[e.interp]),
-        quote: true,
-        meta: deltaChips(e.deltas),
-      };
-    }
-    case 'gather': {
-      const k = SAMPLE_BY_ID[e.sample];
-      return {
-        cls: 'item gather',
-        head: esc(t('report.gatherHead', { n: e.n, name: k.name })),
-        text: t(`gather.line.${e.sample}`, { village: s.villages[e.village]?.name }),
         meta: deltaChips(e.deltas),
       };
     }
@@ -71,28 +58,66 @@ function entryView(e, s) {
   }
 }
 
-function entryNode(e, s, fresh) {
-  const v = entryView(e, s);
+/** 连续的几次采集合成一行：各种样本一共采了多少、数值一共变了多少；点开看最后一次的那句话 */
+function gatherView(g, s) {
+  const sep = getLang() === 'zh' ? '、' : ', ';
+  const list = Object.entries(g.counts)
+    .map(([k, n]) => `${tx(SAMPLE_BY_ID[k].short)} ×${n}`)
+    .join(sep);
+  return {
+    cls: 'gather',
+    ico: icon('gather', 'gather'),
+    row: esc(t('report.gatherRow', { list })),
+    text: t(`gather.line.${g.last.sample}`, { village: s.villages[g.last.village]?.name }),
+    meta: deltaChips(g.deltas),
+  };
+}
+
+function fill(node, v, gen, fresh) {
+  const open = node.classList.contains('open');
+  node.className = `entry shown done ${v.cls}${v.row ? ' compact' : ''}${fresh ? ' fresh' : ''}${open ? ' open' : ''}`;
+  const genTag = `<span class="entry-gen">${esc(t('feed.gen', { n: gen }))}</span>`;
+  node.innerHTML = v.row
+    ? `<button class="entry-row" data-action="feed-toggle" aria-expanded="${open}" title="${esc(t('feed.expand'))}">
+         <span class="entry-ico">${v.ico}</span><span class="entry-line">${v.row}</span>
+       </button>
+       <div class="entry-meta">${v.meta ?? ''}${genTag}</div>
+       <div class="entry-text quote">${esc(v.text)}</div>`
+    : `<div class="entry-text">${esc(v.text)}</div>`;
+}
+
+function add(el, s, e, fresh) {
+  if (isPhoneEntry(e)) return; // 上司的话在手机里
+  if (e.kind === 'gather') {
+    const lastNode = el.lastElementChild;
+    let node = lastNode?._gather ? lastNode : null;
+    if (!node) {
+      node = document.createElement('div');
+      node._gather = { counts: {}, deltas: {}, last: e, gen: e.gen };
+      el.appendChild(node);
+    }
+    const g = node._gather;
+    g.counts[e.sample] = (g.counts[e.sample] ?? 0) + e.n;
+    for (const [k, v] of Object.entries(e.deltas ?? {})) g.deltas[k] = (g.deltas[k] ?? 0) + v;
+    g.last = e;
+    fill(node, gatherView(g, s), g.gen, fresh);
+    return;
+  }
   const node = document.createElement('div');
-  node.className = `entry shown done ${v.cls} ${fresh ? 'fresh' : ''}`;
-  node.innerHTML = `
-    <div class="entry-gen">${esc(t('feed.gen', { n: e.gen }))}</div>
-    ${v.head ? `<div class="entry-head">${v.head}</div>` : ''}
-    <div class="entry-text ${v.quote ? 'quote' : ''}">${esc(v.text)}</div>
-    ${v.meta ? `<div class="entry-meta">${v.meta}</div>` : ''}`;
-  return node;
+  fill(node, entryView(e, s), e.gen, fresh);
+  el.appendChild(node);
 }
 
 /** 整个重画（开局、换语言、回退之后） */
 export function renderFeed(el, s) {
   el.textContent = '';
-  for (const e of s.log) if (!isPhoneEntry(e)) el.appendChild(entryNode(e, s, false)); // 上司的话在手机里
+  for (const e of s.log) add(el, s, e, false);
   el.scrollTop = el.scrollHeight;
 }
 
 /** 追加一条。玩家没有往上翻的时候，自动滚到最新 */
 export function appendFeed(el, s, e) {
   const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-  el.appendChild(entryNode(e, s, true));
+  add(el, s, e, true);
   if (atBottom) el.scrollTop = el.scrollHeight;
 }

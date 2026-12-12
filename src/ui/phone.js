@@ -32,7 +32,7 @@ export function partsOf(e) {
     case 'crisis':
       return [
         { ...base, cls: 'vrell', key: e.key, strip: true, wait: 0 },
-        { ...base, cls: 'alert', key: 'vrell.lastChance', vars: { seconds: e.seconds ?? CONFIG.crisisSeconds }, wait: 0.9, ping: true },
+        { ...base, cls: 'alert', key: `vrell.lastChance.${e.side}`, stat: e.stat, vars: { seconds: e.seconds ?? CONFIG.crisisSeconds }, wait: 0.9, ping: true },
       ];
     case 'calm':
       return [{ ...base, cls: 'sys', key: 'report.calm', stat: e.stat, wait: 0 }];
@@ -46,7 +46,7 @@ export function partsOf(e) {
 }
 
 export function partText(p) {
-  const text = t(p.key, p.stat ? { stat: statLabel(p.stat) } : p.vars);
+  const text = t(p.key, p.stat ? { ...p.vars, stat: statLabel(p.stat) } : p.vars);
   return p.strip ? speakerless(text) : text;
 }
 
@@ -57,12 +57,12 @@ const DOTS = '<span class="ph-dots"><i></i><i></i><i></i></span>';
 
 /**
  * 左栏顶上的通知条：头像、名字、最新一条消息、未读数。点一下打开手机。
- * m：{ last: 最新的一条, unread, typing: 对方正在输入, alert: 有数值在危机区, open }
+ * m：{ last: 最新的一条, unread, typing: 对方正在输入, alert: 有数值在危机区, alertText: 危机时显示的那一行（哪条数值、还剩几秒）, open }
  */
 export function renderPhoneBar(el, m) {
   el.className = `phone-bar${m.alert ? ' alert' : ''}${m.unread ? ' unread' : ''}${m.open ? ' open' : ''}`;
   el.title = t('phone.tip');
-  const last = m.typing ? DOTS : esc(m.last ? partText(m.last) : t('phone.none'));
+  const last = m.alert && m.alertText ? esc(m.alertText) : m.typing ? DOTS : esc(m.last ? partText(m.last) : t('phone.none'));
   el.innerHTML = `${AVATAR}<span class="pb-text"><b>${esc(t('phone.name'))}</b><span class="pb-last">${last}</span></span>${
     m.unread ? `<span class="pb-badge">${m.unread > 9 ? '9+' : m.unread}</span>` : ''
   }`;

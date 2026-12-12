@@ -2754,3 +2754,276 @@ body.dragging-item * {
     animation: none;
   }
 }
+
+/* ───── 地面日志压成一行、危机倒计时、趋势箭头和悬停说明（2026-12-12） ───── */
+.entry.compact {
+  margin-bottom: 6px;
+  padding: 5px 8px 6px;
+  border-radius: 12px;
+  background: var(--card-2);
+}
+
+.entry-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry-row:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* 行尾的小箭头：点开后朝下 */
+.entry-row::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border-right: 2px solid var(--dim);
+  border-bottom: 2px solid var(--dim);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+  opacity: 0.7;
+}
+
+.entry.open .entry-row::after {
+  transform: rotate(45deg);
+}
+
+.entry-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+
+.entry-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--coral);
+}
+
+.entry-line {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.entry-what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entry-line .stamp {
+  flex: none;
+}
+
+.entry.compact .entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  padding-left: 29px;
+  visibility: visible;
+}
+
+.entry.compact .entry-gen {
+  margin-left: auto;
+}
+
+.entry.compact .entry-text {
+  display: none;
+  margin: 5px 0 1px 29px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.entry.compact.open .entry-text {
+  display: block;
+}
+
+/* 数值条：趋势箭头（这条数值自己正在往哪边走） */
+.stat {
+  position: relative;
+  border-radius: 12px;
+  outline: none;
+}
+
+.stat-trend {
+  position: absolute;
+  top: 50%;
+  display: none;
+  align-items: center;
+  gap: 0;
+  height: 8px;
+  margin-top: -4px;
+  color: rgba(255, 244, 220, 0.8);
+  transition: left 0.6s ease;
+  pointer-events: none;
+}
+
+.stat-trend i {
+  width: 6px;
+  height: 6px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+}
+
+.stat-trend i + i {
+  display: none;
+}
+
+.stat-trend.fast i + i {
+  display: block;
+}
+
+.stat-trend.up {
+  display: flex;
+  margin-left: 9px;
+}
+
+.stat-trend.up i {
+  transform: rotate(45deg);
+}
+
+.stat-trend.down {
+  display: flex;
+  margin-left: -9px;
+  transform: translateX(-100%);
+}
+
+.stat-trend.down i {
+  transform: rotate(-135deg);
+}
+
+.stat-trend.out {
+  color: var(--sun);
+}
+
+.stat.crisis .stat-trend.out {
+  color: #fff;
+}
+
+/* 数值条的悬停说明 */
+.stat-tip {
+  display: none;
+  position: absolute;
+  left: -6px;
+  bottom: calc(100% + 14px);
+  z-index: 6;
+  width: 264px;
+  padding: 10px 13px 11px;
+  border-radius: 14px;
+  background: rgba(24, 20, 56, 0.97);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.stat:hover .stat-tip,
+.stat:focus-visible .stat-tip {
+  display: block;
+}
+
+.stat-tip b {
+  font-size: 13.5px;
+  color: var(--sun);
+}
+
+.stat-tip p {
+  margin: 3px 0 0;
+}
+
+.st-now {
+  color: var(--teal);
+  font-weight: 700;
+}
+
+.st-ends {
+  color: var(--ink);
+}
+
+.st-rule {
+  color: var(--dim);
+  font-size: 11.5px;
+}
+
+/* 危机：这条数值整块泛红，条变粗，倒计时变大 */
+.stat.crisis {
+  margin: -6px -8px;
+  padding: 6px 8px;
+  background: rgba(255, 107, 107, 0.16);
+  box-shadow: inset 0 0 0 2px rgba(255, 107, 107, 0.7);
+}
+
+.stat.crisis .stat-name {
+  color: var(--red);
+}
+
+.stat.crisis .stat-alarm {
+  font-size: 15px;
+  line-height: 1;
+  animation: alarm-beat 0.9s ease-in-out infinite;
+}
+
+.stat.crisis .stat-track {
+  height: 12px;
+}
+
+@keyframes alarm-beat {
+  50% {
+    transform: scale(1.12);
+    color: #ffd9d9;
+  }
+}
+
+.stat.crisis .stat-alarm {
+  transform-origin: right center;
+}
+
+/* 倒计时剩 15 秒：整个画面的边缘泛红 */
+#app.danger::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  box-shadow: inset 0 0 150px 30px rgba(255, 60, 60, 0.55);
+  animation: danger-pulse 1s ease-in-out infinite;
+}
+
+@keyframes danger-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat.crisis .stat-alarm,
+  #app.danger::after {
+    animation: none;
+  }
+}

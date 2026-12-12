@@ -5,7 +5,7 @@ import {
   createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
   gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf,
 } from '../state.js';
-import { stepGame } from '../resolve.js';
+import { stepGame, crisisLeft } from '../resolve.js';
 import { autoRun, autoPlayToEnd, makeStrategyRng } from '../autoplay.js';
 import { randomSeedString } from '../rng.js';
 import { CONFIG } from '../../data/config.js';
@@ -17,7 +17,7 @@ import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { BODY_TYPES } from '../../data/villages.js';
 import { getLang, setLang, t, tx } from '../i18n.js';
-import { applyStaticI18n } from './dom.js';
+import { applyStaticI18n, statLabel } from './dom.js';
 import { renderTopbar, refreshTopbar, renderStats, refreshStats } from './hud.js';
 import { renderFeed, appendFeed } from './chronicle.js';
 import { renderCargo, refreshCargo, renderTip } from './cargo.js';
@@ -104,7 +104,9 @@ export function mountUI(root, { seed, debug }) {
   const ui = { armed: null, detail: null, speed: 1, resume: 1, muted: audio.isMuted(), menu: 'title', menuFrom: 'title' };
   let started = false; // 玩家有没有从主页面进过游戏
   // 手机：parts = 已经收到的消息；queue = 还在路上的（一条条隔一会儿出现）；auto = 是开局自动弹出来的
-  const phone = { open: false, auto: false, parts: [], queue: [], clock: 0, unread: 0, alert: false };
+  const phone = { open: false, auto: false, parts: [], queue: [], clock: 0, unread: 0, alert: false, stat: null, secs: -1 };
+  const HURRY = 15; // 危机倒计时剩这么多秒时再响一次，画面边缘泛红
+  let hurried = {}; // 哪几条数值这一次危机已经响过一次「快没时间了」的提醒
   let arriving = 0; // 开新局的入场动画还剩多久（秒）；这期间游戏时间不走
   const ARRIVE_TIME = 2.6;
   const calmMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -173,19 +175,47 @@ export function mountUI(root, { seed, debug }) {
       }
     }
     audio.setMood(state.era, tension);
-    // 有数值在危机区的时候，手机的通知条一直是红的
-    const alert = tension === 1;
-    if (alert !== phone.alert) {
-      phone.alert = alert;
-      drawPhone();
+    // 危机：找出最快要到点的那一条。手机的通知条变红并显示它还剩几秒；剩 15 秒时再响一次，画面边缘泛红
+    let worst = null;
+    if (state.phase === 'play') {
+      for (const id of Object.keys(state.crisis)) {
+        const left = crisisLeft(state, id);
+        if (left != null && (!worst || left < worst.left)) worst = { stat: id, left };
+      }
+    }
+    for (const id of Object.keys(hurried)) if (!state.crisis[id] || state.phase !== 'play') delete hurried[id];
+    const danger = !!worst && worst.left <= HURRY;
+    if (danger && !hurried[worst.stat]) {
+      hurried[worst.stat] = true;
+      audio.play('crisis');
+    }
+    root.classList.toggle('danger', danger);
+    const secs = worst ? Math.ceil(worst.left) : -1;
+    if (!!worst !== phone.alert || secs !== phone.secs || (worst?.stat ?? null) !== phone.stat) {
+      phone.alert = !!worst;
+      phone.secs = secs;
+      phone.stat = worst?.stat ?? null;
+      drawPhoneBar();
     }
   }
 
   // ───── 手机：上司的消息 ─────
+  const phoneTyping = () => phone.queue.length > 0 && !ui.menu && arriving <= 0;
+
+  function drawPhoneBar() {
+    renderPhoneBar(els.phonebar, {
+      last: phone.parts[phone.parts.length - 1],
+      unread: phone.unread,
+      typing: phoneTyping(),
+      alert: phone.alert,
+      alertText: phone.alert ? t('phone.alert', { stat: statLabel(phone.stat), s: phone.secs }) : '',
+      open: phone.open,
+    });
+  }
+
   function drawPhone() {
-    const typing = phone.queue.length > 0 && !ui.menu && arriving <= 0;
-    renderPhoneBar(els.phonebar, { last: phone.parts[phone.parts.length - 1], unread: phone.unread, typing, alert: phone.alert, open: phone.open });
-    renderPhone(els.phone, { open: phone.open, parts: phone.parts, typing });
+    drawPhoneBar();
+    renderPhone(els.phone, { open: phone.open, parts: phone.parts, typing: phoneTyping() });
   }
 
   /** 照着 state.log 重建手机里的消息。instant：全部直接显示（回退、调试之后）；否则排队一条条来（开局） */
@@ -435,6 +465,7 @@ export function mountUI(root, { seed, debug }) {
     if (state.phase !== 'play') reviewOpen = true;
     setSpeed(ui.speed);
     render();
+    els.chronicle.scrollTop = els.chronicle.scrollHeight;
   }
 
   // ───── 时间 ─────
@@ -483,7 +514,7 @@ export function mountUI(root, { seed, debug }) {
           audio.play('calm');
           break;
         case 'crisis':
-          toast(t(e.key), 6000);
+          // 文字在手机和通知条上，数值条上有倒计时；这里只响一声（以前舞台顶上还弹一条，会和居民台词叠在一起）
           audio.play('crisis');
           break;
         case 'fail':
@@ -498,8 +529,11 @@ export function mountUI(root, { seed, debug }) {
       }
     }
     if (ended) endRun(ended);
+    const pinned = els.chronicle.scrollHeight - els.chronicle.scrollTop - els.chronicle.clientHeight < 80;
     if (structural) render();
     else if (dossier) renderDossier(els.dossier, state);
+    // 下面的村落档案变高会把日志挤矮：原来停在最新一条的话，接着停在最新一条
+    if (pinned) els.chronicle.scrollTop = els.chronicle.scrollHeight;
   }
 
   /** 物品被认定的那一刻：把居民说的那句话在星球旁亮几秒 */
@@ -726,6 +760,11 @@ export function mountUI(root, { seed, debug }) {
       ui.menu = back;
       drawMenu();
       audio.play('tick');
+    },
+    // 地面日志里的一行：点一下展开或收起居民说的那句话
+    'feed-toggle': (el) => {
+      const open = el.closest('.entry').classList.toggle('open');
+      el.setAttribute('aria-expanded', String(open));
     },
     'phone-toggle': () => {
       setPhone(!phone.open);
