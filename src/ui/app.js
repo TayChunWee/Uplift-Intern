@@ -26,11 +26,13 @@ import { renderReview, renderSignal } from './review.js';
 import { EXCUSES } from '../../data/excuses.js';
 import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
+import { STORY_STEPS, STORY_SECONDS } from './story.js';
 import { isPhoneEntry, partsOf, renderPhoneBar, renderPhone } from './phone.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
+const STORY_KEY = 'upliftIntern.storySeen'; // 开场故事看过了（第一次点"开始任务"时自动播一遍）
 // 新手引导的步骤：投下第一件东西 → 看它被当成什么 → 采集 → 解锁 → 看住数值
 const COACH = ['drop', 'reveal', 'gather', 'unlock', 'stats'];
 
@@ -395,6 +397,7 @@ export function mountUI(root, { seed, debug }) {
       screen: ui.menu,
       from: ui.menuFrom,
       confirm: ui.confirm,
+      story: story.step,
       running: started && state.phase === 'play',
       lang: getLang(),
       muted: audio.isMuted(),
@@ -425,6 +428,46 @@ export function mountUI(root, { seed, debug }) {
     audio.play('tick');
     if (isNew && !quick) beginArrival();
     else if (isNew) endArrival();
+  }
+
+  // ───── 开场故事 ─────
+  // then：播完之后去哪儿，'game' = 开始第一局，'title' = 回主页面（从主页面点"开场故事"重看）
+  const story = { step: 0, clock: 0, then: 'game' };
+  const storySeen = () => {
+    try {
+      return localStorage.getItem(STORY_KEY) === '1';
+    } catch {
+      return false;
+    }
+  };
+
+  function startStory(then) {
+    story.step = 0;
+    story.clock = 0;
+    story.then = then;
+    ui.menuFrom = 'title';
+    ui.menu = 'story';
+    drawMenu();
+    audio.play('tick');
+  }
+
+  /** 下一幕；最后一幕之后（或者跳过）就结束 */
+  function storyNext(skip = false) {
+    if (ui.menu !== 'story') return;
+    if (!skip && story.step < STORY_STEPS - 1) {
+      story.step++;
+      story.clock = 0;
+      drawMenu();
+      audio.play('tick');
+      return;
+    }
+    try {
+      localStorage.setItem(STORY_KEY, '1');
+    } catch {
+      /* 存不了就算了，下次再播一遍 */
+    }
+    if (story.then === 'game') enterGame(false);
+    else openMenu('title');
   }
 
   /** 弹确认框：kind = 'toTitle' / 'newRun' */
@@ -648,6 +691,11 @@ export function mountUI(root, { seed, debug }) {
       if (arriving <= 0) endArrival();
     }
     phoneTick(dt);
+    // 开场故事：每一幕停一会儿自动往下走，最后一幕等玩家自己点
+    if (ui.menu === 'story' && story.step < STORY_STEPS - 1) {
+      story.clock += dt;
+      if (story.clock >= STORY_SECONDS) storyNext();
+    }
     if (state.phase === 'play' && ui.speed > 0 && !ui.menu && arriving <= 0) {
       acc += dt * ui.speed * CONFIG.tps;
       const n = Math.floor(acc);
@@ -757,7 +805,11 @@ export function mountUI(root, { seed, debug }) {
   }
 
   const actions = {
-    'menu-start': () => enterGame(false),
+    // 第一次开始任务：先播开场故事
+    'menu-start': () => (storySeen() ? enterGame(false) : startStory('game')),
+    'menu-story': () => startStory('title'),
+    'story-next': () => storyNext(),
+    'story-skip': () => storyNext(true),
     'menu-continue': () => enterGame(false),
     'menu-new': () => askConfirm('newRun'), // 手上还有一局：先问一句
     'open-settings': () => {
@@ -930,10 +982,20 @@ export function mountUI(root, { seed, debug }) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
     // Esc：游戏里打开设置；设置开着就关掉
     if (ev.code === 'Escape') {
-      if (ui.menu === 'confirm') actions['confirm-no']();
+      if (ui.menu === 'story') storyNext(true);
+      else if (ui.menu === 'confirm') actions['confirm-no']();
       else if (ui.menu === 'settings') actions['close-settings']();
       else if (!ui.menu && phone.open) setPhone(false);
       else if (!ui.menu) actions['open-settings']();
+      return;
+    }
+    // 开场故事：空格、回车、右方向键 = 下一幕
+    if (ui.menu === 'story') {
+      if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'ArrowRight') {
+        ev.preventDefault();
+        if (document.activeElement?.closest?.('button')) document.activeElement.blur();
+        storyNext();
+      }
       return;
     }
     if (ui.menu) return;

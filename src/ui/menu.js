@@ -3,6 +3,7 @@
 import { CONFIG } from '../../data/config.js';
 import { t, tx } from '../i18n.js';
 import { esc } from './dom.js';
+import { storyHtml } from './story.js';
 
 const LANGS = [
   ['en', 'English'],
@@ -25,6 +26,7 @@ function titleHtml(m) {
       <div class="title-actions">
         ${main}
         <button class="btn big" data-action="open-settings">${esc(t('menu.settings'))}</button>
+        <button class="btn big" data-action="menu-story">${esc(t('menu.story'))}</button>
       </div>
       <p class="title-foot">${esc(t(m.running ? 'menu.runNote' : 'menu.foot'))}</p>
     </div>`;
@@ -84,7 +86,7 @@ function confirmHtml(m) {
 }
 
 /**
- * m.screen：null（关着）/ 'title' / 'settings' / 'confirm'；m.from：设置是从哪儿打开的（'title' / 'game'）；
+ * m.screen：null（关着）/ 'title' / 'settings' / 'confirm' / 'story'（开场故事，m.story 是第几幕）；m.from：设置是从哪儿打开的（'title' / 'game'）；
  * m.running：有一局正在进行；m.lang、m.muted、m.volumes：当前的设置
  */
 export function renderMenu(el, m) {
@@ -94,7 +96,8 @@ export function renderMenu(el, m) {
     return;
   }
   el.className = `menu on ${m.screen} from-${m.from}`;
-  el.innerHTML = m.screen === 'title' ? titleHtml(m) : m.screen === 'confirm' ? confirmHtml(m) : settingsHtml(m);
+  el.innerHTML =
+    m.screen === 'title' ? titleHtml(m) : m.screen === 'confirm' ? confirmHtml(m) : m.screen === 'story' ? storyHtml(m.story ?? 0) : settingsHtml(m);
 }
 
 /** 拖音量条的时候：只改旁边的百分比 */
