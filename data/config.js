@@ -26,8 +26,8 @@ export const CONFIG = {
   rollbackGradeCap: 'A', // 用过特批回退后，评级最高到这里
   // 偏心（GDD §5.2，2026-12-12 作者决定）：一个村已经比收得最少的村多收了 gap 件，还接着投给它，别的村会不满：
   // 不满的程度 n = base + 每多一件 step，最多 max；每条数值变 n × per 里的倍数
-  // 数值是用 200 个种子的自动对局比出来的（见 LOGBOOK 2026-12-12）：只扣满足不起作用，gap 小于 4 会连随手乱投的人一起罚
-  envy: { gap: 4, base: 1, step: 1, max: 3, per: { contentment: -1, aggression: 1 } },
+  // gap: 2 = 第三件就开始不满（作者 2026-12-12 看过 200 个种子的对比数据后选定，原来是 4）。只扣满足不起作用，所以两条都动
+  envy: { gap: 2, base: 1, step: 1, max: 3, per: { contentment: -1, aggression: 1 } },
 };
 
 // 科技增长修正（GDD §3.3）。条件区间为闭区间。
