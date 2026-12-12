@@ -1,0 +1,97 @@
+// 手机：上司 Vrell 发来的话都在这里，像聊天一样一条条出现；地面日志只留星球上发生的事。
+// 只是界面：消息全部来自 state.log 里已有的条目，不影响结算。文字在显示的时候才取，所以换语言后会跟着变。
+import { CONFIG } from '../../data/config.js';
+import { t } from '../i18n.js';
+import { esc, statLabel } from './dom.js';
+
+const INTRO_PARTS = 7; // 开局简报拆成几条（locales 里的 phone.intro.1 … 7）
+const PHONE_KINDS = new Set(['intro', 'vrell', 'warn', 'crisis', 'fail', 'calm']);
+
+/** 去掉句子开头的"Vrell 主管："：聊天界面上已经有名字了 */
+const speakerless = (text) => text.replace(/^[^:：]{1,24}[:：]\s*/, '');
+
+/** 这条日志是不是进手机（进了手机就不进地面日志） */
+export function isPhoneEntry(e) {
+  return PHONE_KINDS.has(e.kind) || (e.kind === 'final' && e.key === 'report.term');
+}
+
+/**
+ * 一条日志拆成几条消息。cls：vrell 普通消息 / alert 红色的最后通牒 / sys 居中的系统提示。
+ * wait：上一条出现后隔几秒再出现（真实时间）。ping：出现时响一声（警告和危机自己有音效，就不再响）。
+ */
+export function partsOf(e) {
+  if (!isPhoneEntry(e)) return [];
+  const base = { gen: e.gen };
+  switch (e.kind) {
+    case 'intro': {
+      const gens = Math.round((CONFIG.termCycles * CONFIG.cycle) / CONFIG.genSeconds);
+      return Array.from({ length: INTRO_PARTS }, (_, i) => ({
+        ...base, cls: 'vrell', key: `phone.intro.${i + 1}`, vars: { gens }, wait: i ? 1.6 : 0.6, ping: true,
+      }));
+    }
+    case 'crisis':
+      return [
+        { ...base, cls: 'vrell', key: e.key, strip: true, wait: 0 },
+        { ...base, cls: 'alert', key: 'vrell.lastChance', vars: { seconds: e.seconds ?? CONFIG.crisisSeconds }, wait: 0.9, ping: true },
+      ];
+    case 'calm':
+      return [{ ...base, cls: 'sys', key: 'report.calm', stat: e.stat, wait: 0 }];
+    case 'fail':
+      return [{ ...base, cls: 'alert', key: e.key, strip: true, wait: 0 }];
+    case 'vrell':
+      return [{ ...base, cls: 'vrell', key: e.key, strip: true, wait: 0.4, ping: true }];
+    default:
+      return [{ ...base, cls: 'vrell', key: e.key, strip: true, wait: 0 }];
+  }
+}
+
+export function partText(p) {
+  const text = t(p.key, p.stat ? { stat: statLabel(p.stat) } : p.vars);
+  return p.strip ? speakerless(text) : text;
+}
+
+// Vrell 的头像：板着脸的主管，代码画的 SVG
+const AVATAR = `<svg class="ph-avatar" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#3a3458"/><path d="M11 7.5L9 3.4M21 7.5l2-4.1" fill="none" stroke="#5fd4b8" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="3.2" r="1.7" fill="#ffd166"/><circle cx="23" cy="3.2" r="1.7" fill="#ffd166"/><path d="M5 32c0-5 4.6-8 11-8s11 3 11 8z" fill="#ff8a5c"/><path d="M13.5 24.500l2.5 3 2.5-3z" fill="#fff4dc"/><ellipse cx="16" cy="15" rx="8.6" ry="9.2" fill="#5fd4b8"/><path d="M16 5.800c4.7 0 8.6 4.1 8.6 9.2 0 3.6-2 6.8-4.8 8.3 1.7-2 2.6-4.8 2.6-7.8 0-4.6-2.5-8.3-6.4-9.700z" fill="#3fb096"/><ellipse cx="12.6" cy="14.6" rx="2.3" ry="2.6" fill="#fff"/><ellipse cx="19.4" cy="14.6" rx="2.3" ry="2.6" fill="#fff"/><circle cx="13" cy="15" r="1.1" fill="#2b2540"/><circle cx="19" cy="15" r="1.1" fill="#2b2540"/><path d="M9.8 10.800l5 1.700M22.2 10.800l-5 1.7" fill="none" stroke="#2b2540" stroke-width="1.7" stroke-linecap="round"/><path d="M13.2 20.400h5.6" fill="none" stroke="#2b2540" stroke-width="1.6" stroke-linecap="round"/><circle cx="22.5" cy="27.5" r="1.5" fill="#ffd166"/></svg>`;
+
+const DOTS = '<span class="ph-dots"><i></i><i></i><i></i></span>';
+
+/**
+ * 左栏顶上的通知条：头像、名字、最新一条消息、未读数。点一下打开手机。
+ * m：{ last: 最新的一条, unread, typing: 对方正在输入, alert: 有数值在危机区, open }
+ */
+export function renderPhoneBar(el, m) {
+  el.className = `phone-bar${m.alert ? ' alert' : ''}${m.unread ? ' unread' : ''}${m.open ? ' open' : ''}`;
+  el.title = t('phone.tip');
+  const last = m.typing ? DOTS : esc(m.last ? partText(m.last) : t('phone.none'));
+  el.innerHTML = `${AVATAR}<span class="pb-text"><b>${esc(t('phone.name'))}</b><span class="pb-last">${last}</span></span>${
+    m.unread ? `<span class="pb-badge">${m.unread > 9 ? '9+' : m.unread}</span>` : ''
+  }`;
+}
+
+function bubble(p, i, parts) {
+  const gen = i === 0 || parts[i - 1].gen !== p.gen ? `<div class="ph-gen">${esc(t('feed.gen', { n: p.gen }))}</div>` : '';
+  return `${gen}<div class="ph-msg ${p.cls}${p.fresh ? ' fresh' : ''}"><p>${esc(partText(p))}</p></div>`;
+}
+
+/** 手机本体。m：{ open, parts, typing } */
+export function renderPhone(el, m) {
+  if (!m.open) {
+    el.className = 'phone';
+    el.innerHTML = '';
+    return;
+  }
+  el.className = 'phone on';
+  el.innerHTML = `
+    <div class="ph-body" role="dialog" aria-label="${esc(t('phone.name'))}">
+      <div class="ph-notch"></div>
+      <header class="ph-head">
+        ${AVATAR}
+        <div class="ph-who"><b>${esc(t('phone.name'))}</b><span>${esc(t('phone.status'))}</span></div>
+        <button class="ph-close" data-action="phone-toggle" aria-label="${esc(t('phone.close'))}" title="${esc(t('phone.close'))}">×</button>
+      </header>
+      <div class="ph-list">${m.parts.map(bubble).join('')}${m.typing ? `<div class="ph-msg vrell typing">${DOTS}</div>` : ''}</div>
+      <footer class="ph-foot">${esc(t('phone.noReply'))}</footer>
+    </div>`;
+  const list = el.querySelector('.ph-list');
+  list.scrollTop = list.scrollHeight;
+}

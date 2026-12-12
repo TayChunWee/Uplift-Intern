@@ -26,7 +26,7 @@ function titleHtml(m) {
         ${main}
         <button class="btn big" data-action="open-settings">${esc(t('menu.settings'))}</button>
       </div>
-      <p class="title-foot">${esc(t('menu.foot'))}</p>
+      <p class="title-foot">${esc(t(m.running ? 'menu.runNote' : 'menu.foot'))}</p>
     </div>`;
 }
 
@@ -61,6 +61,7 @@ function settingsHtml(m) {
       </div>
       <div class="set-sliders${m.muted ? ' muted' : ''}">${sliders}</div>
       <p class="set-note">${esc(t('menu.voiceNote'))}</p>
+      <p class="set-note">${esc(t('menu.saveNote'))}</p>
       <div class="set-actions">
         <button class="btn primary" data-action="close-settings">${esc(t(m.from === 'title' ? 'menu.back' : 'menu.backToGame'))}</button>
         ${m.from === 'title' ? '' : `<button class="btn" data-action="to-title">${esc(t('menu.toTitle'))}</button>`}
@@ -68,8 +69,22 @@ function settingsHtml(m) {
     </div>`;
 }
 
+/** 确认框。m.confirm：'toTitle'（游戏中回主页面）/ 'newRun'（丢掉正在进行的一局重开） */
+function confirmHtml(m) {
+  const k = m.confirm;
+  return `
+    <div class="settings-card confirm-card" role="alertdialog" aria-label="${esc(t(`confirm.${k}.title`))}">
+      <h2>${esc(t(`confirm.${k}.title`))}</h2>
+      <p class="confirm-body">${esc(t(`confirm.${k}.body`))}</p>
+      <div class="set-actions">
+        <button class="btn primary" data-action="confirm-no">${esc(t(`confirm.${k}.no`))}</button>
+        <button class="btn" data-action="confirm-yes">${esc(t(`confirm.${k}.yes`))}</button>
+      </div>
+    </div>`;
+}
+
 /**
- * m.screen：null（关着）/ 'title' / 'settings'；m.from：设置是从哪儿打开的（'title' / 'game'）；
+ * m.screen：null（关着）/ 'title' / 'settings' / 'confirm'；m.from：设置是从哪儿打开的（'title' / 'game'）；
  * m.running：有一局正在进行；m.lang、m.muted、m.volumes：当前的设置
  */
 export function renderMenu(el, m) {
@@ -79,7 +94,7 @@ export function renderMenu(el, m) {
     return;
   }
   el.className = `menu on ${m.screen} from-${m.from}`;
-  el.innerHTML = m.screen === 'title' ? titleHtml(m) : settingsHtml(m);
+  el.innerHTML = m.screen === 'title' ? titleHtml(m) : m.screen === 'confirm' ? confirmHtml(m) : settingsHtml(m);
 }
 
 /** 拖音量条的时候：只改旁边的百分比 */

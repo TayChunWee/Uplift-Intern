@@ -8,6 +8,7 @@ import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID } from '../../data/samples.js';
 import { t, tx } from '../i18n.js';
 import { esc, deltaChips, statLabel } from './dom.js';
+import { isPhoneEntry } from './phone.js';
 
 function entryView(e, s) {
   switch (e.kind) {
@@ -85,7 +86,7 @@ function entryNode(e, s, fresh) {
 /** 整个重画（开局、换语言、回退之后） */
 export function renderFeed(el, s) {
   el.textContent = '';
-  for (const e of s.log) el.appendChild(entryNode(e, s, false));
+  for (const e of s.log) if (!isPhoneEntry(e)) el.appendChild(entryNode(e, s, false)); // 上司的话在手机里
   el.scrollTop = el.scrollHeight;
 }
 

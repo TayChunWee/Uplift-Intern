@@ -26,6 +26,7 @@ import { renderReview, renderSignal } from './review.js';
 import { EXCUSES } from '../../data/excuses.js';
 import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
+import { isPhoneEntry, partsOf, renderPhoneBar, renderPhone } from './phone.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
 
@@ -41,9 +42,11 @@ const LAYOUT = `
     <header class="topbar" id="topbar"></header>
     <main class="grid">
       <section class="col left card">
+        <button class="phone-bar" id="phonebar" data-action="phone-toggle"></button>
         <h2 data-i18n="feed.title"></h2>
         <div id="chronicle" class="chronicle"></div>
         <div id="dossier" class="dossier"></div>
+        <div class="phone" id="phone"></div>
       </section>
       <section class="col center">
         <div class="stage" id="stage">
@@ -76,6 +79,8 @@ export function mountUI(root, { seed, debug }) {
     topbar: $('topbar'),
     dossier: $('dossier'),
     chronicle: $('chronicle'),
+    phonebar: $('phonebar'),
+    phone: $('phone'),
     cargo: $('cargo'),
     stats: $('stats'),
     overlay: $('overlay'),
@@ -98,6 +103,11 @@ export function mountUI(root, { seed, debug }) {
   // menu：null = 在游戏里；'title' = 主页面；'settings' = 设置面板。menuFrom：设置是从主页面还是从游戏里打开的
   const ui = { armed: null, detail: null, speed: 1, resume: 1, muted: audio.isMuted(), menu: 'title', menuFrom: 'title' };
   let started = false; // 玩家有没有从主页面进过游戏
+  // 手机：parts = 已经收到的消息；queue = 还在路上的（一条条隔一会儿出现）；auto = 是开局自动弹出来的
+  const phone = { open: false, auto: false, parts: [], queue: [], clock: 0, unread: 0, alert: false };
+  let arriving = 0; // 开新局的入场动画还剩多久（秒）；这期间游戏时间不走
+  const ARRIVE_TIME = 2.6;
+  const calmMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let coach = -1; // 新手引导讲到第几步；-1 = 不显示
   let coachClock = 0; // 当前这一步已经显示了多久（秒）
   let tipTile = null; // 悬停提示正挂在哪个格子上
@@ -138,6 +148,8 @@ export function mountUI(root, { seed, debug }) {
     if (debug) renderDebug(els.debug, state, { collapsed: debugCollapsed });
     planet.setLabels(state.villages.map((v, i) => (isVillageFounded(state, i) ? { text: tx(v.name), tag: villageTag(v) } : null)));
     document.title = root.querySelector('.brand')?.textContent || document.title;
+    els.chronicle.dataset.empty = t('feed.empty');
+    drawPhone();
     renderCoach();
     refresh();
     updateTip();
@@ -161,6 +173,79 @@ export function mountUI(root, { seed, debug }) {
       }
     }
     audio.setMood(state.era, tension);
+    // 有数值在危机区的时候，手机的通知条一直是红的
+    const alert = tension === 1;
+    if (alert !== phone.alert) {
+      phone.alert = alert;
+      drawPhone();
+    }
+  }
+
+  // ───── 手机：上司的消息 ─────
+  function drawPhone() {
+    const typing = phone.queue.length > 0 && !ui.menu && arriving <= 0;
+    renderPhoneBar(els.phonebar, { last: phone.parts[phone.parts.length - 1], unread: phone.unread, typing, alert: phone.alert, open: phone.open });
+    renderPhone(els.phone, { open: phone.open, parts: phone.parts, typing });
+  }
+
+  /** 照着 state.log 重建手机里的消息。instant：全部直接显示（回退、调试之后）；否则排队一条条来（开局） */
+  function phoneLoad(instant) {
+    phone.parts = [];
+    phone.queue = [];
+    phone.unread = 0;
+    phone.open = false;
+    phone.auto = false;
+    for (const e of state.log) for (const part of partsOf(e)) (instant ? phone.parts : phone.queue).push(part);
+    phone.clock = phone.queue[0]?.wait ?? 0;
+    drawPhone();
+  }
+
+  function phoneEnqueue(e) {
+    const parts = partsOf(e);
+    if (!parts.length) return;
+    if (!phone.queue.length) phone.clock = parts[0].wait;
+    phone.queue.push(...parts);
+  }
+
+  /** 每帧：到时间了就让下一条消息出现。主页面开着、入场动画还没完的时候先不发 */
+  function phoneTick(dt) {
+    if (!phone.queue.length || ui.menu || arriving > 0) return;
+    phone.clock -= dt;
+    if (phone.clock > 0) return;
+    const part = phone.queue.shift();
+    for (const old of phone.parts) old.fresh = false;
+    part.fresh = true;
+    phone.parts.push(part);
+    if (!phone.open) phone.unread++;
+    if (part.ping) audio.play('msg');
+    phone.clock = phone.queue[0]?.wait ?? 0;
+    drawPhone();
+  }
+
+  function setPhone(open, auto = false) {
+    phone.open = open;
+    phone.auto = open && auto;
+    if (open) phone.unread = 0;
+    for (const old of phone.parts) old.fresh = false;
+    drawPhone();
+  }
+
+  // ───── 开新局的入场动画：星球从远处飞近，界面从四边滑进来。只是演出，这期间游戏时间不走 ─────
+  function beginArrival() {
+    if (calmMotion) return endArrival();
+    arriving = ARRIVE_TIME;
+    root.classList.add('arriving');
+    planet.arrive(t('stage.arrive'));
+    audio.play('arrive');
+    drawPhone();
+  }
+
+  function endArrival() {
+    arriving = 0;
+    root.classList.remove('arriving');
+    // 第一次玩：手机自己弹出来，简报一条条发过来；以后的局只在通知条上提示有新消息
+    if (coach === 0 && phone.queue.length) setPhone(true, true);
+    else drawPhone();
   }
 
   // ───── 新手引导：第一局一步一步提示。只是界面上的提示，不影响结算 ─────
@@ -240,7 +325,7 @@ export function mountUI(root, { seed, debug }) {
   }
 
   // ───── 主页面和设置 ─────
-  const inTitle = () => ui.menu === 'title' || (ui.menu === 'settings' && ui.menuFrom === 'title');
+  const inTitle = () => ui.menu === 'title' || (!!ui.menu && ui.menuFrom === 'title');
 
   /** 星球画面的快慢：刚打开的主页面上居民照常活动；游戏中途打开菜单，画面跟着停住 */
   function syncPlanetSpeed() {
@@ -254,6 +339,7 @@ export function mountUI(root, { seed, debug }) {
     renderMenu(els.menu, {
       screen: ui.menu,
       from: ui.menuFrom,
+      confirm: ui.confirm,
       running: started && state.phase === 'play',
       lang: getLang(),
       muted: audio.isMuted(),
@@ -261,6 +347,7 @@ export function mountUI(root, { seed, debug }) {
     });
     planet.setAttract(inTitle());
     syncPlanetSpeed();
+    drawPhone();
   }
 
   function openMenu(screen) {
@@ -273,10 +360,23 @@ export function mountUI(root, { seed, debug }) {
     drawMenu();
   }
 
-  function enterGame(fresh) {
+  /** 从主页面进游戏。fresh：丢掉手上的一局重开。新的一局（包括第一次进）有入场动画，"继续"没有 */
+  function enterGame(fresh, quick = false) {
+    const isNew = fresh || !started || state.phase !== 'play';
     if (fresh || state.phase !== 'play') newGame(randomSeedString());
     started = true;
     ui.menu = null;
+    drawMenu();
+    audio.play('tick');
+    if (isNew && !quick) beginArrival();
+    else if (isNew) endArrival();
+  }
+
+  /** 弹确认框：kind = 'toTitle' / 'newRun' */
+  function askConfirm(kind) {
+    ui.confirm = kind;
+    ui.menuFrom = ui.menu === 'title' ? 'title' : 'game';
+    ui.menu = 'confirm';
     drawMenu();
     audio.play('tick');
   }
@@ -306,7 +406,7 @@ export function mountUI(root, { seed, debug }) {
       // 方便在控制台里查看和快进
       window.game = state;
       window.planet = planet;
-      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false) };
+      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false, true), phone: () => phone, arriving: () => arriving };
     }
     // 把种子写进地址栏，方便复现和分享。托管在网页（沙盒框架）里时可能不允许改地址，失败就算了
     try {
@@ -319,6 +419,7 @@ export function mountUI(root, { seed, debug }) {
     applyStaticI18n(root);
     renderFeed(els.chronicle, state);
     seen = state.log.length;
+    phoneLoad(false);
     render();
   }
 
@@ -330,6 +431,7 @@ export function mountUI(root, { seed, debug }) {
     planet.sync(state);
     renderFeed(els.chronicle, state);
     seen = state.log.length;
+    phoneLoad(true);
     if (state.phase !== 'play') reviewOpen = true;
     setSpeed(ui.speed);
     render();
@@ -348,7 +450,9 @@ export function mountUI(root, { seed, debug }) {
     let ended = null;
     for (; seen < state.log.length; seen++) {
       const e = state.log[seen];
-      appendFeed(els.chronicle, state, e);
+      // 上司的话进手机，星球上的事进地面日志
+      if (isPhoneEntry(e)) phoneEnqueue(e);
+      else appendFeed(els.chronicle, state, e);
       switch (e.kind) {
         case 'item':
           planet.reveal(e.dropId, e.index, e.itemId, e.interp, e.village, tx(INTERPS[e.interp].name));
@@ -479,7 +583,12 @@ export function mountUI(root, { seed, debug }) {
   function tick(now) {
     const dt = Math.max(0, Math.min(0.25, (now - lastNow) / 1000));
     lastNow = now;
-    if (state.phase === 'play' && ui.speed > 0 && !ui.menu) {
+    if (arriving > 0) {
+      arriving -= dt;
+      if (arriving <= 0) endArrival();
+    }
+    phoneTick(dt);
+    if (state.phase === 'play' && ui.speed > 0 && !ui.menu && arriving <= 0) {
       acc += dt * ui.speed * CONFIG.tps;
       const n = Math.floor(acc);
       acc -= n;
@@ -518,6 +627,7 @@ export function mountUI(root, { seed, debug }) {
         planet.dropItem(dropId, tool.id, village, p, quick);
         audio.play('drop');
         coachDone('drop');
+        if (phone.auto) setPhone(false); // 开局自己弹出来的手机：一动手干活就收起来
       }
     } else if (tool.kind === 'observe') {
       const res = observeVillage(state, village);
@@ -589,7 +699,7 @@ export function mountUI(root, { seed, debug }) {
   const actions = {
     'menu-start': () => enterGame(false),
     'menu-continue': () => enterGame(false),
-    'menu-new': () => enterGame(true),
+    'menu-new': () => askConfirm('newRun'), // 手上还有一局：先问一句
     'open-settings': () => {
       openMenu('settings');
       audio.play('tick');
@@ -599,7 +709,28 @@ export function mountUI(root, { seed, debug }) {
       drawMenu();
       audio.play('tick');
     },
-    'to-title': () => openMenu('title'),
+    // 游戏中回主页面：先说清楚这一局会不会保存
+    'to-title': () => {
+      if (state.phase === 'play') askConfirm('toTitle');
+      else openMenu('title');
+    },
+    'confirm-yes': () => {
+      const kind = ui.confirm;
+      ui.confirm = null;
+      if (kind === 'newRun') enterGame(true);
+      else openMenu('title');
+    },
+    'confirm-no': () => {
+      const back = ui.confirm === 'newRun' ? 'title' : 'settings';
+      ui.confirm = null;
+      ui.menu = back;
+      drawMenu();
+      audio.play('tick');
+    },
+    'phone-toggle': () => {
+      setPhone(!phone.open);
+      audio.play('tick');
+    },
     'set-lang': (el) => {
       if (el.dataset.lang === getLang()) return;
       setLang(el.dataset.lang);
@@ -678,8 +809,14 @@ export function mountUI(root, { seed, debug }) {
       reviewOpen = false;
       resync();
     },
-    'new-run': () => newGame(randomSeedString()),
-    'replay-seed': () => newGame(state.seed),
+    'new-run': () => {
+      newGame(randomSeedString());
+      beginArrival();
+    },
+    'replay-seed': () => {
+      newGame(state.seed);
+      beginArrival();
+    },
     'debug-toggle': () => {
       debugCollapsed = !debugCollapsed;
       renderDebug(els.debug, state, { collapsed: debugCollapsed });
@@ -701,6 +838,12 @@ export function mountUI(root, { seed, debug }) {
   // 浏览器要有一次点击或按键之后才允许出声
   window.addEventListener('pointerdown', audio.unlock, true);
   window.addEventListener('keydown', audio.unlock, true);
+  // 入场动画放到一半时点一下或按任意键：直接跳过
+  const skipArrival = () => {
+    if (arriving > 0 && arriving < ARRIVE_TIME - 0.3) endArrival();
+  };
+  window.addEventListener('pointerdown', skipArrival, true);
+  window.addEventListener('keydown', skipArrival, true);
 
   root.addEventListener('click', (ev) => {
     if (suppressClick) return; // 刚结束一次拖拽，这次点击不算
@@ -722,12 +865,20 @@ export function mountUI(root, { seed, debug }) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
     // Esc：游戏里打开设置；设置开着就关掉
     if (ev.code === 'Escape') {
-      if (ui.menu === 'settings') actions['close-settings']();
+      if (ui.menu === 'confirm') actions['confirm-no']();
+      else if (ui.menu === 'settings') actions['close-settings']();
+      else if (!ui.menu && phone.open) setPhone(false);
       else if (!ui.menu) actions['open-settings']();
       return;
     }
-    if (ui.menu || state.phase !== 'play') return;
+    if (ui.menu) return;
     if (ev.target.closest?.('input, select, textarea')) return;
+    // M：打开或收起手机
+    if (ev.code === 'KeyM') {
+      actions['phone-toggle']();
+      return;
+    }
+    if (state.phase !== 'play') return;
     let v = -1;
     if (ev.code === 'Space') v = ui.speed === 0 ? ui.resume : 0;
     else if (ev.code === 'Digit1' || ev.code === 'Numpad1') v = 1;

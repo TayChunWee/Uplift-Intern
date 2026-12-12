@@ -185,6 +185,17 @@ export function createAudio() {
       }
     },
     calm: () => tone({ f: 554, to: 740, dur: 0.32, vol: 0.07 }),
+    // 手机来消息：两声短促的"嘀嘟"
+    msg: (v) => {
+      tone({ type: 'sine', f: 1175 * v, dur: 0.07, vol: 0.06 });
+      tone({ type: 'sine', f: 1568 * v, t0: 0.09, dur: 0.1, vol: 0.06 });
+    },
+    // 开新局：飞船滑进轨道，一声由低到高的长音，落在一个和弦上
+    arrive: () => {
+      tone({ type: 'sine', f: 110, to: 440, dur: 1.5, vol: 0.06 });
+      noise({ dur: 1.6, vol: 0.05, f: 300, to: 2400, q: 0.8 });
+      [0, 7, 12, 16].forEach((s2, i) => tone({ type: 'triangle', f: note(s2), t0: 1.45 + i * 0.07, dur: 1.4, vol: 0.055 }));
+    },
     fail: () => {
       run([12, 8, 5, 0], { step: 0.22, dur: 0.42, vol: 0.09 });
       tone({ type: 'sawtooth', f: note(-24), t0: 0.66, dur: 1.2, vol: 0.06 });

@@ -35,6 +35,8 @@ const GATHER_TIME = 1.1; // 采集光束把东西吸上去的时间
 const REGROW = 70; // 被采走的东西多久之后长回来 / 补上来
 const POP_TIME = 2.6; // 解读标签停留多久
 const BANNER_TIME = 2.8; // 新时代的大字停留多久
+const SPIN_DECAY = 3.2; // 松手后惯性衰减的快慢
+const ARRIVE_TIME = 2.4; // 开新局时从远处飞近要多久（秒）
 const ONE = [1, 1, 1];
 const U = 1 / PLANET_R;
 const SHADOW = C('#1a1440', 0.2);
@@ -68,6 +70,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   let spinVel = [0, 0]; // 松手后的惯性（绕屏幕 x、y 轴的角速度）
   let idleFor = 99; // 多久没被拖动了
   let attract = false; // 主页面开着：一直慢慢自转
+  let arriving = 0; // 入场动画还剩多久
   let zoom = ZOOM_START; // 1 = 整个星球刚好放进舞台，越大越近
   let zoomNow = ZOOM_START; // 平滑后的缩放
   let fixedDirty = true;
@@ -120,13 +123,9 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     }));
     ship.axis = norm([next(rs) - 0.5, 1, next(rs) - 0.5]);
     ship.dir = anyPerp(ship.axis);
-    // 开局把第一个村落转到镜头前
-    Q = [0, 0, 0, 1];
-    const c = world.villages[0].c;
-    const start = focusDir();
-    const ang = angleBetween(c, start);
-    if (ang > 1e-4) Q = qAxisAngle(norm(cross(c, start)), ang);
+    faceHome();
     spinVel = [0, 0];
+    arriving = 0;
     for (const pp of pops) pp.el.remove();
     pops = [];
     beams = [];
@@ -187,6 +186,33 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   /** 游戏时间的倍速。0 = 暂停：星球上的一切停住，但还能转动和缩放 */
   function setSpeed(k) {
     speed = k;
+  }
+
+  /** 把第一个村落转到镜头前 */
+  function faceHome() {
+    Q = [0, 0, 0, 1];
+    const c = world.villages[0].c;
+    const start = focusDir();
+    const ang = angleBetween(c, start);
+    if (ang > 1e-4) Q = qAxisAngle(norm(cross(c, start)), ang);
+  }
+
+  /**
+   * 开新局的入场：星球从远处转着飞近，停下来时第一个村落正对镜头；舞台上闪一下 text。
+   * 只动镜头，不动游戏。转的总角度 = 初速度 ÷ 衰减系数，所以先往回拧这么多，转完正好回到原位。
+   */
+  function arrive(text) {
+    const spin = 5.2;
+    faceHome();
+    Q = qNorm(qMul(qAxisAngle([0, 1, 0], -spin / SPIN_DECAY), Q));
+    spinVel = [0, spin];
+    zoom = ZOOM_START;
+    zoomNow = 0.12;
+    arriving = ARRIVE_TIME;
+    zoomAnchor = null;
+    focus = null;
+    idleFor = 0;
+    banner = { text, t: 0 };
   }
 
   /** 主页面：没人拖的时候一直慢慢自转 */
@@ -480,7 +506,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
    * 这样拉近后是斜着看居民，而不是只看到头顶。
    */
   function updateCamera(dt) {
-    zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * 9));
+    if (arriving > 0) arriving -= dt;
+    zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * (arriving > 0 ? 2.6 : 9))); // 入场时慢慢飞近
     const d = (view.fit - R) / zoomNow; // 镜头到焦点地面的距离
     const u = clamp((zoomNow - 2.2) / (12.8 - 2.2), 0, 1);
     const tilt = u * u * (3 - 2 * u) * TILT_MAX;
@@ -998,7 +1025,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     } else if (!pointers.size) {
       if (Math.abs(spinVel[0]) + Math.abs(spinVel[1]) > 1e-4) {
         Q = qMul(qAxisAngle([1, 0, 0], spinVel[0] * dt), qMul(qAxisAngle([0, 1, 0], spinVel[1] * dt), Q));
-        const decay = Math.exp(-dt * 3.2);
+        const decay = Math.exp(-dt * SPIN_DECAY);
         spinVel = [spinVel[0] * decay, spinVel[1] * decay];
       }
       // 没人动它、也没拉近时，慢慢自转
@@ -1228,7 +1255,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
 
   requestAnimationFrame(frame);
   return {
-    setGame, sync, setSpeed, setAttract, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
+    setGame, sync, setSpeed, setAttract, arrive, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
     castMiracle, scan, probe, gather,
     debug: () => ({
       world, Q, cam, zoom, view, perf, project, peaks, fx: fxQueue, beams, pops, gl: renderer?.gl, verts: { fixed: fixedMesh.n, art: artMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n },
