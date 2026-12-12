@@ -196,6 +196,6 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 - [ ] 页面正文里"语言切换和声音按钮在右上角"那一句换成第 3 节里的新句子。
 - [ ] 截图和动图里还是旧图标、旧顶栏，没有主页面：按最终界面重拍（脚本在 `itch/src/capture/`，现在要先调 `window.ui.start()`）。
 - [ ] 封面、横幅、嵌入背景看一眼是否需要跟着换。
-- [ ] **页面上的 logbook 和 5 个短问题要改（作者定稿的原文，改之前先问作者）**：现在写的是 "No image, music or voice generators." 和 "There are no image files."，加了 Seedance 生成的开场视频之后这两句不再属实。Tools 一节要加上 Seedance 2.0（通过 EvoLink），Art 一节要写明开场故事的视频是 AI 视频模型生成的、参考图是真实游戏截图。
+- [ ] **把 itch 上的 logbook 换成新文字（必须在截止前做，Honesty 是评分项）**：新文字作者已确认（2026-12-12，"就这么改，但不要写价格"），已写进 `SUBMISSION_LOGBOOK.md` 和 `itch/description.html`。还要做两件事：① 在 itch 后台把游戏页面正文换成新的 `description.html`；② 在 jam 提交页上把 Tools 和 Art 两栏改成新文字（Tools 最后一句、Art 开头两句和新加的那一段）。
 - [ ] 上传包现在包含 `assets/story/` 里的视频（打包脚本已改）。五幕视频都已放进游戏（2026-12-12），最后打包时会带上。
 
