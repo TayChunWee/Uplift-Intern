@@ -275,7 +275,7 @@ export function storyHtml() {
   const layers = SCENES.map(
     (scene, i) => `
         <div class="story-layer" data-scene="${i}">
-          <svg viewBox="0 0 640 360" aria-hidden="true" focusable="false">${scene()}</svg>
+          <svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${scene()}</svg>
           <video class="story-video" src="${clip(i)}" poster="${still(i)}" muted playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
         </div>`
   ).join('');
