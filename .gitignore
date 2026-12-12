@@ -10,3 +10,7 @@ __pycache__/
 Thumbs.db
 desktop.ini
 *.zip
+
+# 旁白的原始录音（每段八九 MB）和给作者试听的备选声音，不进仓库
+tools/story_video/narration_work/
+voice-samples/

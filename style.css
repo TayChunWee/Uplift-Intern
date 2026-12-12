@@ -3105,7 +3105,7 @@ body.dragging-item * {
   box-shadow: inset 3px 0 0 #ff8a5c;
 }
 
-/* ───── 开场故事（GDD 第 11.14 节，2026-12-12）：一幕一张画加一句话 ───── */
+/* ───── 开场故事（GDD 第 11.14 节）：一段连着放的片子，五段画面叠在一起淡入淡出，底下是字幕 ───── */
 .menu.story {
   background: radial-gradient(120% 90% at 50% 40%, #2a2260 0, #17143a 55%, #100e28 100%);
 }
@@ -3134,8 +3134,15 @@ body.dragging-item * {
   flex-direction: column;
   align-items: center;
   gap: 18px;
-  width: min(92vw, 860px);
-  animation: story-in 0.5s ease-out both;
+  width: min(92vw, 1120px);
+  animation: story-in 0.5s ease-out backwards;
+  transition: opacity 0.7s ease;
+}
+
+/* 整段快结束时画面淡出去，接上游戏的入场动画 */
+.story.out .story-stage,
+.story.out .story-foot {
+  opacity: 0;
 }
 
 .story-art {
@@ -3148,12 +3155,29 @@ body.dragging-item * {
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), inset 0 0 0 3px rgba(255, 244, 220, 0.08);
 }
 
-.story-art > svg,
+.story-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.story-layer.on {
+  opacity: 1;
+}
+
+.story-layer > svg,
 .story-video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+/* 当前这一段在停留期间很慢地推近一点，视频停在最后一帧时画面也不是死的 */
+.story-layer.on > svg,
+.story-layer.on > .story-video {
+  animation: story-drift var(--st-time, 8s) linear both;
 }
 
 .story-video {
@@ -3171,7 +3195,12 @@ body.dragging-item * {
   line-height: 1.55;
   font-weight: 700;
   color: var(--ink);
-  animation: story-in 0.6s 0.25s ease-out both;
+  opacity: 0;
+}
+
+.story-text.in {
+  opacity: 1;
+  animation: story-in 0.6s 0.15s ease-out backwards;
 }
 
 .story-foot {
@@ -3181,39 +3210,21 @@ body.dragging-item * {
   min-height: 46px;
 }
 
-.story-dots {
-  display: flex;
-  gap: 7px;
-}
-
-.story-dots i {
+.story-bar {
   position: relative;
-  width: 34px;
+  width: 220px;
   height: 6px;
   border-radius: 999px;
   background: rgba(255, 244, 220, 0.16);
   overflow: hidden;
 }
 
-.story-dots b {
+.story-bar b {
   position: absolute;
   inset: 0 auto 0 0;
   width: 0;
   border-radius: 999px;
   background: var(--sun);
-}
-
-.story-dots i.done b {
-  width: 100%;
-}
-
-.story-dots i.now b {
-  animation: story-fill var(--st-time, 9s) linear forwards;
-}
-
-.story-dots i.now.hold b {
-  animation: none;
-  width: 100%;
 }
 
 .story-hint {
@@ -3228,9 +3239,12 @@ body.dragging-item * {
   }
 }
 
-@keyframes story-fill {
+@keyframes story-drift {
+  from {
+    transform: scale(1);
+  }
   to {
-    width: 100%;
+    transform: scale(1.045);
   }
 }
 
@@ -3399,7 +3413,9 @@ body.dragging-item * {
 
 @media (prefers-reduced-motion: reduce) {
   .story-stage,
-  .story-text,
+  .story-text.in,
+  .story-layer.on > svg,
+  .story-layer.on > .story-video,
   .st-star,
   .st-quiet,
   .st-wave,

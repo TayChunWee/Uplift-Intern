@@ -86,7 +86,7 @@ function confirmHtml(m) {
 }
 
 /**
- * m.screen：null（关着）/ 'title' / 'settings' / 'confirm' / 'story'（开场故事，m.story 是第几幕）；m.from：设置是从哪儿打开的（'title' / 'game'）；
+ * m.screen：null（关着）/ 'title' / 'settings' / 'confirm' / 'story'（开场故事，播到哪儿由 app.js 每帧告诉 story.js）；m.from：设置是从哪儿打开的（'title' / 'game'）；
  * m.running：有一局正在进行；m.lang、m.muted、m.volumes：当前的设置
  */
 export function renderMenu(el, m) {
@@ -97,8 +97,8 @@ export function renderMenu(el, m) {
   }
   el.className = `menu on ${m.screen} from-${m.from}`;
   el.innerHTML =
-    m.screen === 'title' ? titleHtml(m) : m.screen === 'confirm' ? confirmHtml(m) : m.screen === 'story' ? storyHtml(m.story ?? 0) : settingsHtml(m);
-  if (m.screen === 'story') mountStory(el, m.story ?? 0);
+    m.screen === 'title' ? titleHtml(m) : m.screen === 'confirm' ? confirmHtml(m) : m.screen === 'story' ? storyHtml() : settingsHtml(m);
+  if (m.screen === 'story') mountStory(el);
 }
 
 /** 拖音量条的时候：只改旁边的百分比 */

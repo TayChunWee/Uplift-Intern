@@ -26,7 +26,7 @@ import { renderReview, renderSignal } from './review.js';
 import { EXCUSES } from '../../data/excuses.js';
 import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
-import { STORY_STEPS, STORY_SECONDS } from './story.js';
+import { STORY_STEPS, storyPlan, storySceneAt, updateStory } from './story.js';
 import { isPhoneEntry, partsOf, renderPhoneBar, renderPhone } from './phone.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
@@ -397,7 +397,6 @@ export function mountUI(root, { seed, debug }) {
       screen: ui.menu,
       from: ui.menuFrom,
       confirm: ui.confirm,
-      story: story.step,
       running: started && state.phase === 'play',
       lang: getLang(),
       muted: audio.isMuted(),
@@ -431,8 +430,9 @@ export function mountUI(root, { seed, debug }) {
   }
 
   // ───── 开场故事 ─────
+  // 一条时间线：time 是片子播到第几秒（每一帧往前走，见 tick）。
   // then：播完之后去哪儿，'game' = 开始第一局，'title' = 回主页面（从主页面点"开场故事"重看）
-  const story = { step: 0, clock: 0, then: 'game' };
+  const story = { time: 0, then: 'game' };
   const storySeen = () => {
     try {
       return localStorage.getItem(STORY_KEY) === '1';
@@ -442,25 +442,32 @@ export function mountUI(root, { seed, debug }) {
   };
 
   function startStory(then) {
-    story.step = 0;
-    story.clock = 0;
+    story.time = 0;
     story.then = then;
     ui.menuFrom = 'title';
     ui.menu = 'story';
     drawMenu();
+    audio.duck(true); // 旁白底下的配乐压低一点
+    updateStory(els.menu, 0, audio);
     audio.play('tick');
   }
 
-  /** 下一幕；最后一幕之后（或者跳过）就结束 */
-  function storyNext(skip = false) {
+  /** 快进到下一句；已经是最后一句就结束 */
+  function storyNext() {
     if (ui.menu !== 'story') return;
-    if (!skip && story.step < STORY_STEPS - 1) {
-      story.step++;
-      story.clock = 0;
-      drawMenu();
-      audio.play('tick');
-      return;
-    }
+    const plan = storyPlan();
+    const i = storySceneAt(plan, story.time);
+    if (i >= STORY_STEPS - 1) return storyEnd();
+    story.time = plan.starts[i + 1];
+    updateStory(els.menu, story.time, audio);
+    audio.play('tick');
+  }
+
+  /** 播完了，或者玩家跳过 */
+  function storyEnd() {
+    if (ui.menu !== 'story') return;
+    audio.stopNarration();
+    audio.duck(false);
     try {
       localStorage.setItem(STORY_KEY, '1');
     } catch {
@@ -504,7 +511,7 @@ export function mountUI(root, { seed, debug }) {
       // 方便在控制台里查看和快进
       window.game = state;
       window.planet = planet;
-      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false, true), phone: () => phone, arriving: () => arriving };
+      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false, true), phone: () => phone, arriving: () => arriving, story: () => ({ ...story, plan: storyPlan() }) };
     }
     // 把种子写进地址栏，方便复现和分享。托管在网页（沙盒框架）里时可能不允许改地址，失败就算了
     try {
@@ -691,10 +698,11 @@ export function mountUI(root, { seed, debug }) {
       if (arriving <= 0) endArrival();
     }
     phoneTick(dt);
-    // 开场故事：每一幕停一会儿自动往下走，最后一幕等玩家自己点
-    if (ui.menu === 'story' && story.step < STORY_STEPS - 1) {
-      story.clock += dt;
-      if (story.clock >= STORY_SECONDS) storyNext();
+    // 开场故事：一条时间线往前走，播完自己结束
+    if (ui.menu === 'story') {
+      story.time += dt;
+      if (story.time >= storyPlan().total) storyEnd();
+      else updateStory(els.menu, story.time, audio);
     }
     if (state.phase === 'play' && ui.speed > 0 && !ui.menu && arriving <= 0) {
       acc += dt * ui.speed * CONFIG.tps;
@@ -809,7 +817,7 @@ export function mountUI(root, { seed, debug }) {
     'menu-start': () => (storySeen() ? enterGame(false) : startStory('game')),
     'menu-story': () => startStory('title'),
     'story-next': () => storyNext(),
-    'story-skip': () => storyNext(true),
+    'story-skip': () => storyEnd(),
     'menu-continue': () => enterGame(false),
     'menu-new': () => askConfirm('newRun'), // 手上还有一局：先问一句
     'open-settings': () => {
@@ -982,14 +990,14 @@ export function mountUI(root, { seed, debug }) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
     // Esc：游戏里打开设置；设置开着就关掉
     if (ev.code === 'Escape') {
-      if (ui.menu === 'story') storyNext(true);
+      if (ui.menu === 'story') storyEnd();
       else if (ui.menu === 'confirm') actions['confirm-no']();
       else if (ui.menu === 'settings') actions['close-settings']();
       else if (!ui.menu && phone.open) setPhone(false);
       else if (!ui.menu) actions['open-settings']();
       return;
     }
-    // 开场故事：空格、回车、右方向键 = 下一幕
+    // 开场故事：空格、回车、右方向键 = 快进到下一句
     if (ui.menu === 'story') {
       if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'ArrowRight') {
         ev.preventDefault();

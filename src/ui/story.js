@@ -1,14 +1,29 @@
-// 开场故事（GDD 第 11.14 节）：五幕画面加一句话，讲实习生为什么会被派到这颗星球。
-// 只是界面：每一幕是一段视频（assets/story/s1.mp4 … s5.mp4，作者要求用 Seedance 生成，见 GDD 第 11.14 节），
-// 文字在 locales 的 story.1 … story.5。视频放不出来时，退回下面用代码画的 SVG（动起来靠 CSS）。
+// 开场故事（GDD 第 11.14 节）：一段连着放的小片子，讲实习生为什么会被派到这颗星球。
+// 只是界面：五段视频（assets/story/s1.mp4 … s5.mp4，作者要求用 Seedance 生成）一段接一段淡入淡出，
+// 底下的字幕是 locales 的 story.1 … story.5，有旁白录音的话跟着念（assets/story/vo_语言_序号.mp3）。
+// 作者 2026-12-13 要求：要连贯，不要分成五页。所以这里只有一条时间线，没有"下一页"。
+// 视频放不出来时，退回下面用代码画的 SVG（动起来靠 CSS）。
 // 第一次点"开始任务"时自动播放，可以随时跳过；以后可以从主页面的"开场故事"重看。
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 import { esc } from './dom.js';
 
 export const STORY_STEPS = 5;
-export const STORY_SECONDS = 9; // 每一幕自动停留多久（最后一幕不自动走，等玩家点"出发"）
+const CLIP_SECONDS = 6; // 每段视频本身的长度
+const LEAD = 0.5; // 画面换过来之后，隔这么久旁白才开口
+const TAIL = 0.6; // 旁白念完之后再停这么久才换下一段（录音末尾自己还留了 0.3 秒）
+const MIN_RATE = 0.5; // 旁白比视频长的时候把视频放慢，最慢放到这个倍数，再不够就停在最后一帧
+const FADE_OUT = 0.7; // 整段结束前画面淡出的时间
+
+// 旁白录音每一句的长度（秒）。没有录音的语言留空，那时按字数估一个阅读时间。
+// 换了录音要跟着改（长度用 ffprobe 量）。录音是 Seed Audio 1.5 生成的（作者 2026-12-13 要求配低沉的男声），
+// 做法见 tools/story_video/narration.py。
+const VOICE_SECONDS = {
+  zh: [4.45, 6.25, 12.17, 13.16, 7.46],
+  en: [6.29, 7.34, 13.67, 12.97, 8.15],
+};
 
 const clip = (i) => `assets/story/s${i + 1}.mp4`;
+const voice = (lang, i) => `assets/story/vo_${lang}_${i + 1}.mp3`;
 const still = (i) => `assets/story/s${i + 1}.jpg`; // 视频的第一帧，视频还没加载出来时先显示它
 
 const INK = '#fff4dc';
@@ -218,50 +233,109 @@ function scene5() {
 
 const SCENES = [scene1, scene2, scene3, scene4, scene5];
 
-/** step：现在是第几幕（0 起）。整块可以点（下一幕）；右上角是"跳过"，最后一幕是"出发" */
-export function storyHtml(step) {
-  const last = step >= STORY_STEPS - 1;
-  const dots = Array.from(
-    { length: STORY_STEPS },
-    (_, i) => `<i class="${i < step ? 'done' : i === step ? `now${last ? ' hold' : ''}` : ''}" style="--st-time:${STORY_SECONDS}s"><b></b></i>`
+/** 没有旁白时一句话大概要读多久：中文按字数，英文按词数 */
+function readSeconds(text) {
+  const words = text.trim().split(/\s+/).length;
+  const cjk = (text.match(/[\u3400-\u9fff]/g) || []).length;
+  return cjk > 0 ? cjk / 5.5 + 2 : words / 2.7 + 2;
+}
+
+/** 时间线：每一段从第几秒开始、多长，一共多长。有旁白时每段的长度跟着旁白走 */
+export function storyPlan(lang = getLang()) {
+  const vo = VOICE_SECONDS[lang] ?? null;
+  const durs = [];
+  for (let i = 0; i < STORY_STEPS; i++) {
+    const need = vo ? LEAD + vo[i] + TAIL : readSeconds(t(`story.${i + 1}`));
+    durs.push(Math.max(CLIP_SECONDS, Math.round(need * 10) / 10));
+  }
+  const starts = [];
+  let total = 0;
+  for (const d of durs) {
+    starts.push(total);
+    total += d;
+  }
+  return { lang, voiced: !!vo, starts, durs, total };
+}
+
+/** 第 time 秒是第几段 */
+export function storySceneAt(plan, time) {
+  let i = 0;
+  while (i < STORY_STEPS - 1 && time >= plan.starts[i + 1]) i++;
+  return i;
+}
+
+/** 搭结构：五段画面叠在一起（只有当前那段是显出来的），底下一条字幕、一条进度 */
+export function storyHtml() {
+  const layers = SCENES.map(
+    (scene, i) => `
+        <div class="story-layer" data-scene="${i}">
+          <svg viewBox="0 0 640 360" aria-hidden="true" focusable="false">${scene()}</svg>
+          <video class="story-video" src="${clip(i)}" poster="${still(i)}" muted playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+        </div>`
   ).join('');
   return `
     <div class="story" data-action="story-next" role="dialog" aria-label="${esc(t('menu.story'))}">
       <button class="btn small story-skip" data-action="story-skip">${esc(t('story.skip'))}</button>
-      <div class="story-stage" data-step="${step}">
-        <div class="story-art">
-          <svg viewBox="0 0 640 360" aria-hidden="true" focusable="false">${SCENES[step]()}</svg>
-          <video class="story-video" src="${clip(step)}" poster="${still(step)}" muted playsinline autoplay preload="auto" disablepictureinpicture tabindex="-1"></video>
-        </div>
-        <p class="story-text">${esc(t(`story.${step + 1}`))}</p>
+      <div class="story-stage">
+        <div class="story-art">${layers}</div>
+        <p class="story-text" aria-live="polite"></p>
       </div>
       <div class="story-foot">
-        <span class="story-dots">${dots}</span>
-        ${
-          last
-            ? `<button class="btn primary big story-go" data-action="story-next">${esc(t('story.go'))}</button>`
-            : `<span class="story-hint">${esc(t('story.next'))}</span>`
-        }
+        <span class="story-bar"><b></b></span>
+        <span class="story-hint">${esc(t('story.next'))}</span>
       </div>
     </div>`;
 }
 
-let warm = null; // 提前加载下一幕的视频，翻页时不用等
+/** 页面搭好之后调用：哪段视频放不出来就拿掉它，露出底下的 SVG */
+export function mountStory(el) {
+  for (const v of el.querySelectorAll('.story-video')) v.addEventListener('error', () => v.remove());
+}
 
-/** 页面搭好之后调用：视频放不出来就拿掉它，露出底下的 SVG；顺便预加载下一幕 */
-export function mountStory(el, step) {
-  const v = el.querySelector('.story-video');
-  if (!v) return;
-  const drop = () => v.remove();
-  v.addEventListener('error', drop);
-  v.play?.()?.catch?.(() => {
-    /* 浏览器不让自动播放：留着第一帧的画面就行 */
-  });
-  if (step < STORY_STEPS - 1) {
-    warm = document.createElement('video');
-    warm.muted = true;
-    warm.preload = 'auto';
-    warm.src = clip(step + 1);
-    new Image().src = still(step + 1);
+/**
+ * 每一帧调用：time 是片子播到第几秒。换段的时候切画面、换字幕、放旁白；平时只推进度条。
+ * audio：只用它的 narrate（放一句旁白录音），没有也行。
+ */
+export function updateStory(el, time, audio) {
+  const root = el.querySelector('.story');
+  if (!root) return;
+  const plan = storyPlan();
+  const i = storySceneAt(plan, time);
+  const at = time - plan.starts[i];
+  if (root.dataset.scene !== String(i)) {
+    root.dataset.scene = String(i);
+    delete root.dataset.spoken;
+    for (const layer of root.querySelectorAll('.story-layer')) {
+      const on = layer.dataset.scene === String(i);
+      layer.classList.toggle('on', on);
+      layer.style.setProperty('--st-time', `${plan.durs[i]}s`);
+      const v = layer.querySelector('.story-video');
+      if (!v) continue;
+      if (!on) {
+        // 前一段留在最后一帧上慢慢淡出去，不用管它；更早的停掉
+        if (Number(layer.dataset.scene) !== i - 1) v.pause();
+        continue;
+      }
+      try {
+        v.currentTime = 0;
+        v.playbackRate = Math.max(MIN_RATE, Math.min(1, CLIP_SECONDS / Math.max(CLIP_SECONDS, plan.durs[i] - 0.4)));
+      } catch {
+        /* 还没加载好就先不管，照常播 */
+      }
+      v.play?.()?.catch?.(() => {
+        /* 浏览器不让自动播放：留着第一帧的画面就行 */
+      });
+    }
+    const text = root.querySelector('.story-text');
+    text.textContent = t(`story.${i + 1}`);
+    text.classList.remove('in');
+    void text.offsetWidth; // 让淡入的动画重新来一遍
+    text.classList.add('in');
   }
+  if (plan.voiced && !root.dataset.spoken && at >= LEAD) {
+    root.dataset.spoken = '1';
+    audio?.narrate?.(voice(plan.lang, i));
+  }
+  root.querySelector('.story-bar b').style.width = `${Math.min(100, (time / plan.total) * 100).toFixed(2)}%`;
+  root.classList.toggle('out', time > plan.total - FADE_OUT);
 }

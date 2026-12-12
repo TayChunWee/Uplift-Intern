@@ -15,7 +15,7 @@
 5. AI 出的错要如实记录，包括 AI 自己写出的 bug。
 
 ## 技术约定
-- 纯 HTML/CSS/JS + ES Modules，不用打包工具，也不用第三方运行时依赖。素材文件只有一处例外：开场故事的视频 `assets/story/`（作者 2026-12-12 决定用 Seedance 生成），别的地方仍然不放图片和音频文件。
+- 纯 HTML/CSS/JS + ES Modules，不用打包工具，也不用第三方运行时依赖。素材文件只有一处例外：开场故事的视频和旁白录音 `assets/story/`（作者 2026-12-12 决定视频用 Seedance 生成，2026-12-13 要求配旁白），别的地方仍然不放图片和音频文件。
 - 内容数据放在 `data/*.js` 里，文本字段统一写成 `{ en, zh }`；UI 字符串放在 `locales/en.json`、`locales/zh.json` 里。
 - 引擎代码（`src/state.js`、`src/resolve.js`、`src/interpret.js`、`src/rng.js`）不能碰 DOM，也不能依赖 i18n，要保证以后能在 Node 里跑 `tools/sim.js`。
 - 所有随机数都走 `src/rng.js`，并且使用存放在 state 里的种子状态，这样同一个种子可以完整复现。
@@ -46,7 +46,8 @@
 - 物品模型要从正面、背面、上面看都认得出（落地后朝向不固定，拿在手里和下落时还会转）：只在正面画细节的话，从背面看就是一块纯色板子。改完用 `itch/src/capture/items_sheet.py` 把 24 件摆在一起截图看。
 - 物品图标（`src/ui/icons.js`，2026-12-12 作者要求重画）：每件有底色、暗面、高光和脚下的影子（`SH`），画的东西要和 `models.js` 里的 3D 模型是同一样东西、同一套颜色。改了模型的样子要同步改图标，反过来也一样。
 - 手机（GDD 第 11.12 节，作者 2026-12-12 的想法）在 `src/ui/phone.js`：上司 Vrell 的话（日志条目 `intro` / `vrell` / `warn` / `crisis` / `calm` / `fail` 和任期结束的 `final`）进手机，不进地面日志；判断用 `isPhoneEntry`，拆成几条消息用 `partsOf`。它只是界面，不要为了它去改引擎往 `state.log` 里写什么。以后给上司加新台词，默认进手机；地面日志只放星球上发生的事。开局简报是 `phone.intro.1` … `7`，条数改了要同步改 `phone.js` 的 `INTRO_PARTS`。
-- 开场故事（GDD 第 11.14 节，作者 2026-12-12 的想法）在 `src/ui/story.js`：五幕代码画的 SVG 加 `story.1` … `story.5` 五句话，是菜单的一种状态（`ui.menu === 'story'`）。第一次点"开始任务"自动播（看过后记在 `upliftIntern.storySeen`），主页面的"开场故事"可以重看。自动化测试用 `window.ui.start()` 不会碰到它；如果是点"开始任务"进游戏，要先把 `upliftIntern.storySeen` 设成 `1`。画面里会动的零件：CSS 动画的 transform 会盖掉 SVG 的 transform 属性，所以位置写在外层的 `<g>`，动画的类名放在里层。故事只能用游戏里已有的设定，要添新设定先问作者。
+- 开场故事（GDD 第 11.14 节，作者 2026-12-12 的想法）在 `src/ui/story.js`：是菜单的一种状态（`ui.menu === 'story'`）。**它是一段连着放的片子，不分页**（作者 2026-12-13 要求"要连贯，没有必要分成五个"）：`app.js` 里只有一个时间 `story.time`，每帧调 `updateStory`；五段视频叠在一起淡入淡出，字幕是 `story.1` … `story.5`，播完自己进游戏。不要改回一页一页翻、也不要加回"出发"按钮。空格 / 点一下 = 快进到下一句，Esc = 跳过。第一次点"开始任务"自动播（看过后记在 `upliftIntern.storySeen`），主页面的"开场故事"可以重看。自动化测试用 `window.ui.start()` 不会碰到它；如果是点"开始任务"进游戏，要先把 `upliftIntern.storySeen` 设成 `1`。调试时 `window.ui.story()` 能看到播到第几秒和时间表。SVG 里会动的零件：CSS 动画的 transform 会盖掉 SVG 的 transform 属性，所以位置写在外层的 `<g>`，动画的类名放在里层。故事只能用游戏里已有的设定，要添新设定先问作者。
+- 开场故事的旁白（作者 2026-12-13 要求"低沉一点的男声"）是录音 `assets/story/vo_语言_序号.mp3`，由 Seed Audio 1.5 生成，脚本 `tools/story_video/narration.py`（`take` 花点数，`cut` 按表切）。每一句的长度写在 `story.js` 的 `VOICE_SECONDS` 里，每一段画面停多久是按它算的：**换了录音或改了 `story.N` 的文字，都要重新生成并改这张表**，不然字幕和声音对不上。播放走 `audio.narrate`，用"语音"音量；`audio.duck` 在旁白期间压低配乐。AI 听不到声音，换声音后只能量音高和时长，一定要请作者听。
 - 开场故事的画面是 Seedance 2.0 生成的视频（GDD 第 11.14 节末尾，作者 2026-12-12 决定）：`assets/story/s1.mp4` … `s5.mp4` 加第一帧 `.jpg`；放不出来就退回 `story.js` 里的 SVG，所以 SVG 不要删。生成脚本、提示词、参考图在 `tools/story_video/`（`jobs.py` 是五幕的提示词，`evolink.py` 负责上传参考图、提交、等结果、下载）。要点：
   - 密钥在作者电脑的用户环境变量 `EVOLINK_API_KEY` 里，脚本自己读，不要打印、不要写进任何文件。运行时要带 `SSL_CERT_FILE="C:/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt"`（这台机器的 Python 没有根证书），不要关证书校验。
   - 花的是作者的点数：720p 每秒 13.5 点（6 秒 81 点，约 8.1 元），480p 每秒约 6.3 点。作者要求"先仔细调好提示词，防止浪费 credits"：把握小的镜头先出 480p 4 秒草稿，看过抽帧再出成片；余额不够时接口返回 402，不扣费，这时要告诉作者去充值，不要换别的办法绕。

@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "itch", "uplift-intern-web.zip")
 FILES = ["index.html", "style.css"]
 DIRS = ["src", "data", "locales", "assets"]
-KEEP = {".html", ".css", ".js", ".json", ".mp4", ".jpg"}
+KEEP = {".html", ".css", ".js", ".json", ".mp4", ".jpg", ".mp3"}
 
 
 def collect():

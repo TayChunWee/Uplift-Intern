@@ -10,6 +10,7 @@ const SFX = 0.9;
 const MUSIC = 0.3; // 背景要明显压在音效下面
 const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 const MASTER = 0.8;
+const DUCK = 0.4; // 旁白在念的时候配乐降到平时的这么多
 const MIN_GAP = 0.07; // 同一种声音两次之间最少隔这么久（秒），快进时不会叠成一片噪音
 const note = (semi) => 220 * Math.pow(2, semi / 12); // 以 A3 为 0，按半音算频率
 const PENTA = [0, 2, 4, 7, 9];
@@ -18,6 +19,8 @@ export function createAudio() {
   let ctx = null;
   let master, sfxBus, musicBus, padFilter, tensionGain, noiseBuf, analyser;
   let muted = false;
+  let ducked = false; // 旁白在念的时候把配乐压低
+  let narr = null; // 正在放的那一句旁白录音
   const vol = { master: 1, sfx: 1, music: 1, voice: 1 };
   try {
     muted = localStorage.getItem(KEY) === 'off';
@@ -51,7 +54,7 @@ export function createAudio() {
     sfxBus = ctx.createGain();
     sfxBus.gain.value = SFX * vol.sfx;
     musicBus = ctx.createGain();
-    musicBus.gain.value = MUSIC * vol.music;
+    musicBus.gain.value = MUSIC * vol.music * (ducked ? DUCK : 1);
     sfxBus.connect(master);
     musicBus.connect(master);
     master.connect(limiter);
@@ -296,7 +299,10 @@ export function createAudio() {
       /* 存不了就算了 */
     }
     applyVolume();
-    if (muted) hush();
+    if (muted) {
+      hush();
+      stopNarration();
+    }
   }
 
   function applyVolume() {
@@ -304,7 +310,8 @@ export function createAudio() {
     const t = ctx.currentTime;
     master.gain.setTargetAtTime(muted ? 0 : MASTER * vol.master, t, 0.03);
     sfxBus.gain.setTargetAtTime(SFX * vol.sfx, t, 0.03);
-    musicBus.gain.setTargetAtTime(MUSIC * vol.music, t, 0.03);
+    musicBus.gain.setTargetAtTime(MUSIC * vol.music * (ducked ? DUCK : 1), t, ducked ? 0.25 : 0.6);
+    if (narr) narr.volume = narrLoud();
   }
 
   /** kind：master / sfx / music / voice；v：0–1 */
@@ -350,6 +357,40 @@ export function createAudio() {
     }
   }
 
+  // ───── 旁白：开场故事里一句一句的录音（assets/story/vo_*.mp3），走"语音"音量 ─────
+  const narrLoud = () => clamp01(0.95 * vol.voice * vol.master);
+  function narrate(url) {
+    stopNarration();
+    if (muted || narrLoud() <= 0) return false;
+    try {
+      narr = new Audio(url);
+      narr.volume = narrLoud();
+      narr.play()?.catch?.(() => {
+        /* 放不出来就只看字幕 */
+      });
+      return true;
+    } catch {
+      narr = null;
+      return false;
+    }
+  }
+
+  function stopNarration() {
+    if (!narr) return;
+    try {
+      narr.pause();
+    } catch {
+      /* 忽略 */
+    }
+    narr = null;
+  }
+
+  /** 旁白开着的时候把配乐压低，关掉后恢复 */
+  function duck(on) {
+    ducked = !!on;
+    applyVolume();
+  }
+
   /** 调试用：当前这一小段输出的峰值（0–1） */
   function peak() {
     if (!analyser) return 0;
@@ -361,9 +402,9 @@ export function createAudio() {
   }
 
   return {
-    unlock, play, speak, hush, setMood, setMuted, setVolume,
+    unlock, play, speak, hush, narrate, stopNarration, duck, setMood, setMuted, setVolume,
     isMuted: () => muted,
     volumes: () => ({ ...vol }),
-    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), spoken }),
+    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), spoken, ducked, narrating: narr ? narr.src.split('/').pop() : null, narrAt: narr ? narr.currentTime : null }),
   };
 }
