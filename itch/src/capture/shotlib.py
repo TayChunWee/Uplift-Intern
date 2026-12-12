@@ -10,6 +10,7 @@ def start(seed='PZSG-3RB4', w=1440, h=810, scale=4/3):
     c.nav(URL % seed, 2)
     c.ev("localStorage.setItem('upliftIntern.lang','en'); localStorage.setItem('upliftIntern.coachDone','1'); 1")
     c.nav(URL % seed, 4)
+    c.ev("window.ui.start(); 1")  # the game now opens on the title screen
     c.ev("document.querySelector('[data-action=debug-toggle]').click(); 1")
     css(c, 'hidedebug', HIDE)
     return c

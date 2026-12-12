@@ -25,6 +25,7 @@ import { renderDossier, villageTag } from './dossier.js';
 import { renderReview, renderSignal } from './review.js';
 import { EXCUSES } from '../../data/excuses.js';
 import { renderDebug, applyDebugForm } from './debug.js';
+import { renderMenu, showVolume } from './menu.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
 
@@ -62,6 +63,7 @@ const LAYOUT = `
       <aside class="col right" id="cargo"></aside>
     </main>
     <div class="overlay" id="overlay"></div>
+    <div class="menu" id="menu"></div>
     <div id="debug"></div>
     <div class="tip" id="tip"></div>
   </div>`;
@@ -77,6 +79,7 @@ export function mountUI(root, { seed, debug }) {
     cargo: $('cargo'),
     stats: $('stats'),
     overlay: $('overlay'),
+    menu: $('menu'),
     debug: $('debug'),
     hint: $('stagehint'),
     toast: $('toast'),
@@ -92,7 +95,9 @@ export function mountUI(root, { seed, debug }) {
   let debugCollapsed = true; // 默认收起，免得挡住界面
   // armed：点选后等着点星球的东西；detail：说明卡正在讲的东西；speed：0 = 暂停，1–3 = 倍速
   const audio = createAudio();
-  const ui = { armed: null, detail: null, speed: 1, resume: 1, muted: audio.isMuted() };
+  // menu：null = 在游戏里；'title' = 主页面；'settings' = 设置面板。menuFrom：设置是从主页面还是从游戏里打开的
+  const ui = { armed: null, detail: null, speed: 1, resume: 1, muted: audio.isMuted(), menu: 'title', menuFrom: 'title' };
+  let started = false; // 玩家有没有从主页面进过游戏
   let coach = -1; // 新手引导讲到第几步；-1 = 不显示
   let coachClock = 0; // 当前这一步已经显示了多久（秒）
   let tipTile = null; // 悬停提示正挂在哪个格子上
@@ -113,7 +118,7 @@ export function mountUI(root, { seed, debug }) {
     { canvas: els.canvas, sky: $('sky'), stage: $('stage'), yearEl: $('yearlabel'), labelsEl: $('vlabels') },
     {
       onPick: (hit) => {
-        if (!ui.armed || !hit || state.phase !== 'play') return;
+        if (ui.menu || !ui.armed || !hit || state.phase !== 'play') return;
         if (ui.armed.kind === 'gather') gatherAt(hit.p);
         else if (ui.armed.kind === 'item' && !hit.ok) refuseDrop(hit.why);
         else if (hit.village < 0) toast(t('toast.tooFar'), 2600);
@@ -231,7 +236,49 @@ export function mountUI(root, { seed, debug }) {
   function setSpeed(v) {
     ui.speed = v;
     if (v > 0) ui.resume = v;
-    planet.setSpeed(state.phase === 'play' ? v : 1);
+    syncPlanetSpeed();
+  }
+
+  // ───── 主页面和设置 ─────
+  const inTitle = () => ui.menu === 'title' || (ui.menu === 'settings' && ui.menuFrom === 'title');
+
+  /** 星球画面的快慢：刚打开的主页面上居民照常活动；游戏中途打开菜单，画面跟着停住 */
+  function syncPlanetSpeed() {
+    planet.setSpeed(state.phase !== 'play' ? 1 : ui.menu ? (inTitle() && !started ? 1 : 0) : ui.speed);
+  }
+
+  /** 菜单开着的时候游戏的时间不走（见 tick） */
+  function drawMenu() {
+    root.classList.toggle('in-title', inTitle());
+    root.classList.toggle('in-menu', !!ui.menu);
+    renderMenu(els.menu, {
+      screen: ui.menu,
+      from: ui.menuFrom,
+      running: started && state.phase === 'play',
+      lang: getLang(),
+      muted: audio.isMuted(),
+      volumes: audio.volumes(),
+    });
+    planet.setAttract(inTitle());
+    syncPlanetSpeed();
+  }
+
+  function openMenu(screen) {
+    endDrag(false);
+    hideTip();
+    ui.armed = null;
+    if (screen === 'settings') ui.menuFrom = ui.menu === 'title' ? 'title' : 'game';
+    else ui.menuFrom = 'title';
+    ui.menu = screen;
+    drawMenu();
+  }
+
+  function enterGame(fresh) {
+    if (fresh || state.phase !== 'play') newGame(randomSeedString());
+    started = true;
+    ui.menu = null;
+    drawMenu();
+    audio.play('tick');
   }
 
   /** 暂停的时候一动手，时间就继续走 */
@@ -259,7 +306,7 @@ export function mountUI(root, { seed, debug }) {
       // 方便在控制台里查看和快进
       window.game = state;
       window.planet = planet;
-      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null };
+      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false) };
     }
     // 把种子写进地址栏，方便复现和分享。托管在网页（沙盒框架）里时可能不允许改地址，失败就算了
     try {
@@ -432,7 +479,7 @@ export function mountUI(root, { seed, debug }) {
   function tick(now) {
     const dt = Math.max(0, Math.min(0.25, (now - lastNow) / 1000));
     lastNow = now;
-    if (state.phase === 'play' && ui.speed > 0) {
+    if (state.phase === 'play' && ui.speed > 0 && !ui.menu) {
       acc += dt * ui.speed * CONFIG.tps;
       const n = Math.floor(acc);
       acc -= n;
@@ -540,21 +587,36 @@ export function mountUI(root, { seed, debug }) {
   }
 
   const actions = {
-    'toggle-lang': () => {
-      setLang(getLang() === 'zh' ? 'en' : 'zh');
+    'menu-start': () => enterGame(false),
+    'menu-continue': () => enterGame(false),
+    'menu-new': () => enterGame(true),
+    'open-settings': () => {
+      openMenu('settings');
+      audio.play('tick');
+    },
+    'close-settings': () => {
+      ui.menu = ui.menuFrom === 'title' ? 'title' : null;
+      drawMenu();
+      audio.play('tick');
+    },
+    'to-title': () => openMenu('title'),
+    'set-lang': (el) => {
+      if (el.dataset.lang === getLang()) return;
+      setLang(el.dataset.lang);
       applyStaticI18n(root);
       renderFeed(els.chronicle, state);
       render();
+      drawMenu();
+    },
+    'set-sound': (el) => {
+      audio.setMuted(el.dataset.on !== '1');
+      ui.muted = audio.isMuted();
+      drawMenu();
+      audio.play('tick');
     },
     speed: (el) => {
       setSpeed(Number(el.dataset.speed));
       audio.play('tick');
-    },
-    'toggle-sound': () => {
-      audio.setMuted(!audio.isMuted());
-      ui.muted = audio.isMuted();
-      audio.play('tick');
-      refresh();
     },
     'coach-skip': () => coachSet(COACH.length),
     // 点物品：没解锁的，样本够就解锁；解锁了的，点选它，再点星球就投下去
@@ -657,7 +719,14 @@ export function mountUI(root, { seed, debug }) {
 
   // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速
   window.addEventListener('keydown', (ev) => {
-    if (state.phase !== 'play' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+    // Esc：游戏里打开设置；设置开着就关掉
+    if (ev.code === 'Escape') {
+      if (ui.menu === 'settings') actions['close-settings']();
+      else if (!ui.menu) actions['open-settings']();
+      return;
+    }
+    if (ui.menu || state.phase !== 'play') return;
     if (ev.target.closest?.('input, select, textarea')) return;
     let v = -1;
     if (ev.code === 'Space') v = ui.speed === 0 ? ui.resume : 0;
@@ -667,6 +736,21 @@ export function mountUI(root, { seed, debug }) {
     ev.preventDefault(); // 焦点停在某个按钮上时，空格不要顺便把那个按钮再点一次
     if (document.activeElement?.closest?.('button')) document.activeElement.blur();
     setSpeed(v);
+  });
+
+  // 设置里的音量条：拖的时候立刻生效，松手时响一声让玩家听听大小
+  root.addEventListener('input', (ev) => {
+    const el = ev.target.closest?.('[data-vol]');
+    if (!el) return;
+    const v = Number(el.value) / 100;
+    audio.setVolume(el.dataset.vol, v);
+    showVolume(els.menu, el.dataset.vol, v);
+  });
+  root.addEventListener('change', (ev) => {
+    const el = ev.target.closest?.('[data-vol]');
+    if (!el) return;
+    if (el.dataset.vol === 'voice') audio.speak('Testing, one, two.');
+    else if (el.dataset.vol !== 'music') audio.play('sparkle');
   });
 
   // 鼠标停在投放仓的格子上：说明卡讲这个东西
@@ -820,5 +904,6 @@ export function mountUI(root, { seed, debug }) {
   });
 
   newGame(seed);
+  drawMenu();
   requestAnimationFrame(frame);
 }

@@ -67,6 +67,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   let cam = { d: 460, tilt: 0, cy: 0, cz: 1, horizon: 0.2, shift: [0, 0, -560] };
   let spinVel = [0, 0]; // 松手后的惯性（绕屏幕 x、y 轴的角速度）
   let idleFor = 99; // 多久没被拖动了
+  let attract = false; // 主页面开着：一直慢慢自转
   let zoom = ZOOM_START; // 1 = 整个星球刚好放进舞台，越大越近
   let zoomNow = ZOOM_START; // 平滑后的缩放
   let fixedDirty = true;
@@ -186,6 +187,11 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   /** 游戏时间的倍速。0 = 暂停：星球上的一切停住，但还能转动和缩放 */
   function setSpeed(k) {
     speed = k;
+  }
+
+  /** 主页面：没人拖的时候一直慢慢自转 */
+  function setAttract(on) {
+    attract = !!on;
   }
 
   /** 新时代：建筑弹出来，居民换装，新的村落出现；舞台上闪一下时代的名字 */
@@ -996,7 +1002,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
         spinVel = [spinVel[0] * decay, spinVel[1] * decay];
       }
       // 没人动它、也没拉近时，慢慢自转
-      if (idleFor > 6 && zoom < 1.25 && !reduceMotion) Q = qMul(qAxisAngle([0, 1, 0], 0.03 * dt), Q);
+      if ((attract || (idleFor > 6 && zoom < 1.25)) && !reduceMotion) Q = qMul(qAxisAngle([0, 1, 0], (attract ? 0.05 : 0.03) * dt), Q);
     }
     Q = qNorm(Q);
     qToMat3(Q, m3);
@@ -1222,7 +1228,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
 
   requestAnimationFrame(frame);
   return {
-    setGame, sync, setSpeed, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
+    setGame, sync, setSpeed, setAttract, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
     castMiracle, scan, probe, gather,
     debug: () => ({
       world, Q, cam, zoom, view, perf, project, peaks, fx: fxQueue, beams, pops, gl: renderer?.gl, verts: { fixed: fixedMesh.n, art: artMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n },

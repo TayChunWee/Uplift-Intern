@@ -39,28 +39,30 @@ export function renderTopbar(el, s, { debug }) {
     )
     .join('');
   el.innerHTML = `
-    <div class="brand">${esc(tx(CONFIG.title))}</div>
-    <div class="tb-status">
-      <span class="tb-pass" data-ref="era"></span>
-      <span class="tb-years" data-ref="gen"></span>
+    <div class="tb-group">
+      <div class="brand">${esc(tx(CONFIG.title))}</div>
+      <div class="tb-status">
+        <span class="tb-pass" data-ref="era"></span>
+        <span class="tb-years" data-ref="gen"></span>
+      </div>
+      <div class="tb-speed" role="group" aria-label="${esc(t('hud.speed'))}">${speeds}</div>
     </div>
-    <div class="tb-speed" role="group" aria-label="${esc(t('hud.speed'))}">${speeds}</div>
     <div class="tb-spacer"></div>
-    <div class="tb-energy" title="${esc(t('hud.energyTip'))}">
-      <span class="tb-label">${esc(t('hud.energy'))}</span>
-      ${pipRow(CONFIG.energyMax)}
+    <div class="tb-group">
+      <div class="tb-energy" title="${esc(t('hud.energyTip'))}">
+        <span class="tb-label">${esc(t('hud.energy'))}</span>
+        ${pipRow(CONFIG.energyMax)}
+      </div>
+      <div class="tb-seed"><span class="tb-label">${esc(t('hud.seed'))}</span>${esc(s.seed)}</div>
+      ${debug ? `<button class="tb-debug" data-action="debug-toggle">${esc(t('hud.debug'))}</button>` : ''}
+      <button class="btn small tb-settings" data-action="open-settings" title="${esc(t('hud.settingsTip'))}">${icon('misc', 'gear')}<span>${esc(t('hud.settings'))}</span></button>
     </div>
-    <div class="tb-seed"><span class="tb-label">${esc(t('hud.seed'))}</span>${esc(s.seed)}</div>
-    ${debug ? `<button class="tb-debug" data-action="debug-toggle">${esc(t('hud.debug'))}</button>` : ''}
-    <button class="btn small" data-action="toggle-sound" data-ref="sound" title="${esc(t('hud.soundTip'))}"></button>
-    <button class="btn small" data-action="toggle-lang">${esc(t('hud.langSwitch'))}</button>
   `;
   el._refs = {
     era: el.querySelector('[data-ref="era"]'),
     gen: el.querySelector('[data-ref="gen"]'),
     pips: [...el.querySelectorAll('.tb-energy .pip')],
     speeds: [...el.querySelectorAll('.spd')],
-    sound: el.querySelector('[data-ref="sound"]'),
   };
 }
 
@@ -71,8 +73,6 @@ export function refreshTopbar(el, s, ui) {
   setText(r.gen, s.phase === 'play' ? t('hud.gen', { n: generationOf(s) }) : t('hud.review'));
   fillPips(r.pips, s.energy);
   for (const b of r.speeds) b.classList.toggle('on', Number(b.dataset.speed) === ui.speed);
-  setText(r.sound, t(ui.muted ? 'hud.soundOff' : 'hud.soundOn'));
-  r.sound.classList.toggle('muted', !!ui.muted);
 }
 
 export function renderStats(el, s) {

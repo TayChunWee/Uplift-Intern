@@ -62,6 +62,7 @@ const TOOLS = {
 // 时代进度条尽头的终点标记：一座小天线；forbid 是"这里不能投"的禁止标志
 const MISC = {
   forbid: `<circle cx="16" cy="16" r="11" fill="none" stroke="#fff" stroke-width="4"/><path d="M8.4 8.4l15.2 15.2" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+  gear: `<path d="M16 4.5v4M16 23.5v4M4.5 16h4M23.5 16h4M7.9 7.9l2.8 2.8M21.3 21.3l2.8 2.8M24.1 7.9l-2.8 2.8M10.7 21.3l-2.8 2.8" ${L(3.4, C.paper)}/><circle cx="16" cy="16" r="7.2" fill="none" stroke="${C.paper}" stroke-width="3.4"/><circle cx="16" cy="16" r="2.4" fill="${C.sun}"/>`,
   antenna: `<path d="M16 29V14M10 29h12" ${L(2.6, C.paper)}/><circle cx="16" cy="12" r="3" fill="${C.coral}"/><path d="M8 6a11 11 0 0 0 0 12M24 6a11 11 0 0 1 0 12" ${L(2.2, C.sun)}/>`,
 };
 

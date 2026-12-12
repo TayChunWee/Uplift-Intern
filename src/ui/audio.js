@@ -1,9 +1,14 @@
 // 声音：全部用 WebAudio 当场合成，不带任何音频文件。只是表现层，不读写结算用的状态。
 // 结构：音效和音乐各走一条总线，再汇到总音量，最后过一个限幅器。静音只动总音量。
+// 设置里可以分别调总音量、音效、背景声、语音（0–1），存在浏览器里。
 // 浏览器要求先有一次点击或按键才能出声，所以第一次操作时才真正创建。
 import { makeRng, next } from '../rng.js';
 
 const KEY = 'upliftIntern.sound';
+const VOL_KEY = 'upliftIntern.volume';
+const SFX = 0.9;
+const MUSIC = 0.3; // 背景要明显压在音效下面
+const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 const MASTER = 0.8;
 const MIN_GAP = 0.07; // 同一种声音两次之间最少隔这么久（秒），快进时不会叠成一片噪音
 const note = (semi) => 220 * Math.pow(2, semi / 12); // 以 A3 为 0，按半音算频率
@@ -13,8 +18,11 @@ export function createAudio() {
   let ctx = null;
   let master, sfxBus, musicBus, padFilter, tensionGain, noiseBuf, analyser;
   let muted = false;
+  const vol = { master: 1, sfx: 1, music: 1, voice: 1 };
   try {
     muted = localStorage.getItem(KEY) === 'off';
+    const saved = JSON.parse(localStorage.getItem(VOL_KEY) || 'null');
+    if (saved) for (const k of Object.keys(vol)) if (k in saved) vol[k] = clamp01(saved[k]);
   } catch {
     /* 存不了就算了 */
   }
@@ -39,11 +47,11 @@ export function createAudio() {
     limiter.attack.value = 0.003;
     limiter.release.value = 0.2;
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : MASTER;
+    master.gain.value = muted ? 0 : MASTER * vol.master;
     sfxBus = ctx.createGain();
-    sfxBus.gain.value = 0.9;
+    sfxBus.gain.value = SFX * vol.sfx;
     musicBus = ctx.createGain();
-    musicBus.gain.value = 0.3; // 背景要明显压在音效下面
+    musicBus.gain.value = MUSIC * vol.music;
     sfxBus.connect(master);
     musicBus.connect(master);
     master.connect(limiter);
@@ -276,14 +284,35 @@ export function createAudio() {
     } catch {
       /* 存不了就算了 */
     }
-    if (ctx) master.gain.setTargetAtTime(muted ? 0 : MASTER, ctx.currentTime, 0.03);
+    applyVolume();
     if (muted) hush();
+  }
+
+  function applyVolume() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    master.gain.setTargetAtTime(muted ? 0 : MASTER * vol.master, t, 0.03);
+    sfxBus.gain.setTargetAtTime(SFX * vol.sfx, t, 0.03);
+    musicBus.gain.setTargetAtTime(MUSIC * vol.music, t, 0.03);
+  }
+
+  /** kind：master / sfx / music / voice；v：0–1 */
+  function setVolume(kind, v) {
+    if (!(kind in vol)) return;
+    vol[kind] = clamp01(v);
+    try {
+      localStorage.setItem(VOL_KEY, JSON.stringify(vol));
+    } catch {
+      /* 存不了就算了 */
+    }
+    applyVolume();
   }
 
   // ───── 语音：用浏览器自带的朗读功能念一句英文。没有这个功能、或者静音时什么都不做 ─────
   let spoken = null; // 调试用：最近一次念的是什么
   function speak(text) {
-    if (muted || !('speechSynthesis' in window)) return false;
+    const loud = 0.9 * vol.voice * vol.master;
+    if (muted || loud <= 0 || !('speechSynthesis' in window)) return false;
     try {
       const synth = window.speechSynthesis;
       synth.cancel();
@@ -293,7 +322,7 @@ export function createAudio() {
       if (voice) u.voice = voice;
       u.rate = 0.95;
       u.pitch = 1.25;
-      u.volume = 0.9;
+      u.volume = loud;
       synth.speak(u);
       spoken = text;
       return true;
@@ -321,8 +350,9 @@ export function createAudio() {
   }
 
   return {
-    unlock, play, speak, hush, setMood, setMuted,
+    unlock, play, speak, hush, setMood, setMuted, setVolume,
     isMuted: () => muted,
-    debug: () => ({ state: ctx?.state ?? 'none', muted, mood, last, peak: peak(), spoken }),
+    volumes: () => ({ ...vol }),
+    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), spoken }),
   };
 }

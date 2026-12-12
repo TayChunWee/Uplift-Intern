@@ -115,7 +115,7 @@ Drop gifts on a tiny planet. Watch its people misunderstand every single one.
 > - **Space** pause or resume, **1** normal speed, **2** double speed
 > - **Hover** over anything in the cargo bay for details
 >
-> Made for desktop browsers with a mouse. The fullscreen button is recommended. English and 中文: the language switch and the Sound button are in the top right corner.
+> Made for desktop browsers with a mouse. The fullscreen button is recommended. English and 中文: language and volume are under Settings, on the title screen or in the top right corner (Esc).
 
 中文：
 - 把物品从投放仓**拖**到星球上，**松手**就投下去
@@ -123,7 +123,7 @@ Drop gifts on a tiny planet. Watch its people misunderstand every single one.
 - **空格**暂停或继续，**1** 正常速度，**2** 两倍速
 - 鼠标**停在**投放仓里的任何东西上可以看详情
 
-为带鼠标的桌面浏览器制作。建议用全屏按钮。有英文和中文：语言切换和声音按钮在右上角。
+为带鼠标的桌面浏览器制作。建议用全屏按钮。有英文和中文：语言和音量在"设置"里，主页面上或游戏里右上角都能打开（Esc 键）。
 
 **Made for the Honest AI Jam（为 Honest AI Jam 制作）**
 
