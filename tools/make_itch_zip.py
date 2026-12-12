@@ -4,7 +4,7 @@
     python tools/make_itch_zip.py
 
 生成 `itch/uplift-intern-web.zip`。压缩包里只有游戏本体：
-`index.html`（在最外层，itch 要求）、`style.css`、`src/`、`data/`、`locales/`。
+`index.html`（在最外层，itch 要求）、`style.css`、`src/`、`data/`、`locales/`、`assets/`（开场故事的视频）。
 文档、工具和 itch 页面素材都不放进去。
 """
 import os
@@ -14,8 +14,8 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "itch", "uplift-intern-web.zip")
 FILES = ["index.html", "style.css"]
-DIRS = ["src", "data", "locales"]
-KEEP = {".html", ".css", ".js", ".json"}
+DIRS = ["src", "data", "locales", "assets"]
+KEEP = {".html", ".css", ".js", ".json", ".mp4", ".jpg"}
 
 
 def collect():

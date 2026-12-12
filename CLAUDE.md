@@ -15,13 +15,13 @@
 5. AI 出的错要如实记录，包括 AI 自己写出的 bug。
 
 ## 技术约定
-- 纯 HTML/CSS/JS + ES Modules，不用打包工具，也不用第三方运行时依赖。
+- 纯 HTML/CSS/JS + ES Modules，不用打包工具，也不用第三方运行时依赖。素材文件只有一处例外：开场故事的视频 `assets/story/`（作者 2026-12-12 决定用 Seedance 生成），别的地方仍然不放图片和音频文件。
 - 内容数据放在 `data/*.js` 里，文本字段统一写成 `{ en, zh }`；UI 字符串放在 `locales/en.json`、`locales/zh.json` 里。
 - 引擎代码（`src/state.js`、`src/resolve.js`、`src/interpret.js`、`src/rng.js`）不能碰 DOM，也不能依赖 i18n，要保证以后能在 Node 里跑 `tools/sim.js`。
 - 所有随机数都走 `src/rng.js`，并且使用存放在 state 里的种子状态，这样同一个种子可以完整复现。
 - 不要用 emoji 做图标。
 - 本地预览：双击项目根目录的 `play.bat`（或带调试面板的 `play-debug.bat`）；也可以运行 `python tools/serve.py`，然后打开 `http://localhost:8123/?debug=1`。不要用 `python -m http.server`，浏览器会缓存旧文件。
-- 作者平时用网页版试玩（Claude Artifact，slug `e0d58451-de68-45cc-b469-b64bc72e9c8f`）。这个页面在 2026-12-05 被设成了**公开链接**，**作者 2026-12-11 决定：以后每一轮改动做完并验证后，直接更新到网页版，不用再问**（投票期间除外，见下面的规则）。发布用 `publish_files`（先用 `get_artifact` 取当前版本号和分享状态，用 `list_files` 比对后只传改过的文件，发布后再核对一遍校验值）。只发布 `index.html`、`style.css`、`src/`、`data/`、`locales/`，不要发布文档。托管页面传不进地址参数，调试面板用地址末尾的 `#debug` 打开。
+- 作者平时用网页版试玩（Claude Artifact，slug `e0d58451-de68-45cc-b469-b64bc72e9c8f`）。这个页面在 2026-12-05 被设成了**公开链接**，**作者 2026-12-11 决定：以后每一轮改动做完并验证后，直接更新到网页版，不用再问**（投票期间除外，见下面的规则）。发布用 `publish_files`（先用 `get_artifact` 取当前版本号和分享状态，用 `list_files` 比对后只传改过的文件，发布后再核对一遍校验值）。只发布 `index.html`、`style.css`、`src/`、`data/`、`locales/`、`assets/`，不要发布文档。托管页面传不进地址参数，调试面板用地址末尾的 `#debug` 打开。
 - 设计以 GDD 第 5.1 节为准：物品要投到具体的村落；每个村落有一种隐藏的人种，长相随时代显现。界面和文案里不能直接说出"长相 = 性格"。
 - 平衡用的自动对局可以在浏览器控制台里直接 `import('/src/state.js')`、`import('/src/autoplay.js')` 来跑（机器上没有 Node）。`autoPlayToEnd(state, rng, 'careful')` 是会看数值的打法，`'random'` 是乱按。
 - 视觉方向（GDD 第 11.1、11.2 节）：小星球是主角，扁平卡通配色，界面是浮在四周的半透明圆角小块。不要做回"深色面板 + 等宽字体"的控制台风格，作者认为那样 AI 味太重。
@@ -47,6 +47,11 @@
 - 物品图标（`src/ui/icons.js`，2026-12-12 作者要求重画）：每件有底色、暗面、高光和脚下的影子（`SH`），画的东西要和 `models.js` 里的 3D 模型是同一样东西、同一套颜色。改了模型的样子要同步改图标，反过来也一样。
 - 手机（GDD 第 11.12 节，作者 2026-12-12 的想法）在 `src/ui/phone.js`：上司 Vrell 的话（日志条目 `intro` / `vrell` / `warn` / `crisis` / `calm` / `fail` 和任期结束的 `final`）进手机，不进地面日志；判断用 `isPhoneEntry`，拆成几条消息用 `partsOf`。它只是界面，不要为了它去改引擎往 `state.log` 里写什么。以后给上司加新台词，默认进手机；地面日志只放星球上发生的事。开局简报是 `phone.intro.1` … `7`，条数改了要同步改 `phone.js` 的 `INTRO_PARTS`。
 - 开场故事（GDD 第 11.14 节，作者 2026-12-12 的想法）在 `src/ui/story.js`：五幕代码画的 SVG 加 `story.1` … `story.5` 五句话，是菜单的一种状态（`ui.menu === 'story'`）。第一次点"开始任务"自动播（看过后记在 `upliftIntern.storySeen`），主页面的"开场故事"可以重看。自动化测试用 `window.ui.start()` 不会碰到它；如果是点"开始任务"进游戏，要先把 `upliftIntern.storySeen` 设成 `1`。画面里会动的零件：CSS 动画的 transform 会盖掉 SVG 的 transform 属性，所以位置写在外层的 `<g>`，动画的类名放在里层。故事只能用游戏里已有的设定，要添新设定先问作者。
+- 开场故事的画面是 Seedance 2.0 生成的视频（GDD 第 11.14 节末尾，作者 2026-12-12 决定）：`assets/story/s1.mp4` … `s5.mp4` 加第一帧 `.jpg`；放不出来就退回 `story.js` 里的 SVG，所以 SVG 不要删。生成脚本、提示词、参考图在 `tools/story_video/`（`jobs.py` 是五幕的提示词，`evolink.py` 负责上传参考图、提交、等结果、下载）。要点：
+  - 密钥在作者电脑的用户环境变量 `EVOLINK_API_KEY` 里，脚本自己读，不要打印、不要写进任何文件。运行时要带 `SSL_CERT_FILE="C:/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt"`（这台机器的 Python 没有根证书），不要关证书校验。
+  - 花的是作者的点数：720p 每秒 13.5 点（6 秒 81 点，约 8.1 元），480p 每秒约 6.3 点。作者要求"先仔细调好提示词，防止浪费 credits"：把握小的镜头先出 480p 4 秒草稿，看过抽帧再出成片；余额不够时接口返回 402，不扣费，这时要告诉作者去充值，不要换别的办法绕。
+  - 参考图只用真实的游戏截图（提示词里用 `@image1`、`@image2` 指代）。不要把平面的手绘图当参考图，整段会变成平面风格（第 2 幕草稿的教训）。提示词里不要出现 remove、replace、extend 这类词，会被当成剪辑任务。
+  - 成片用 `ffmpeg -an -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -movflags +faststart` 压到每段几百 KB 再放进 `assets/story/`。
 - 新开一局有约 2.6 秒的入场动画（`app.js` 的 `beginArrival` / `endArrival`，星球那边是 `planet.arrive`），这期间游戏时间不走、手机消息不发。自动化测试用 `window.ui.start()` 会跳过动画。
 - 游戏进度不保存到设备上（只有设置和"新手引导看过了"会存）。界面上已经明说了这一点（回主页面和重开的确认框、主页面和设置里的小字）。以后如果真的做了存档，这几处文字要一起改。
 - 地面日志每条是一行（`chronicle.js`，GDD 第 11.13 节，作者 2026-12-12 选定）：图标、是什么、印章、数值变化；居民的台词点开才显示，不要改回直接写出来（作者认为文字太多）。连续的采集合成一行。

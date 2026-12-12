@@ -1,11 +1,15 @@
 // 开场故事（GDD 第 11.14 节）：五幕画面加一句话，讲实习生为什么会被派到这颗星球。
-// 只是界面：画面全部是代码写的 SVG，动起来靠 CSS；文字在 locales 的 story.1 … story.5。
+// 只是界面：每一幕是一段视频（assets/story/s1.mp4 … s5.mp4，作者要求用 Seedance 生成，见 GDD 第 11.14 节），
+// 文字在 locales 的 story.1 … story.5。视频放不出来时，退回下面用代码画的 SVG（动起来靠 CSS）。
 // 第一次点"开始任务"时自动播放，可以随时跳过；以后可以从主页面的"开场故事"重看。
 import { t } from '../i18n.js';
 import { esc } from './dom.js';
 
 export const STORY_STEPS = 5;
 export const STORY_SECONDS = 9; // 每一幕自动停留多久（最后一幕不自动走，等玩家点"出发"）
+
+const clip = (i) => `assets/story/s${i + 1}.mp4`;
+const still = (i) => `assets/story/s${i + 1}.jpg`; // 视频的第一帧，视频还没加载出来时先显示它
 
 const INK = '#fff4dc';
 const TEAL = '#5fd4b8';
@@ -225,7 +229,10 @@ export function storyHtml(step) {
     <div class="story" data-action="story-next" role="dialog" aria-label="${esc(t('menu.story'))}">
       <button class="btn small story-skip" data-action="story-skip">${esc(t('story.skip'))}</button>
       <div class="story-stage" data-step="${step}">
-        <svg class="story-art" viewBox="0 0 640 360" aria-hidden="true" focusable="false">${SCENES[step]()}</svg>
+        <div class="story-art">
+          <svg viewBox="0 0 640 360" aria-hidden="true" focusable="false">${SCENES[step]()}</svg>
+          <video class="story-video" src="${clip(step)}" poster="${still(step)}" muted playsinline autoplay preload="auto" disablepictureinpicture tabindex="-1"></video>
+        </div>
         <p class="story-text">${esc(t(`story.${step + 1}`))}</p>
       </div>
       <div class="story-foot">
@@ -237,4 +244,24 @@ export function storyHtml(step) {
         }
       </div>
     </div>`;
+}
+
+let warm = null; // 提前加载下一幕的视频，翻页时不用等
+
+/** 页面搭好之后调用：视频放不出来就拿掉它，露出底下的 SVG；顺便预加载下一幕 */
+export function mountStory(el, step) {
+  const v = el.querySelector('.story-video');
+  if (!v) return;
+  const drop = () => v.remove();
+  v.addEventListener('error', drop);
+  v.play?.()?.catch?.(() => {
+    /* 浏览器不让自动播放：留着第一帧的画面就行 */
+  });
+  if (step < STORY_STEPS - 1) {
+    warm = document.createElement('video');
+    warm.muted = true;
+    warm.preload = 'auto';
+    warm.src = clip(step + 1);
+    new Image().src = still(step + 1);
+  }
 }

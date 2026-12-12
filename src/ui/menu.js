@@ -3,7 +3,7 @@
 import { CONFIG } from '../../data/config.js';
 import { t, tx } from '../i18n.js';
 import { esc } from './dom.js';
-import { storyHtml } from './story.js';
+import { storyHtml, mountStory } from './story.js';
 
 const LANGS = [
   ['en', 'English'],
@@ -98,6 +98,7 @@ export function renderMenu(el, m) {
   el.className = `menu on ${m.screen} from-${m.from}`;
   el.innerHTML =
     m.screen === 'title' ? titleHtml(m) : m.screen === 'confirm' ? confirmHtml(m) : m.screen === 'story' ? storyHtml(m.story ?? 0) : settingsHtml(m);
+  if (m.screen === 'story') mountStory(el, m.story ?? 0);
 }
 
 /** 拖音量条的时候：只改旁边的百分比 */
