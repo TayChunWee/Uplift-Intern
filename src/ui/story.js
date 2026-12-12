@@ -3,15 +3,21 @@
 // 底下的字幕是 locales 的 story.1 … story.5，有旁白录音的话跟着念（assets/story/vo_语言_序号.mp3）。
 // 作者 2026-12-13 要求：要连贯，不要分成五页。所以这里只有一条时间线，没有"下一页"。
 // 视频放不出来时，退回下面用代码画的 SVG（动起来靠 CSS）。
-// 第一次点"开始任务"时自动播放，可以随时跳过；以后可以从主页面的"开场故事"重看。
+// 第一次点"开始任务"时自动播放，可以随时跳过（跳过就是整段跳过，作者 2026-12-13 要求不要一句一句跳）；
+// 以后可以从主页面的"开场故事"重看。
 import { t, getLang } from '../i18n.js';
 import { esc } from './dom.js';
 
 export const STORY_STEPS = 5;
-const CLIP_SECONDS = 6; // 每段视频本身的长度
+const MIN_SCENE = 6; // 每一段至少停这么久
+// 每段视频的长度（秒）。原片是 6 秒 24 帧，直接慢放到一半速度每秒只剩 12 帧，镜头慢慢移动时画面会一顿一顿地抖
+// （作者 2026-12-13 指出）。所以事先用补帧把每段拉长到和旁白差不多长（30 帧，做法见 tools/story_video/slow.sh），
+// 播放时只在 RATE_MIN–RATE_MAX 之间微调速度去对齐旁白，不再大幅慢放。重新生成视频后要改这张表。
+const CLIP_SECONDS = [6.9, 8.5, 15.0, 15.2, 9.7];
+const RATE_MIN = 0.8;
+const RATE_MAX = 1.3;
 const LEAD = 0.5; // 画面换过来之后，隔这么久旁白才开口
 const TAIL = 0.6; // 旁白念完之后再停这么久才换下一段（录音末尾自己还留了 0.3 秒）
-const MIN_RATE = 0.5; // 旁白比视频长的时候把视频放慢，最慢放到这个倍数，再不够就停在最后一帧
 const FADE_OUT = 0.7; // 整段结束前画面淡出的时间
 
 // 旁白录音每一句的长度（秒）。没有录音的语言留空，那时按字数估一个阅读时间。
@@ -246,7 +252,7 @@ export function storyPlan(lang = getLang()) {
   const durs = [];
   for (let i = 0; i < STORY_STEPS; i++) {
     const need = vo ? LEAD + vo[i] + TAIL : readSeconds(t(`story.${i + 1}`));
-    durs.push(Math.max(CLIP_SECONDS, Math.round(need * 10) / 10));
+    durs.push(Math.max(MIN_SCENE, Math.round(need * 10) / 10));
   }
   const starts = [];
   let total = 0;
@@ -274,7 +280,7 @@ export function storyHtml() {
         </div>`
   ).join('');
   return `
-    <div class="story" data-action="story-next" role="dialog" aria-label="${esc(t('menu.story'))}">
+    <div class="story" role="dialog" aria-label="${esc(t('menu.story'))}">
       <button class="btn small story-skip" data-action="story-skip">${esc(t('story.skip'))}</button>
       <div class="story-stage">
         <div class="story-art">${layers}</div>
@@ -282,7 +288,7 @@ export function storyHtml() {
       </div>
       <div class="story-foot">
         <span class="story-bar"><b></b></span>
-        <span class="story-hint">${esc(t('story.next'))}</span>
+        <span class="story-hint">${esc(t('story.hint'))}</span>
       </div>
     </div>`;
 }
@@ -290,6 +296,19 @@ export function storyHtml() {
 /** 页面搭好之后调用：哪段视频放不出来就拿掉它，露出底下的 SVG */
 export function mountStory(el) {
   for (const v of el.querySelectorAll('.story-video')) v.addEventListener('error', () => v.remove());
+}
+
+/** 玩家切到别的应用或别的标签页时停住画面（on = true），回来再接着放。时间线由 app.js 停 */
+export function holdStory(el, on) {
+  const root = el.querySelector('.story');
+  if (!root) return;
+  const i = Number(root.dataset.scene);
+  for (const layer of root.querySelectorAll('.story-layer')) {
+    const v = layer.querySelector('.story-video');
+    if (!v) continue;
+    if (on) v.pause();
+    else if (Number(layer.dataset.scene) === i && !v.ended) v.play?.()?.catch?.(() => {});
+  }
 }
 
 /**
@@ -308,7 +327,6 @@ export function updateStory(el, time, audio) {
     for (const layer of root.querySelectorAll('.story-layer')) {
       const on = layer.dataset.scene === String(i);
       layer.classList.toggle('on', on);
-      layer.style.setProperty('--st-time', `${plan.durs[i]}s`);
       const v = layer.querySelector('.story-video');
       if (!v) continue;
       if (!on) {
@@ -318,7 +336,8 @@ export function updateStory(el, time, audio) {
       }
       try {
         v.currentTime = 0;
-        v.playbackRate = Math.max(MIN_RATE, Math.min(1, CLIP_SECONDS / Math.max(CLIP_SECONDS, plan.durs[i] - 0.4)));
+        // 让这段视频差不多刚好在这一段结束时播完；差得太多就不硬凑（先播完的停在最后一帧）
+        v.playbackRate = Math.max(RATE_MIN, Math.min(RATE_MAX, CLIP_SECONDS[i] / plan.durs[i]));
       } catch {
         /* 还没加载好就先不管，照常播 */
       }

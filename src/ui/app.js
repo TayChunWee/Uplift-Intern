@@ -26,7 +26,7 @@ import { renderReview, renderSignal } from './review.js';
 import { EXCUSES } from '../../data/excuses.js';
 import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
-import { STORY_STEPS, storyPlan, storySceneAt, updateStory } from './story.js';
+import { storyPlan, updateStory, holdStory } from './story.js';
 import { isPhoneEntry, partsOf, renderPhoneBar, renderPhone } from './phone.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
@@ -429,6 +429,15 @@ export function mountUI(root, { seed, debug }) {
     else if (isNew) endArrival();
   }
 
+  // ───── 切到别的应用 ─────
+  let away = false;
+  function setAway(on) {
+    if (on === away) return;
+    away = on;
+    audio.setAway(on);
+    if (ui.menu === 'story') holdStory(els.menu, on);
+  }
+
   // ───── 开场故事 ─────
   // 一条时间线：time 是片子播到第几秒（每一帧往前走，见 tick）。
   // then：播完之后去哪儿，'game' = 开始第一局，'title' = 回主页面（从主页面点"开场故事"重看）
@@ -452,18 +461,7 @@ export function mountUI(root, { seed, debug }) {
     audio.play('tick');
   }
 
-  /** 快进到下一句；已经是最后一句就结束 */
-  function storyNext() {
-    if (ui.menu !== 'story') return;
-    const plan = storyPlan();
-    const i = storySceneAt(plan, story.time);
-    if (i >= STORY_STEPS - 1) return storyEnd();
-    story.time = plan.starts[i + 1];
-    updateStory(els.menu, story.time, audio);
-    audio.play('tick');
-  }
-
-  /** 播完了，或者玩家跳过 */
+  /** 播完了，或者玩家跳过（跳过就是整段跳过：作者 2026-12-13 要求"不要分段跳"） */
   function storyEnd() {
     if (ui.menu !== 'story') return;
     audio.stopNarration();
@@ -699,7 +697,7 @@ export function mountUI(root, { seed, debug }) {
     }
     phoneTick(dt);
     // 开场故事：一条时间线往前走，播完自己结束
-    if (ui.menu === 'story') {
+    if (ui.menu === 'story' && !away) {
       story.time += dt;
       if (story.time >= storyPlan().total) storyEnd();
       else updateStory(els.menu, story.time, audio);
@@ -816,7 +814,6 @@ export function mountUI(root, { seed, debug }) {
     // 第一次开始任务：先播开场故事
     'menu-start': () => (storySeen() ? enterGame(false) : startStory('game')),
     'menu-story': () => startStory('title'),
-    'story-next': () => storyNext(),
     'story-skip': () => storyEnd(),
     'menu-continue': () => enterGame(false),
     'menu-new': () => askConfirm('newRun'), // 手上还有一局：先问一句
@@ -997,12 +994,12 @@ export function mountUI(root, { seed, debug }) {
       else if (!ui.menu) actions['open-settings']();
       return;
     }
-    // 开场故事：空格、回车、右方向键 = 快进到下一句
+    // 开场故事：空格、回车 = 整段跳过（和 Esc、右上角的"跳过"一样）
     if (ui.menu === 'story') {
-      if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'ArrowRight') {
+      if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter') {
         ev.preventDefault();
         if (document.activeElement?.closest?.('button')) document.activeElement.blur();
-        storyNext();
+        storyEnd();
       }
       return;
     }
@@ -1184,6 +1181,12 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('pointerup', () => endDrag(true));
   window.addEventListener('pointercancel', () => endDrag(false));
   window.addEventListener('blur', () => endDrag(false));
+
+  // 玩家切到别的应用或别的标签页：声音全部停住，开场故事也停在原地；回来再接着放（作者 2026-12-13 要求）。
+  // 只跟着事件走，不看一开始有没有焦点（嵌在别的页面里时，一开始往往没有焦点）。
+  window.addEventListener('blur', () => setAway(true));
+  window.addEventListener('focus', () => setAway(false));
+  document.addEventListener('visibilitychange', () => setAway(document.hidden || !document.hasFocus()));
 
   root.addEventListener('submit', (ev) => {
     const form = ev.target.closest('[data-form="debug"]');

@@ -21,6 +21,7 @@ export function createAudio() {
   let muted = false;
   let ducked = false; // 旁白在念的时候把配乐压低
   let narr = null; // 正在放的那一句旁白录音
+  let away = false; // 玩家切到了别的应用或别的标签页：所有声音停住
   const vol = { master: 1, sfx: 1, music: 1, voice: 1 };
   try {
     muted = localStorage.getItem(KEY) === 'off';
@@ -75,7 +76,7 @@ export function createAudio() {
   /** 第一次点击或按键时调用 */
   function unlock() {
     if (!ensure()) return;
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended' && !away) ctx.resume();
     // 有的浏览器要先问一次，朗读用的声音列表才会加载
     try {
       window.speechSynthesis?.getVoices();
@@ -365,9 +366,11 @@ export function createAudio() {
     try {
       narr = new Audio(url);
       narr.volume = narrLoud();
-      narr.play()?.catch?.(() => {
-        /* 放不出来就只看字幕 */
-      });
+      if (!away) {
+        narr.play()?.catch?.(() => {
+          /* 放不出来就只看字幕 */
+        });
+      }
       return true;
     } catch {
       narr = null;
@@ -383,6 +386,29 @@ export function createAudio() {
       /* 忽略 */
     }
     narr = null;
+  }
+
+  /**
+   * 玩家切到别的应用或别的标签页（on = true）时把所有声音停住，回来再接着放（作者 2026-12-13 要求）。
+   * 配乐和音效靠挂起 AudioContext，旁白录音和朗读各自暂停。
+   */
+  function setAway(on) {
+    on = !!on;
+    if (on === away) return;
+    away = on;
+    try {
+      if (away) {
+        if (ctx && ctx.state === 'running') ctx.suspend();
+        narr?.pause();
+        window.speechSynthesis?.pause?.();
+      } else {
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        if (narr && !narr.ended) narr.play()?.catch?.(() => {});
+        window.speechSynthesis?.resume?.();
+      }
+    } catch {
+      /* 忽略 */
+    }
   }
 
   /** 旁白开着的时候把配乐压低，关掉后恢复 */
@@ -402,9 +428,9 @@ export function createAudio() {
   }
 
   return {
-    unlock, play, speak, hush, narrate, stopNarration, duck, setMood, setMuted, setVolume,
+    unlock, play, speak, hush, narrate, stopNarration, duck, setAway, setMood, setMuted, setVolume,
     isMuted: () => muted,
     volumes: () => ({ ...vol }),
-    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), spoken, ducked, narrating: narr ? narr.src.split('/').pop() : null, narrAt: narr ? narr.currentTime : null }),
+    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), spoken, ducked, away, narrating: narr ? narr.src.split('/').pop() : null, narrAt: narr ? narr.currentTime : null }),
   };
 }
