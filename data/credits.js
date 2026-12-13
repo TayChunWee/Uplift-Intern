@@ -1,6 +1,6 @@
 // 制作名单（通关后黑幕上滚动的那一段，GDD 第 11.15 节）。文本字段统一 { en, zh }。
 // 这是 Honest AI Jam 的参赛作品，所以每一项都照实写是谁做的。
-// SFX 是音效录音的来源记录：素材包都来自 OpenGameArt，页面上的许可栏写的是 CC0；作者 2026-12-13 让 AI 从几百个里挑，听过三轮：前两轮各让换了十个，第三轮又换了七个，另有两个（手机消息、发现组合）选回了代码合成的版本；第四轮采集动物、采集矿物是作者从备选里自己选的，另有四个再换。
+// SFX 是音效录音的来源记录：素材包都来自 OpenGameArt，页面上的许可栏写的是 CC0；作者 2026-12-13 让 AI 从几百个里挑，听过三轮：前两轮各让换了十个，第三轮又换了七个，另有两个（手机消息、发现组合）选回了代码合成的版本；第四、五轮采集动物、采集矿物、采集植物是作者从备选里自己选的；第五轮点按、工具、神迹按作者写的理由改（加快、调轻、剪短）。
 // MUSIC 同时是配乐的来源记录：七首都来自 OpenGameArt，页面上的许可栏写的是 CC0，由作者 2026-12-13 在试听页里选定。
 
 /** 配乐：file 是 assets/music/ 里的文件名（按用处起的名），title / by / url 是原作品 */
@@ -16,10 +16,10 @@ export const MUSIC = [
 
 /** 音效：files 是 assets/sfx/ 里用到这个包的文件（哪个声音用哪个文件见 src/ui/audio.js 的 SAMPLES，怎么剪的见 tools/sfx/build.py） */
 export const SFX = [
-  { title: 'Interface Sounds', by: 'Kenney', url: 'https://opengameart.org/content/interface-sounds', files: ['refuse', 'drop', 'ratchet', 'unlock', 'scan', 'calm'] },
-  { title: '51 UI sound effects (buttons, switches and clicks)', by: 'Kenney', url: 'https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks', files: ['tick'] },
-  { title: '63 Digital sound effects (lasers, phasers, space etc.)', by: 'Kenney', url: 'https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc', files: ['hop'] },
-  { title: '75 CC0 breaking / falling / hit sfx', by: 'rubberduck', url: 'https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx', files: ['twig', 'rock'] },
+  { title: 'Interface Sounds', by: 'Kenney', url: 'https://opengameart.org/content/interface-sounds', files: ['tick', 'refuse', 'drop', 'unlock', 'scan', 'calm'] },
+  { title: '63 Digital sound effects (lasers, phasers, space etc.)', by: 'Kenney', url: 'https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc', files: ['pluck', 'hop'] },
+  { title: '50 RPG sound effects', by: 'Kenney', url: 'https://opengameart.org/content/50-rpg-sound-effects', files: ['pots'] },
+  { title: '75 CC0 breaking / falling / hit sfx', by: 'rubberduck', url: 'https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx', files: ['rock'] },
   { title: 'Metal Impact Sounds', by: 'BMacZero', url: 'https://opengameart.org/content/metal-impact-sounds', files: ['clang'] },
   { title: 'Pop sounds', by: 'cogitollc', url: 'https://opengameart.org/content/pop-sounds', files: ['pop1', 'pop2'] },
   { title: 'Bell dings/chimes', by: 'PWL', url: 'https://opengameart.org/content/bell-dingschimes', files: ['bell'] },
