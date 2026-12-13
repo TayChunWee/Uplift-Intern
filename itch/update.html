@@ -25,6 +25,11 @@
   .sfx-what b { display: block; font-weight: 600; } .sfx-what small { color: #9a93c4; font-size: 12px; }
   .sfx-swap { cursor: pointer; white-space: nowrap; user-select: none; } .sfx-swap input { width: 17px; height: 17px; vertical-align: -3px; accent-color: #ff8a5c; }
   .sfx-why { width: 100%; box-sizing: border-box; background: #100e26; color: #f1ead8; border: 1px solid #5a4a80; border-radius: 6px; padding: 6px 9px; font: 14px 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+  .sfx-new { font-size: 12px; color: #ffd166; white-space: nowrap; }
+  .sfx-opts { margin: 0 0 10px 54px; padding: 6px 10px 8px; border-left: 2px solid #3a3270; display: grid; gap: 4px; }
+  .sfx-opt { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; cursor: pointer; } .sfx-opt:hover { background: #241f4d; } .sfx-opt.on { background: #3a2230; outline: 1px solid #ff8a5c; }
+  .sfx-opt input { width: 16px; height: 16px; accent-color: #ff8a5c; flex: none; } .sfx-opt .sfx-play { width: 30px; height: 26px; font-size: 12px; flex: none; } .sfx-gap { width: 30px; flex: none; }
+  .sfx-opts .sfx-why { margin-top: 4px; }
   .sfx-reset { background: transparent; color: #b9b2dc; border: 1px solid #3a3270; border-radius: 6px; padding: 6px 12px; font: 13px 'Segoe UI', sans-serif; cursor: pointer; }
   .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .shots figure { margin: 0; } .shots img { width: 100%; display: block; border-radius: 4px; } .shots figcaption { font-size: 12px; color: #b9b2dc; }
 </style>
@@ -37,67 +42,212 @@
 <p class="lead">建议先做第 0 步（听音效），定下来之后再去 itch 上更新，免得传两次。下面的英文里每一句“我”都是替你写的，哪句不属实就告诉 AI 改。</p>
 
 
-<h2 id="sfx">第 0 步：先听一遍 AI 挑的音效</h2>
-<p class="warn"><b>第二轮：你上次勾的 10 个已经换了</b>（点按钮、手机消息、物品下落、工具、三种采集、神迹、警告、危机），其余 9 个没动。再听一遍，还有不满意的照样勾。</p>
-<p>一共 19 个，点 <b>&#9654;</b> 听（就是游戏里的放法：有的连放几下，有的放慢了）。不满意的勾上“换一个”，想说原因就写一句，不写也行。最后点最下面的<b>复制</b>，回到对话里直接粘贴，AI 就会照着改，不用再写别的。</p>
-<p class="note">飞船入轨、任务失败、发出信号这三种没有换成录音，还是代码合成的，这里听不到。勾选和写的字会记在这个浏览器里，刷新不会丢。</p>
+<h2 id="sfx">第 0 步：先听一遍音效</h2>
+<p class="warn"><b>第三轮：你上次勾的 10 个又换了一遍</b>（点按钮、手机消息、物品下落、工具、武器、神迹、发现组合、警告、危机、危机解除），其余 9 个没动。<br>
+AI 听不到声音，连猜两轮都没猜中，所以这次给这 10 个各多备了两个备选，再加上“原来代码合成的”那一版：<b>你直接点选哪个好就行</b>，不用再让 AI 猜。都不喜欢就选“都不要”。</p>
+<p>点 <b>&#9654;</b> 听（就是游戏里的放法）。最后点最下面的<b>复制</b>，回到对话里直接粘贴，AI 就照着改。</p>
+<p class="note">飞船入轨、任务失败、发出信号这三种一直是代码合成的，这里听不到。你的选择会记在这个浏览器里，刷新不会丢。</p>
 <div id="sfx-list"></div>
 <div class="blk">
   <div class="blk-head"><h3>其他想改的（可不写）</h3></div>
   <textarea id="sfx-other" style="height:64px" placeholder="比如：音效整体太响 / 换时代的旋律想短一点"></textarea>
 </div>
 <div class="blk">
-  <div class="blk-head"><h3>给 AI 的话（自动生成）</h3><span><button class="sfx-reset" id="sfx-reset">清空勾选</button> <button class="copy" data-copy="sfx-msg">复制</button></span></div>
-  <textarea id="sfx-msg" readonly style="height:170px"></textarea>
+  <div class="blk-head"><h3>给 AI 的话（自动生成）</h3><span><button class="sfx-reset" id="sfx-reset">清空选择</button> <button class="copy" data-copy="sfx-msg">复制</button></span></div>
+  <textarea id="sfx-msg" readonly style="height:190px"></textarea>
   <p class="note">复制后回到和 AI 的对话里粘贴、发送就行。</p>
 </div>
 <script>
 (() => {
-  const DATA = [{"name": "tick", "zh": "点按钮、切换工具", "group": "界面", "src": "Robin Lamb · UI Sound Effects", "seq": [["tick", 0, 1]], "gain": 0.18, "files": ["tick"]}, {"name": "refuse", "zh": "不能这么做（投不了、解锁不了）", "group": "界面", "src": "Kenney · Interface Sounds", "seq": [["refuse", 0, 1]], "gain": 0.17, "files": ["refuse"]}, {"name": "msg", "zh": "手机来消息", "group": "界面", "src": "railkill · Kalimba Two-Notes", "seq": [["msg", 0, 1]], "gain": 0.19, "files": ["msg"]}, {"name": "drop", "zh": "物品离开飞船往下掉", "group": "投放和解读", "src": "artisticdude · Swishes Sound Pack", "seq": [["drop", 0, 0.55]], "gain": 0.13, "files": ["drop"]}, {"name": "tool", "zh": "被认成工具", "group": "投放和解读", "src": "Kenney · 50 RPG sound effects", "seq": [["chop", 0, 1], ["chop", 0.19, 0.93]], "gain": 0.27, "files": ["chop"]}, {"name": "toy", "zh": "被认成玩具", "group": "投放和解读", "src": "cogitollc · Pop sounds", "seq": [["pop1", 0, 1], ["pop2", 0.1, 1.2], ["pop1", 0.2, 1.5]], "gain": 0.16, "files": ["pop1", "pop2"]}, {"name": "weapon", "zh": "被认成武器", "group": "投放和解读", "src": "Kenney · 50 RPG sound effects", "seq": [["slice", 0, 1]], "gain": 0.29, "files": ["slice"]}, {"name": "relic", "zh": "被认成圣物", "group": "投放和解读", "src": "PWL · Bell dings/chimes", "seq": [["bell", 0, 1]], "gain": 0.3, "files": ["bell"]}, {"name": "gather.flora", "zh": "采集植物", "group": "采集和解锁", "src": "Kenney · 50 RPG sound effects", "seq": [["rustle", 0, 1.15]], "gain": 0.2, "files": ["rustle"]}, {"name": "gather.fauna", "zh": "采集动物", "group": "采集和解锁", "src": "Kenney · 50 RPG sound effects", "seq": [["step1", 0, 1.35], ["step2", 0.1, 1.5]], "gain": 0.24, "files": ["step1", "step2"]}, {"name": "gather.mineral", "zh": "采集矿物", "group": "采集和解锁", "src": "BMacZero · Metal Impact Sounds", "seq": [["clack", 0, 1]], "gain": 0.3, "files": ["clack"]}, {"name": "unlock", "zh": "解锁一件物品", "group": "采集和解锁", "src": "Kenney · Interface Sounds", "seq": [["unlock", 0, 1]], "gain": 0.22, "files": ["unlock"]}, {"name": "miracle", "zh": "施放神迹", "group": "神迹和观察", "src": "EZduzziteh · Positive Sound", "seq": [["magic", 0, 1]], "gain": 0.17, "files": ["magic"]}, {"name": "observe", "zh": "观察一个村落", "group": "神迹和观察", "src": "Kenney · Interface Sounds", "seq": [["scan", 0, 1]], "gain": 0.11, "files": ["scan"]}, {"name": "sparkle", "zh": "发现组合、重新发现、调音量时的试音", "group": "大事", "src": "Kenney · Interface Sounds", "seq": [["sparkle", 0, 1]], "gain": 0.21, "files": ["sparkle"]}, {"name": "era", "zh": "进入新时代", "group": "大事", "src": "Fupi · Win Jingle", "seq": [["era", 0, 1]], "gain": 0.21, "files": ["era"]}, {"name": "warn", "zh": "有数值进了警告区", "group": "大事", "src": "Robin Lamb · UI Sound Effects", "seq": [["warn", 0, 1]], "gain": 0.12, "files": ["warn"]}, {"name": "crisis", "zh": "有数值进了危机倒计时", "group": "大事", "src": "Robin Lamb · UI Sound Effects", "seq": [["alarm", 0, 1], ["alarm", 0.5, 1]], "gain": 0.12, "files": ["alarm"]}, {"name": "calm", "zh": "危机解除", "group": "大事", "src": "Kenney · Interface Sounds", "seq": [["calm", 0, 1]], "gain": 0.15, "files": ["calm"]}];
-  const KEY = 'upliftIntern.sfxReview.2'; // 换了一轮音效：上一轮的勾选不带过来
-  let st = { pick: {}, why: {}, other: '' };
+  const DATA = [{"name": "tick", "zh": "点按钮、切换工具", "group": "界面", "src": "Robin Lamb · UI Sound Effects", "now": "一声低一点的轻点", "seq": [["tick", 0, 1]], "gain": 0.11, "files": ["tick"], "opts": [{"id": "B", "desc": "一声轻轻的“啵”", "src": "wubitog · 3 Pop Sounds", "seq": [["tick_b", 0, 1]], "gain": 0.15, "files": ["tick_b"]}, {"id": "C", "desc": "带一点余音的点击（比上一轮那个低）", "src": "Robin Lamb · UI Sound Effects", "seq": [["tick_c", 0, 1]], "gain": 0.16, "files": ["tick_c"]}]}, {"name": "refuse", "zh": "不能这么做（投不了、解锁不了）", "group": "界面", "src": "Kenney · Interface Sounds", "now": "", "seq": [["refuse", 0, 1]], "gain": 0.17, "files": ["refuse"], "opts": []}, {"name": "msg", "zh": "手机来消息", "group": "界面", "src": "wubitog · 3 Pop Sounds", "now": "两声软软的“啵”，像聊天气泡", "seq": [["msg", 0, 1], ["msg", 0.13, 1.26]], "gain": 0.26, "files": ["msg"], "opts": [{"id": "B", "desc": "一声清脆的“叮”", "src": "Robin Lamb · UI Sound Effects", "seq": [["msg_b", 0, 1]], "gain": 0.31, "files": ["msg_b"]}, {"id": "C", "desc": "一声柔和的“嘟”", "src": "FunnyDude · 5 Blip UI sound effects", "seq": [["msg_c", 0, 1]], "gain": 0.08, "files": ["msg_c"]}]}, {"name": "drop", "zh": "物品离开飞船往下掉", "group": "投放和解读", "src": "Kenney · Sci-Fi Sounds", "now": "舱门打开的一声“嘶”", "seq": [["drop", 0, 1]], "gain": 0.2, "files": ["drop"], "opts": [{"id": "B", "desc": "往下滑的一声", "src": "Kenney · Interface Sounds", "seq": [["drop_b", 0, 1]], "gain": 0.22, "files": ["drop_b"]}, {"id": "C", "desc": "一级一级往下掉的电子音", "src": "Kenney · 63 Digital sound effects", "seq": [["drop_c", 0, 1]], "gain": 0.09, "files": ["drop_c"]}]}, {"name": "tool", "zh": "被认成工具", "group": "投放和解读", "src": "rubberduck · 75 CC0 breaking / falling / hit sfx", "now": "敲三下木头", "seq": [["knock", 0, 1], ["knock", 0.13, 1.04], ["knock", 0.26, 0.97]], "gain": 0.23, "files": ["knock"], "opts": [{"id": "B", "desc": "拉几下锯子", "src": "rubberduck · 30 CC0 SFX loops", "seq": [["tool_b", 0, 1]], "gain": 0.2, "files": ["tool_b"]}, {"id": "C", "desc": "一声金属扣响", "src": "Kenney · 50 RPG sound effects", "seq": [["tool_c", 0, 1]], "gain": 0.31, "files": ["tool_c"]}]}, {"name": "toy", "zh": "被认成玩具", "group": "投放和解读", "src": "cogitollc · Pop sounds", "now": "", "seq": [["pop1", 0, 1], ["pop2", 0.1, 1.2], ["pop1", 0.2, 1.5]], "gain": 0.16, "files": ["pop1", "pop2"], "opts": []}, {"name": "weapon", "zh": "被认成武器", "group": "投放和解读", "src": "artisticdude · Swishes + BMacZero · Metal Impact Sounds", "now": "挥一下，再“当”一声", "seq": [["swing", 0, 0.8, 0.45], ["clang", 0.11, 1]], "gain": 0.23, "files": ["clang", "swing"], "opts": [{"id": "B", "desc": "拔刀声（起得慢一点的那种）", "src": "Kenney · 50 RPG sound effects", "seq": [["weapon_b", 0, 1]], "gain": 0.24, "files": ["weapon_b"]}, {"id": "C", "desc": "一声沉重的金属撞击", "src": "Kenney · Sci-Fi Sounds", "seq": [["weapon_c", 0, 1]], "gain": 0.44, "files": ["weapon_c"]}]}, {"name": "relic", "zh": "被认成圣物", "group": "投放和解读", "src": "PWL · Bell dings/chimes", "now": "", "seq": [["bell", 0, 1]], "gain": 0.3, "files": ["bell"], "opts": []}, {"name": "gather.flora", "zh": "采集植物", "group": "采集和解锁", "src": "Kenney · 50 RPG sound effects", "now": "", "seq": [["rustle", 0, 1.15]], "gain": 0.2, "files": ["rustle"], "opts": []}, {"name": "gather.fauna", "zh": "采集动物", "group": "采集和解锁", "src": "Kenney · 50 RPG sound effects", "now": "", "seq": [["step1", 0, 1.35], ["step2", 0.1, 1.5]], "gain": 0.24, "files": ["step1", "step2"], "opts": []}, {"name": "gather.mineral", "zh": "采集矿物", "group": "采集和解锁", "src": "BMacZero · Metal Impact Sounds", "now": "", "seq": [["clack", 0, 1]], "gain": 0.3, "files": ["clack"], "opts": []}, {"name": "unlock", "zh": "解锁一件物品", "group": "采集和解锁", "src": "Kenney · Interface Sounds", "now": "", "seq": [["unlock", 0, 1]], "gain": 0.22, "files": ["unlock"], "opts": []}, {"name": "miracle", "zh": "施放神迹", "group": "神迹和观察", "src": "Robin Lamb · UI Sound Effects", "now": "一串风铃", "seq": [["magic", 0, 1]], "gain": 0.24, "files": ["magic"], "opts": [{"id": "B", "desc": "飞碟光束的嗡鸣（一秒半）", "src": "farma · Ufo Beam", "seq": [["miracle_b", 0, 1]], "gain": 0.21, "files": ["miracle_b"]}, {"id": "C", "desc": "一声往上扫的亮音", "src": "Kenney · Interface Sounds", "seq": [["miracle_c", 0, 0.8]], "gain": 0.25, "files": ["miracle_c"]}]}, {"name": "observe", "zh": "观察一个村落", "group": "神迹和观察", "src": "Kenney · Interface Sounds", "now": "", "seq": [["scan", 0, 1]], "gain": 0.11, "files": ["scan"], "opts": []}, {"name": "sparkle", "zh": "发现组合、重新发现、调音量时的试音", "group": "大事", "src": "BMacZero · Metal Impact Sounds", "now": "一声金属的“叮”", "seq": [["sparkle", 0, 1]], "gain": 0.16, "files": ["sparkle"], "opts": [{"id": "B", "desc": "一声短促的小钟", "src": "PWL · Bell dings/chimes", "seq": [["sparkle_b", 0, 1]], "gain": 0.5, "files": ["sparkle_b"]}, {"id": "C", "desc": "上一轮那串音，放低放慢", "src": "Kenney · Interface Sounds", "seq": [["sparkle_c", 0, 0.6]], "gain": 0.21, "files": ["sparkle_c"]}]}, {"name": "era", "zh": "进入新时代", "group": "大事", "src": "Fupi · Win Jingle", "now": "", "seq": [["era", 0, 1]], "gain": 0.21, "files": ["era"], "opts": []}, {"name": "warn", "zh": "有数值进了警告区", "group": "大事", "src": "frosty ham · Alert/Notification Sound", "now": "一段低低的提示音", "seq": [["warn", 0, 1]], "gain": 0.12, "files": ["warn"], "opts": [{"id": "B", "desc": "一声低沉的“咚”", "src": "Robin Lamb · UI Sound Effects", "seq": [["warn_b", 0, 1]], "gain": 0.28, "files": ["warn_b"]}, {"id": "C", "desc": "三个往下的音", "src": "Kenney · Interface Sounds", "seq": [["warn_c", 0, 1]], "gain": 0.11, "files": ["warn_c"]}]}, {"name": "crisis", "zh": "有数值进了危机倒计时", "group": "大事", "src": "yd · Short alarm", "now": "一段一秒多的警报", "seq": [["alarm", 0, 1]], "gain": 0.13, "files": ["alarm"], "opts": [{"id": "B", "desc": "两遍双音提示", "src": "Kenney · 63 Digital sound effects", "seq": [["crisis_b", 0, 1], ["crisis_b", 0.85, 1]], "gain": 0.22, "files": ["crisis_b"]}, {"id": "C", "desc": "两下短促的错误音", "src": "Kenney · Interface Sounds", "seq": [["crisis_c", 0, 1], ["crisis_c", 0.42, 1]], "gain": 0.24, "files": ["crisis_c"]}]}, {"name": "calm", "zh": "危机解除", "group": "大事", "src": "Kenney · Interface Sounds", "now": "一声慢慢亮起来的上扬音", "seq": [["calm", 0, 1]], "gain": 0.16, "files": ["calm"], "opts": [{"id": "B", "desc": "一声平滑上扬的音", "src": "Kenney · Interface Sounds", "seq": [["calm_b", 0, 1]], "gain": 0.12, "files": ["calm_b"]}, {"id": "C", "desc": "一声电子的上扬音", "src": "Kenney · 63 Digital sound effects", "seq": [["calm_c", 0, 1]], "gain": 0.11, "files": ["calm_c"]}]}];
+  const KEY = 'upliftIntern.sfxReview.3'; // 每换一轮音效就换一个键：上一轮的选择不带过来
+  let st = { pick: {}, why: {}, opt: {}, other: '' };
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 存不了就算了 */ }
   const list = document.getElementById('sfx-list'), msg = document.getElementById('sfx-msg'), other = document.getElementById('sfx-other');
   other.value = st.other || '';
-  const play = (d) => { for (const [file, t0, rate] of d.seq) setTimeout(() => { const a = new Audio('../assets/sfx/' + file + '.mp3'); a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, d.gain * 2.5); a.play(); }, t0 * 1000); };
+  // 录音：和游戏里一样的几下、一样的变速
+  const play = (seq, gain, base) => { for (const [file, t0, rate, level = 1] of seq) setTimeout(() => { const a = new Audio(base + file + '.mp3'); a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, gain * level * 2.5); a.play(); }, t0 * 1000); };
+  // 原来代码合成的那一版：SOUNDS 是从游戏的 audio.js 里原样抄来的
+  const synth = (() => {
+    let ctx = null, sfxBus = null, noiseBuf = null;
+    const note = (semi) => 220 * Math.pow(2, semi / 12);
+    function tone({ type = 'sine', f, to = 0, t0 = 0, dur = 0.2, vol = 0.1, attack = 0.006, detune = 0 }) {
+      const t = ctx.currentTime + t0, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur); o.detune.value = detune;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function noise({ t0 = 0, dur = 0.2, vol = 0.1, f = 1200, to = 0, q = 1, type = 'bandpass' }) {
+      const t = ctx.currentTime + t0, src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noiseBuf; src.loop = true; flt.type = type; flt.Q.value = q; flt.frequency.setValueAtTime(f, t); if (to) flt.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.05, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(flt); flt.connect(g); g.connect(sfxBus); src.start(t); src.stop(t + dur + 0.05);
+    }
+    const run = (semis, { type = 'triangle', step = 0.08, dur = 0.16, vol = 0.09, v = 1 } = {}) => semis.forEach((s, i) => tone({ type, f: note(s) * v, t0: i * step, dur, vol }));
+  const SOUNDS = {
+    tick: (v) => tone({ type: 'triangle', f: 880 * v, dur: 0.05, vol: 0.05 }),
+    refuse: () => {
+      tone({ type: 'triangle', f: 196, dur: 0.08, vol: 0.08 });
+      tone({ type: 'triangle', f: 174, t0: 0.09, dur: 0.1, vol: 0.08 });
+    },
+    // 物品离开飞船往下掉
+    drop: (v) => {
+      noise({ dur: 0.5, vol: 0.07, f: 2600, to: 320, q: 2 });
+      tone({ f: 560 * v, to: 140, dur: 0.5, vol: 0.09 });
+    },
+    // 四种解读，各有各的脾气
+    tool: (v) => run([12, 16, 19], { v, step: 0.09, dur: 0.22 }),
+    toy: (v) => run([19, 24, 19, 28], { v, step: 0.075, dur: 0.1, vol: 0.08 }),
+    weapon: (v) => {
+      tone({ type: 'sawtooth', f: note(-12) * v, to: note(-15), dur: 0.55, vol: 0.09 });
+      tone({ type: 'sawtooth', f: note(-6) * v, to: note(-8), dur: 0.45, vol: 0.05 });
+      noise({ dur: 0.18, vol: 0.09, f: 900, q: 0.8 });
+    },
+    relic: (v) => [12, 19, 24, 31].forEach((s, i) => tone({ f: note(s) * v, t0: i * 0.03, dur: 1.5, vol: 0.06, detune: i * 3 })),
+    // 采集：植物、动物、矿物各一个音色
+    gather: (v, kind) => {
+      if (kind === 'mineral') {
+        tone({ type: 'triangle', f: 1320 * v, dur: 0.07, vol: 0.09 });
+        noise({ dur: 0.06, vol: 0.06, f: 3000, q: 3 });
+      } else if (kind === 'fauna') {
+        tone({ f: 440 * v, to: 660 * v, dur: 0.1, vol: 0.09 });
+        tone({ f: 520 * v, to: 780 * v, t0: 0.11, dur: 0.1, vol: 0.07 });
+      } else {
+        tone({ type: 'triangle', f: 660 * v, to: 990 * v, dur: 0.13, vol: 0.09 });
+      }
+    },
+    unlock: (v) => run([12, 16, 19, 24], { v, step: 0.07, dur: 0.2 }),
+    miracle: (v) => {
+      noise({ dur: 0.9, vol: 0.08, f: 300, to: 3200, q: 1.5 });
+      tone({ f: note(7) * v, to: note(19) * v, dur: 0.9, vol: 0.08, attack: 0.3 });
+    },
+    observe: (v) => {
+      tone({ f: 1320 * v, dur: 0.6, vol: 0.07 });
+      tone({ f: 1320 * v, t0: 0.26, dur: 0.5, vol: 0.03 });
+    },
+    sparkle: (v) => run([24, 28, 31, 36], { v, type: 'sine', step: 0.05, dur: 0.25, vol: 0.05 }),
+    // 换时代：三个往上走的和弦
+    era: () => {
+      [[0, 7, 12], [5, 12, 17], [7, 12, 16, 19]].forEach((chord, i) =>
+        chord.forEach((s) => tone({ type: 'triangle', f: note(s), t0: i * 0.3, dur: i === 2 ? 1.3 : 0.5, vol: 0.07 }))
+      );
+    },
+    warn: () => {
+      tone({ f: 660, dur: 0.14, vol: 0.07 });
+      tone({ f: 660, t0: 0.2, dur: 0.14, vol: 0.07 });
+    },
+    crisis: () => {
+      for (let i = 0; i < 3; i++) {
+        tone({ type: 'triangle', f: 740, t0: i * 0.3, dur: 0.14, vol: 0.1 });
+        tone({ type: 'triangle', f: 554, t0: i * 0.3 + 0.15, dur: 0.14, vol: 0.1 });
+      }
+    },
+    calm: () => tone({ f: 554, to: 740, dur: 0.32, vol: 0.07 }),
+    // 手机来消息：两声短促的"嘀嘟"
+    msg: (v) => {
+      tone({ type: 'sine', f: 1175 * v, dur: 0.07, vol: 0.06 });
+      tone({ type: 'sine', f: 1568 * v, t0: 0.09, dur: 0.1, vol: 0.06 });
+    },
+    // 开新局：飞船滑进轨道，一声由低到高的长音，落在一个和弦上
+    arrive: () => {
+      tone({ type: 'sine', f: 110, to: 440, dur: 1.5, vol: 0.06 });
+      noise({ dur: 1.6, vol: 0.05, f: 300, to: 2400, q: 0.8 });
+      [0, 7, 12, 16].forEach((s2, i) => tone({ type: 'triangle', f: note(s2), t0: 1.45 + i * 0.07, dur: 1.4, vol: 0.055 }));
+    },
+    fail: () => {
+      run([12, 8, 5, 0], { step: 0.22, dur: 0.42, vol: 0.09 });
+      tone({ type: 'sawtooth', f: note(-24), t0: 0.66, dur: 1.2, vol: 0.06 });
+    },
+    // 发出信号：三声短促的电波，然后一个慢慢展开的和弦
+    final: () => {
+      for (let i = 0; i < 3; i++) tone({ f: 1046, t0: i * 0.18, dur: 0.09, vol: 0.08 });
+      [0, 7, 12, 16, 19].forEach((s, i) => tone({ type: 'triangle', f: note(s), t0: 0.7 + i * 0.12, dur: 2.2, vol: 0.06 }));
+    },
+  };
+    return (name) => {
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        sfxBus = ctx.createGain(); sfxBus.gain.value = 2.5; sfxBus.connect(ctx.destination); // 和上面录音的音量对齐
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      ctx.resume();
+      const [n, arg] = name.split('.');
+      SOUNDS[n](1, arg);
+    };
+  })();
+  const LABEL = { B: '备选 B', C: '备选 C' };
   function compose() {
-    const bad = DATA.filter((d) => st.pick[d.name]);
+    const lines = [];
+    for (const d of DATA) {
+      const why = (st.why[d.name] || '').trim();
+      if (d.opts.length) {
+        const o = st.opt[d.name] || 'A';
+        const alt = d.opts.find((x) => x.id === o);
+        if (alt) lines.push(d.name + '（' + d.zh + '）：改用' + LABEL[o] + '（' + alt.desc + '；备选文件 ' + alt.files.join(' + ') + '，来自 ' + alt.src + '）');
+        else if (o === 'S') lines.push(d.name + '（' + d.zh + '）：用回原来代码合成的那一版');
+        else if (o === 'X') lines.push(d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '）：这几个都不要，再找别的。' + (why ? '理由：' + why : '没写理由，你自己判断'));
+      } else if (st.pick[d.name]) {
+        lines.push(d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '，来自 ' + d.src + '）：换一个。' + (why ? '理由：' + why : '没写理由，你自己判断，换一个更合适的'));
+      }
+    }
     const extra = (st.other || '').trim();
     const L = ['【音效反馈 · Uplift Intern】'];
-    if (!bad.length && !extra) {
-      L.push('第二轮的 19 个音效我都听过了，全部保留，不用换。');
+    if (!lines.length && !extra) {
+      L.push('第三轮的 19 个音效我都听过了，全部保留，不用换。');
     } else {
-      L.push('第二轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
-      if (bad.length) {
-        L.push('', '要换的（' + bad.length + ' 个）：');
-        bad.forEach((d, i) => { const why = (st.why[d.name] || '').trim(); L.push((i + 1) + '. ' + d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '，来自 ' + d.src + '）：' + (why || '没写理由，你自己判断，换一个更合适的')); });
-        L.push('', '其余 ' + (DATA.length - bad.length) + ' 个保留不动。');
-      } else {
-        L.push('', '19 个都保留，不用换。');
-      }
+      L.push('第三轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
+      if (lines.length) { L.push('', '要改的（' + lines.length + ' 个）：'); lines.forEach((t, i) => L.push((i + 1) + '. ' + t)); L.push('', '其余 ' + (DATA.length - lines.length) + ' 个保留不动。'); }
+      else L.push('', '19 个都保留，不用换。');
       if (extra) L.push('', '其他要求：' + extra);
       L.push('', '改完照常验证、提交、更新网页版、重新打包，再告诉我 itch 上要重做哪几步。');
     }
     msg.value = L.join('\n');
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 存不了就算了 */ }
   }
+  const btn = (fn) => { const b = document.createElement('button'); b.className = 'sfx-play'; b.title = '试听'; b.innerHTML = '&#9654;'; b.addEventListener('click', (ev) => { ev.preventDefault(); fn(); }); return b; };
   let group = '';
+  const shows = [];
   for (const d of DATA) {
     if (d.group !== group) { group = d.group; const h = document.createElement('h3'); h.className = 'sfx-group'; h.textContent = group; list.appendChild(h); }
     const row = document.createElement('div'); row.className = 'sfx-row'; row.dataset.name = d.name;
-    row.innerHTML = '<button class="sfx-play" title="试听">&#9654;</button><div class="sfx-what"><b></b><small></small></div><label class="sfx-swap"><input type="checkbox"> 换一个</label><input class="sfx-why" type="text" placeholder="理由（可不写），比如：太吵、太响、不像">';
-    row.querySelector('b').textContent = d.zh;
-    row.querySelector('small').textContent = d.name + ' · ' + d.src;
-    const box = row.querySelector('input[type=checkbox]'), why = row.querySelector('.sfx-why');
-    const show = () => { box.checked = !!st.pick[d.name]; why.value = st.why[d.name] || ''; why.style.display = box.checked ? '' : 'none'; row.classList.toggle('on', box.checked); };
-    row.querySelector('.sfx-play').addEventListener('click', () => play(d));
-    box.addEventListener('change', () => { st.pick[d.name] = box.checked; show(); if (box.checked) why.focus(); compose(); });
+    let show;
+    row.appendChild(btn(() => play(d.seq, d.gain, '../assets/sfx/')));
+    const what = document.createElement('div'); what.className = 'sfx-what';
+    what.innerHTML = '<b></b><small></small>'; what.querySelector('b').textContent = d.zh; what.querySelector('small').textContent = d.name + ' · ' + d.src;
+    row.appendChild(what);
+    const why = document.createElement('input'); why.className = 'sfx-why'; why.type = 'text'; why.placeholder = '理由（可不写），比如：太吵、太响、不像';
     why.addEventListener('input', () => { st.why[d.name] = why.value; compose(); });
-    row._show = show; show();
     list.appendChild(row);
+    if (d.opts.length) {
+      row.classList.add('has-opts');
+      const tag = document.createElement('span'); tag.className = 'sfx-new'; tag.textContent = '这一轮换过'; row.appendChild(tag);
+      const box = document.createElement('div'); box.className = 'sfx-opts'; box.dataset.name = d.name;
+      const choices = [['A', '就用现在这个：' + d.now, () => play(d.seq, d.gain, '../assets/sfx/')]]
+        .concat(d.opts.map((o) => [o.id, LABEL[o.id] + '：' + o.desc, () => play(o.seq, o.gain, '../audition/sfx-alt/')]))
+        .concat([['S', '原来代码合成的那一版', () => synth(d.name)], ['X', '都不要，再找别的', null]]);
+      for (const [id, text, fn] of choices) {
+        const lab = document.createElement('label'); lab.className = 'sfx-opt'; lab.dataset.opt = id;
+        const r = document.createElement('input'); r.type = 'radio'; r.name = 'sfx-' + d.name; r.value = id;
+        r.addEventListener('change', () => { st.opt[d.name] = id; show(); if (id === 'X') why.focus(); compose(); });
+        lab.appendChild(r); if (fn) lab.appendChild(btn(fn)); else { const sp = document.createElement('span'); sp.className = 'sfx-gap'; lab.appendChild(sp); }
+        const sp = document.createElement('span'); sp.textContent = text; lab.appendChild(sp);
+        box.appendChild(lab);
+      }
+      box.appendChild(why);
+      list.appendChild(box);
+      show = () => { const o = st.opt[d.name] || 'A'; box.querySelectorAll('input[type=radio]').forEach((r) => { r.checked = r.value === o; r.parentElement.classList.toggle('on', r.checked && o !== 'A'); }); why.value = st.why[d.name] || ''; why.style.display = o === 'X' ? '' : 'none'; row.classList.toggle('on', o !== 'A'); };
+    } else {
+      const lab = document.createElement('label'); lab.className = 'sfx-swap'; lab.innerHTML = '<input type="checkbox"> 换一个';
+      const cb = lab.querySelector('input');
+      cb.addEventListener('change', () => { st.pick[d.name] = cb.checked; show(); if (cb.checked) why.focus(); compose(); });
+      row.appendChild(lab); row.appendChild(why);
+      show = () => { cb.checked = !!st.pick[d.name]; why.value = st.why[d.name] || ''; why.style.display = cb.checked ? '' : 'none'; row.classList.toggle('on', cb.checked); };
+    }
+    shows.push(show); show();
   }
   other.addEventListener('input', () => { st.other = other.value; compose(); });
-  document.getElementById('sfx-reset').addEventListener('click', () => { st = { pick: {}, why: {}, other: '' }; other.value = ''; list.querySelectorAll('.sfx-row').forEach((r) => r._show()); compose(); });
+  document.getElementById('sfx-reset').addEventListener('click', () => { st = { pick: {}, why: {}, opt: {}, other: '' }; other.value = ''; shows.forEach((f) => f()); compose(); });
   compose();
 })();
 </script>
@@ -164,7 +314,7 @@
 &lt;p&gt;Art: AI, as code, with one exception. Apart from the opening story there are no image or video files. The planet, buildings, villagers, animals and items are low-poly 3D models generated by code; the item icons are SVG written in code; the interface is CSS; fonts are system fonts. I chose the direction (a small living planet you can spin and zoom, flat cartoon colours, and how three of the villager body types should look). Claude designed the specific shapes.&lt;/p&gt;
 &lt;p&gt;The exception is the opening story: five silent six-second clips generated by Seedance 2.0. Claude first drew these scenes in code. I found them too crude and asked for Seedance instead. Claude wrote the prompts and used real screenshots of the game as reference images, so the planet, the villagers and the ship look like the ones in the game. I approved a test clip before the rest were made, and I paid for the credits. The captions are not in the videos; the game draws them.&lt;/p&gt;
 &lt;p&gt;The narration over those clips is AI as well: ten short recordings (five lines, in English and in Chinese) generated by Seed Audio 1.5. Claude wrote the lines. Claude cannot hear, so it first chose voices by measuring their pitch; I listened to the samples and picked two different ones. Later I had the lines shortened so the clips could play at normal speed, and the Chinese rewritten because it read like a machine translation.&lt;/p&gt;
-&lt;p&gt;Sound effects: mostly not made by AI, but chosen by AI. Nineteen of the game's sounds are short recordings from CC0 packs on OpenGameArt: "Interface Sounds" and "50 RPG sound effects" by Kenney, "UI Sound Effects" by Robin Lamb, "Pop sounds" by cogitollc, "Bell dings/chimes" by PWL, "Win Jingle" by Fupi, "Kalimba Two-Notes" by railkill, "Swishes Sound Pack" by artisticdude, "Metal Impact Sounds" by BMacZero and "Positive Sound" by EZduzziteh. There were several hundred candidates, too many for me to audition one by one, so I told Claude to analyse them and choose. Claude cannot hear: it chose by file names, measurements and spectrograms. I then listened to its nineteen picks and had it replace ten of them. Three sounds (arriving in orbit, a failed mission, sending the signal) are still synthesized by code Claude wrote, and so is any sound whose file fails to load. Until 13 December every sound effect was synthesized that way.&lt;/p&gt;
+&lt;p&gt;Sound effects: mostly not made by AI, but chosen by AI. Nineteen of the game's sounds are short recordings from CC0 packs on OpenGameArt, by Kenney, Robin Lamb, BMacZero, cogitollc, wubitog, PWL, Fupi, artisticdude, rubberduck, frosty ham and yd (the packs are named in the in-game credits). There were several hundred candidates, too many for me to audition one by one, so I told Claude to analyse them and choose. Claude cannot hear: it chose by file names, measurements and spectrograms. I then listened to its nineteen picks, twice, and each time had it replace ten of them. Three sounds (arriving in orbit, a failed mission, sending the signal) are still synthesized by code Claude wrote, and so is any sound whose file fails to load. Until 13 December every sound effect was synthesized that way.&lt;/p&gt;
 &lt;p&gt;Music: not AI, and not written by me. The game plays seven existing tracks from OpenGameArt, all published there under CC0. I asked Claude to download the CC0 music it had found so that I could listen; I picked these seven by ear and decided where each one plays. Claude only matched their loudness and compressed the files. Title screen: "Exploration Theme" by CleytonKauffman. Opening story: "Space Music: Out There" by yd. In play, calm and crisis: two tracks from "Gravity Turn" by vitalezzz. Failed and successful endings: "Calm Ambient 3 (Lifewave 2k)" and "Calm Ambient 1 (Synthwave 4k)" by cynicmusic. Credits: "Morning Sky" by Centurion_of_war. Until 13 December the background was an ambient drone synthesized by Claude's code; it now plays only if the music files fail to load.&lt;/p&gt;
 &lt;p&gt;Voice: apart from the narration, the one spoken line when you fail is read by the player's own browser text-to-speech, so it sounds different on every machine. I wrote that line (in Chinese; Claude translated it). Three alternate lines are Claude's.&lt;/p&gt;
 &lt;p&gt;Writing: item descriptions, the villagers' quotes, the endings, the supervisor's lines, the opening narration and the credits are AI drafts, in English and Chinese.&lt;/p&gt;
@@ -226,7 +376,7 @@ The exception is the opening story: five silent six-second clips generated by Se
 
 The narration over those clips is AI as well: ten short recordings (five lines, in English and in Chinese) generated by Seed Audio 1.5. Claude wrote the lines. Claude cannot hear, so it first chose voices by measuring their pitch; I listened to the samples and picked two different ones. Later I had the lines shortened so the clips could play at normal speed, and the Chinese rewritten because it read like a machine translation.
 
-Sound effects: mostly not made by AI, but chosen by AI. Nineteen of the game's sounds are short recordings from CC0 packs on OpenGameArt: "Interface Sounds" and "50 RPG sound effects" by Kenney, "UI Sound Effects" by Robin Lamb, "Pop sounds" by cogitollc, "Bell dings/chimes" by PWL, "Win Jingle" by Fupi, "Kalimba Two-Notes" by railkill, "Swishes Sound Pack" by artisticdude, "Metal Impact Sounds" by BMacZero and "Positive Sound" by EZduzziteh. There were several hundred candidates, too many for me to audition one by one, so I told Claude to analyse them and choose. Claude cannot hear: it chose by file names, measurements and spectrograms. I then listened to its nineteen picks and had it replace ten of them. Three sounds (arriving in orbit, a failed mission, sending the signal) are still synthesized by code Claude wrote, and so is any sound whose file fails to load. Until 13 December every sound effect was synthesized that way.
+Sound effects: mostly not made by AI, but chosen by AI. Nineteen of the game's sounds are short recordings from CC0 packs on OpenGameArt, by Kenney, Robin Lamb, BMacZero, cogitollc, wubitog, PWL, Fupi, artisticdude, rubberduck, frosty ham and yd (the packs are named in the in-game credits). There were several hundred candidates, too many for me to audition one by one, so I told Claude to analyse them and choose. Claude cannot hear: it chose by file names, measurements and spectrograms. I then listened to its nineteen picks, twice, and each time had it replace ten of them. Three sounds (arriving in orbit, a failed mission, sending the signal) are still synthesized by code Claude wrote, and so is any sound whose file fails to load. Until 13 December every sound effect was synthesized that way.
 
 Music: not AI, and not written by me. The game plays seven existing tracks from OpenGameArt, all published there under CC0. I asked Claude to download the CC0 music it had found so that I could listen; I picked these seven by ear and decided where each one plays. Claude only matched their loudness and compressed the files. Title screen: "Exploration Theme" by CleytonKauffman. Opening story: "Space Music: Out There" by yd. In play, calm and crisis: two tracks from "Gravity Turn" by vitalezzz. Failed and successful endings: "Calm Ambient 3 (Lifewave 2k)" and "Calm Ambient 1 (Synthwave 4k)" by cynicmusic. Credits: "Morning Sky" by Centurion_of_war. Until 13 December the background was an ambient drone synthesized by Claude's code; it now plays only if the music files fail to load.
 
@@ -235,7 +385,7 @@ Voice: apart from the narration, the one spoken line when you fail is read by th
 Writing: item descriptions, the villagers' quotes, the endings, the supervisor's lines, the opening narration and the credits are AI drafts, in English and Chinese.
 
 These answers were drafted by Claude from the dev log it kept during the jam; I checked and edited them.</textarea>
-    <details><summary>中文对照（只给你看，不用贴）</summary><div class="zh"><p>美术：AI 做的，形式是代码，只有一处例外。除了开场故事，没有任何图片或视频文件。星球、建筑、居民、动物和物品都是代码生成的低多边形 3D 模型；物品图标是用代码写的 SVG；界面是 CSS；字体用的是系统字体。方向是我选的（一颗可以旋转和缩放的、活着的小星球，扁平卡通配色，以及其中三种居民体型该长什么样）。具体造型是 Claude 设计的。</p><p>例外是开场故事：五段无声的六秒短片，由 Seedance 2.0 生成。Claude 起初是用代码画的这几幕。我觉得太简陋，要求改用 Seedance。提示词是 Claude 写的，参考图用的是真实的游戏截图，所以星球、居民和飞船看起来和游戏里的一样。其余几段生成之前，我先看过并同意了一段试片；点数是我付的。旁白文字不在视频里，是游戏自己显示的。</p><p>短片上的旁白也是 AI 做的：十段短录音（五句话，英文和中文各一套），由 Seed Audio 1.5 生成。台词是 Claude 写的。Claude 听不到声音，所以它一开始是靠量音高来选声音的；我听了试听样本，另选了两个。后来我让它把台词改短，这样短片可以按原速播放；中文也让它重写了，因为读起来像机器翻译。</p><p>音效：大部分不是 AI 做的，但是 AI 挑的。游戏里有十九种声音是短录音，来自 OpenGameArt 上的 CC0 素材包：Kenney 的《Interface Sounds》《50 RPG sound effects》，Robin Lamb 的《UI Sound Effects》，cogitollc 的《Pop sounds》，PWL 的《Bell dings/chimes》，Fupi 的《Win Jingle》，railkill 的《Kalimba Two-Notes》，artisticdude 的《Swishes Sound Pack》，BMacZero 的《Metal Impact Sounds》，EZduzziteh 的《Positive Sound》。候选有几百个，我没法一个一个试听，所以让 Claude 自己分析、挑选。Claude 听不到声音：它是靠文件名、测量数据和频谱图挑的。之后我把它挑的十九个听了一遍，让它换掉了其中十个。有三种声音（飞船入轨、任务失败、发出信号）仍然是 Claude 写的代码合成的；哪个声音的文件读不出来，也会退回合成的版本。12 月 13 日之前，所有音效都是这样合成的。</p><p>音乐：不是 AI 做的，也不是我写的。游戏里放的是七首现成的曲子，来自 OpenGameArt，在那里都是以 CC0 发布的。我让 Claude 把它找到的 CC0 音乐下载下来给我听；这七首是我亲耳挑的，每一首放在哪里也是我定的。Claude 只是把它们的响度调齐、把文件压小。主页面：CleytonKauffman 的《Exploration Theme》。开场故事：yd 的《Space Music: Out There》。游戏中平时和危机：vitalezzz 的《Gravity Turn》里的两首。失败和成功的结局：cynicmusic 的《Calm Ambient 3 (Lifewave 2k)》和《Calm Ambient 1 (Synthwave 4k)》。制作名单：Centurion_of_war 的《Morning Sky》。12 月 13 日之前，背景声是 Claude 的代码合成的一层氛围铺底；现在只有音乐文件加载失败时才会播放它。</p><p>语音：除了旁白之外，失败时的那一句语音，是玩家自己浏览器里的文字朗读功能念的，所以每台机器上听起来都不一样。那句话是我写的（用中文写的，Claude 翻译成英文）。另外三句替换用的台词是 Claude 写的。</p><p>文案：物品说明、居民说的话、结局、上司的台词、开场旁白和制作名单都是 AI 写的草稿，有英文和中文两份。</p><p>这些答案由 Claude 根据它在比赛期间记的开发日志起草，我核对并修改过。</p></div></details>
+    <details><summary>中文对照（只给你看，不用贴）</summary><div class="zh"><p>美术：AI 做的，形式是代码，只有一处例外。除了开场故事，没有任何图片或视频文件。星球、建筑、居民、动物和物品都是代码生成的低多边形 3D 模型；物品图标是用代码写的 SVG；界面是 CSS；字体用的是系统字体。方向是我选的（一颗可以旋转和缩放的、活着的小星球，扁平卡通配色，以及其中三种居民体型该长什么样）。具体造型是 Claude 设计的。</p><p>例外是开场故事：五段无声的六秒短片，由 Seedance 2.0 生成。Claude 起初是用代码画的这几幕。我觉得太简陋，要求改用 Seedance。提示词是 Claude 写的，参考图用的是真实的游戏截图，所以星球、居民和飞船看起来和游戏里的一样。其余几段生成之前，我先看过并同意了一段试片；点数是我付的。旁白文字不在视频里，是游戏自己显示的。</p><p>短片上的旁白也是 AI 做的：十段短录音（五句话，英文和中文各一套），由 Seed Audio 1.5 生成。台词是 Claude 写的。Claude 听不到声音，所以它一开始是靠量音高来选声音的；我听了试听样本，另选了两个。后来我让它把台词改短，这样短片可以按原速播放；中文也让它重写了，因为读起来像机器翻译。</p><p>音效：大部分不是 AI 做的，但是 AI 挑的。游戏里有十九种声音是短录音，来自 OpenGameArt 上的 CC0 素材包，作者是 Kenney、Robin Lamb、BMacZero、cogitollc、wubitog、PWL、Fupi、artisticdude、rubberduck、frosty ham 和 yd（素材包的名字列在游戏里的制作名单上）。候选有几百个，我没法一个一个试听，所以让 Claude 自己分析、挑选。Claude 听不到声音：它是靠文件名、测量数据和频谱图挑的。之后我把它挑的十九个听了两遍，每一遍都让它换掉了其中十个。有三种声音（飞船入轨、任务失败、发出信号）仍然是 Claude 写的代码合成的；哪个声音的文件读不出来，也会退回合成的版本。12 月 13 日之前，所有音效都是这样合成的。</p><p>音乐：不是 AI 做的，也不是我写的。游戏里放的是七首现成的曲子，来自 OpenGameArt，在那里都是以 CC0 发布的。我让 Claude 把它找到的 CC0 音乐下载下来给我听；这七首是我亲耳挑的，每一首放在哪里也是我定的。Claude 只是把它们的响度调齐、把文件压小。主页面：CleytonKauffman 的《Exploration Theme》。开场故事：yd 的《Space Music: Out There》。游戏中平时和危机：vitalezzz 的《Gravity Turn》里的两首。失败和成功的结局：cynicmusic 的《Calm Ambient 3 (Lifewave 2k)》和《Calm Ambient 1 (Synthwave 4k)》。制作名单：Centurion_of_war 的《Morning Sky》。12 月 13 日之前，背景声是 Claude 的代码合成的一层氛围铺底；现在只有音乐文件加载失败时才会播放它。</p><p>语音：除了旁白之外，失败时的那一句语音，是玩家自己浏览器里的文字朗读功能念的，所以每台机器上听起来都不一样。那句话是我写的（用中文写的，Claude 翻译成英文）。另外三句替换用的台词是 Claude 写的。</p><p>文案：物品说明、居民说的话、结局、上司的台词、开场旁白和制作名单都是 AI 写的草稿，有英文和中文两份。</p><p>这些答案由 Claude 根据它在比赛期间记的开发日志起草，我核对并修改过。</p></div></details>
   </section>
 <table>
   <tr><th>其余三题</th><th>怎么办</th></tr>

@@ -60,105 +60,205 @@ for _, en, _zh in CHANGES:
 
 changes_html = ''.join(u'<div class="chg"><b>%s</b><p class="en">%s</p><p class="zh1">%s</p></div>' % (t, esc(en), zh) for t, en, zh in CHANGES)
 
-# ── step 0: the sound effects the AI picked, one row each, with "replace this one" + reason + one copy button ──
+# ── step 0: the sound effects, one row each. The author listens, and for the ones that were replaced this round
+#    can pick an alternative by ear (or the old synthesized version) instead of having the AI guess again. ──
 # The table comes from SAMPLES in src/ui/audio.js, so the page plays each sound the way the game does.
-SFX_NOTES = [  # sound name, what it is in the game, where the recording came from
-    ('tick', u'点按钮、切换工具', u'界面', 'Robin Lamb · UI Sound Effects'),
-    ('refuse', u'不能这么做（投不了、解锁不了）', u'界面', 'Kenney · Interface Sounds'),
-    ('msg', u'手机来消息', u'界面', 'railkill · Kalimba Two-Notes'),
-    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'artisticdude · Swishes Sound Pack'),
-    ('tool', u'被认成工具', u'投放和解读', 'Kenney · 50 RPG sound effects'),
-    ('toy', u'被认成玩具', u'投放和解读', 'cogitollc · Pop sounds'),
-    ('weapon', u'被认成武器', u'投放和解读', 'Kenney · 50 RPG sound effects'),
-    ('relic', u'被认成圣物', u'投放和解读', 'PWL · Bell dings/chimes'),
-    ('gather.flora', u'采集植物', u'采集和解锁', 'Kenney · 50 RPG sound effects'),
-    ('gather.fauna', u'采集动物', u'采集和解锁', 'Kenney · 50 RPG sound effects'),
-    ('gather.mineral', u'采集矿物', u'采集和解锁', 'BMacZero · Metal Impact Sounds'),
-    ('unlock', u'解锁一件物品', u'采集和解锁', 'Kenney · Interface Sounds'),
-    ('miracle', u'施放神迹', u'神迹和观察', 'EZduzziteh · Positive Sound'),
-    ('observe', u'观察一个村落', u'神迹和观察', 'Kenney · Interface Sounds'),
-    ('sparkle', u'发现组合、重新发现、调音量时的试音', u'大事', 'Kenney · Interface Sounds'),
-    ('era', u'进入新时代', u'大事', 'Fupi · Win Jingle'),
-    ('warn', u'有数值进了警告区', u'大事', 'Robin Lamb · UI Sound Effects'),
-    ('crisis', u'有数值进了危机倒计时', u'大事', 'Robin Lamb · UI Sound Effects'),
-    ('calm', u'危机解除', u'大事', 'Kenney · Interface Sounds'),
+SFX_NOTES = [  # sound name, what it is in the game, group, where the recording came from, what it sounds like now
+    ('tick', u'点按钮、切换工具', u'界面', 'Robin Lamb · UI Sound Effects', u'一声低一点的轻点'),
+    ('refuse', u'不能这么做（投不了、解锁不了）', u'界面', 'Kenney · Interface Sounds', u''),
+    ('msg', u'手机来消息', u'界面', 'wubitog · 3 Pop Sounds', u'两声软软的“啵”，像聊天气泡'),
+    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'Kenney · Sci-Fi Sounds', u'舱门打开的一声“嘶”'),
+    ('tool', u'被认成工具', u'投放和解读', 'rubberduck · 75 CC0 breaking / falling / hit sfx', u'敲三下木头'),
+    ('toy', u'被认成玩具', u'投放和解读', 'cogitollc · Pop sounds', u''),
+    ('weapon', u'被认成武器', u'投放和解读', 'artisticdude · Swishes + BMacZero · Metal Impact Sounds', u'挥一下，再“当”一声'),
+    ('relic', u'被认成圣物', u'投放和解读', 'PWL · Bell dings/chimes', u''),
+    ('gather.flora', u'采集植物', u'采集和解锁', 'Kenney · 50 RPG sound effects', u''),
+    ('gather.fauna', u'采集动物', u'采集和解锁', 'Kenney · 50 RPG sound effects', u''),
+    ('gather.mineral', u'采集矿物', u'采集和解锁', 'BMacZero · Metal Impact Sounds', u''),
+    ('unlock', u'解锁一件物品', u'采集和解锁', 'Kenney · Interface Sounds', u''),
+    ('miracle', u'施放神迹', u'神迹和观察', 'Robin Lamb · UI Sound Effects', u'一串风铃'),
+    ('observe', u'观察一个村落', u'神迹和观察', 'Kenney · Interface Sounds', u''),
+    ('sparkle', u'发现组合、重新发现、调音量时的试音', u'大事', 'BMacZero · Metal Impact Sounds', u'一声金属的“叮”'),
+    ('era', u'进入新时代', u'大事', 'Fupi · Win Jingle', u''),
+    ('warn', u'有数值进了警告区', u'大事', 'frosty ham · Alert/Notification Sound', u'一段低低的提示音'),
+    ('crisis', u'有数值进了危机倒计时', u'大事', 'yd · Short alarm', u'一段一秒多的警报'),
+    ('calm', u'危机解除', u'大事', 'Kenney · Interface Sounds', u'一声慢慢亮起来的上扬音'),
 ]
-_tbl = re.search(r"const SAMPLES = \{\n(.*?)\n\};", load('src/ui/audio.js'), re.S).group(1)
+# alternatives (files in audition/sfx-alt/, built by tools/sfx/build.py): id, what it sounds like, source, hits
+SFX_ALTS = {
+    'tick': [('B', u'一声轻轻的“啵”', 'wubitog · 3 Pop Sounds', [['tick_b', 0, 1]]),
+             ('C', u'带一点余音的点击（比上一轮那个低）', 'Robin Lamb · UI Sound Effects', [['tick_c', 0, 1]])],
+    'msg': [('B', u'一声清脆的“叮”', 'Robin Lamb · UI Sound Effects', [['msg_b', 0, 1]]),
+            ('C', u'一声柔和的“嘟”', 'FunnyDude · 5 Blip UI sound effects', [['msg_c', 0, 1]])],
+    'drop': [('B', u'往下滑的一声', 'Kenney · Interface Sounds', [['drop_b', 0, 1]]),
+             ('C', u'一级一级往下掉的电子音', 'Kenney · 63 Digital sound effects', [['drop_c', 0, 1]])],
+    'tool': [('B', u'拉几下锯子', 'rubberduck · 30 CC0 SFX loops', [['tool_b', 0, 1]]),
+             ('C', u'一声金属扣响', 'Kenney · 50 RPG sound effects', [['tool_c', 0, 1]])],
+    'weapon': [('B', u'拔刀声（起得慢一点的那种）', 'Kenney · 50 RPG sound effects', [['weapon_b', 0, 1]]),
+               ('C', u'一声沉重的金属撞击', 'Kenney · Sci-Fi Sounds', [['weapon_c', 0, 1]])],
+    'miracle': [('B', u'飞碟光束的嗡鸣（一秒半）', 'farma · Ufo Beam', [['miracle_b', 0, 1]]),
+                ('C', u'一声往上扫的亮音', 'Kenney · Interface Sounds', [['miracle_c', 0, 0.8]])],
+    'sparkle': [('B', u'一声短促的小钟', 'PWL · Bell dings/chimes', [['sparkle_b', 0, 1]]),
+                ('C', u'上一轮那串音，放低放慢', 'Kenney · Interface Sounds', [['sparkle_c', 0, 0.6]])],
+    'warn': [('B', u'一声低沉的“咚”', 'Robin Lamb · UI Sound Effects', [['warn_b', 0, 1]]),
+             ('C', u'三个往下的音', 'Kenney · Interface Sounds', [['warn_c', 0, 1]])],
+    'crisis': [('B', u'两遍双音提示', 'Kenney · 63 Digital sound effects', [['crisis_b', 0, 1], ['crisis_b', 0.85, 1]]),
+               ('C', u'两下短促的错误音', 'Kenney · Interface Sounds', [['crisis_c', 0, 1], ['crisis_c', 0.42, 1]])],
+    'calm': [('B', u'一声平滑上扬的音', 'Kenney · Interface Sounds', [['calm_b', 0, 1]]),
+             ('C', u'一声电子的上扬音', 'Kenney · 63 Digital sound effects', [['calm_c', 0, 1]])],
+}
+_audio = load('src/ui/audio.js')
+_tbl = re.search(r"const SAMPLES = \{\n(.*?)\n\};", _audio, re.S).group(1)
 SAMPLES = {}
 for _line in _tbl.split('\n'):
     _m = re.match(r"\s*'?([\w.]+)'?: \{ seq: (\[\[.*?\]\]), gain: ([\d.]+)", _line)
     if _m:
         SAMPLES[_m.group(1)] = {'seq': json.loads(_m.group(2).replace("'", '"')), 'gain': float(_m.group(3))}
 assert set(SAMPLES) == set(n[0] for n in SFX_NOTES), sorted(set(SAMPLES) ^ set(n[0] for n in SFX_NOTES))
-SFX_DATA = [{'name': n, 'zh': zh, 'group': g, 'src': src, 'seq': SAMPLES[n]['seq'], 'gain': SAMPLES[n]['gain'],
-             'files': sorted(set(h[0] for h in SAMPLES[n]['seq']))} for n, zh, g, src in SFX_NOTES]
+_alt_gain_file = os.path.join(ROOT, 'audition', 'sfx-alt', 'alts.json')
+ALT_GAIN = json.load(open(_alt_gain_file)) if os.path.exists(_alt_gain_file) else {}
+SFX_DATA = []
+for n, zh, g, src, now in SFX_NOTES:
+    opts = [{'id': i, 'desc': d, 'src': s2, 'seq': q, 'gain': ALT_GAIN[q[0][0]], 'files': sorted(set(h[0] for h in q))}
+            for i, d, s2, q in SFX_ALTS.get(n, []) if q[0][0] in ALT_GAIN]
+    SFX_DATA.append({'name': n, 'zh': zh, 'group': g, 'src': src, 'now': now, 'seq': SAMPLES[n]['seq'], 'gain': SAMPLES[n]['gain'],
+                     'files': sorted(set(h[0] for h in SAMPLES[n]['seq'])), 'opts': opts})
+# the synthesized versions, so the page can play "the old one": the SOUNDS table copied out of audio.js as it is
+_snd = _audio[_audio.index('  const SOUNDS = {'):]
+_snd = _snd[:_snd.index('\n  };\n') + 5]
 
 SFX_HTML = u"""
-<h2 id="sfx">第 0 步：先听一遍 AI 挑的音效</h2>
-<p class="warn"><b>第二轮：你上次勾的 10 个已经换了</b>（点按钮、手机消息、物品下落、工具、三种采集、神迹、警告、危机），其余 9 个没动。再听一遍，还有不满意的照样勾。</p>
-<p>一共 19 个，点 <b>&#9654;</b> 听（就是游戏里的放法：有的连放几下，有的放慢了）。不满意的勾上“换一个”，想说原因就写一句，不写也行。最后点最下面的<b>复制</b>，回到对话里直接粘贴，AI 就会照着改，不用再写别的。</p>
-<p class="note">飞船入轨、任务失败、发出信号这三种没有换成录音，还是代码合成的，这里听不到。勾选和写的字会记在这个浏览器里，刷新不会丢。</p>
+<h2 id="sfx">第 0 步：先听一遍音效</h2>
+<p class="warn"><b>第三轮：你上次勾的 10 个又换了一遍</b>（点按钮、手机消息、物品下落、工具、武器、神迹、发现组合、警告、危机、危机解除），其余 9 个没动。<br>
+AI 听不到声音，连猜两轮都没猜中，所以这次给这 10 个各多备了两个备选，再加上“原来代码合成的”那一版：<b>你直接点选哪个好就行</b>，不用再让 AI 猜。都不喜欢就选“都不要”。</p>
+<p>点 <b>&#9654;</b> 听（就是游戏里的放法）。最后点最下面的<b>复制</b>，回到对话里直接粘贴，AI 就照着改。</p>
+<p class="note">飞船入轨、任务失败、发出信号这三种一直是代码合成的，这里听不到。你的选择会记在这个浏览器里，刷新不会丢。</p>
 <div id="sfx-list"></div>
 <div class="blk">
   <div class="blk-head"><h3>其他想改的（可不写）</h3></div>
   <textarea id="sfx-other" style="height:64px" placeholder="比如：音效整体太响 / 换时代的旋律想短一点"></textarea>
 </div>
 <div class="blk">
-  <div class="blk-head"><h3>给 AI 的话（自动生成）</h3><span><button class="sfx-reset" id="sfx-reset">清空勾选</button> <button class="copy" data-copy="sfx-msg">复制</button></span></div>
-  <textarea id="sfx-msg" readonly style="height:170px"></textarea>
+  <div class="blk-head"><h3>给 AI 的话（自动生成）</h3><span><button class="sfx-reset" id="sfx-reset">清空选择</button> <button class="copy" data-copy="sfx-msg">复制</button></span></div>
+  <textarea id="sfx-msg" readonly style="height:190px"></textarea>
   <p class="note">复制后回到和 AI 的对话里粘贴、发送就行。</p>
 </div>
 <script>
 (() => {
   const DATA = __SFX_DATA__;
-  const KEY = 'upliftIntern.sfxReview.2'; // 换了一轮音效：上一轮的勾选不带过来
-  let st = { pick: {}, why: {}, other: '' };
+  const KEY = 'upliftIntern.sfxReview.3'; // 每换一轮音效就换一个键：上一轮的选择不带过来
+  let st = { pick: {}, why: {}, opt: {}, other: '' };
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 存不了就算了 */ }
   const list = document.getElementById('sfx-list'), msg = document.getElementById('sfx-msg'), other = document.getElementById('sfx-other');
   other.value = st.other || '';
-  const play = (d) => { for (const [file, t0, rate] of d.seq) setTimeout(() => { const a = new Audio('../assets/sfx/' + file + '.mp3'); a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, d.gain * 2.5); a.play(); }, t0 * 1000); };
+  // 录音：和游戏里一样的几下、一样的变速
+  const play = (seq, gain, base) => { for (const [file, t0, rate, level = 1] of seq) setTimeout(() => { const a = new Audio(base + file + '.mp3'); a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, gain * level * 2.5); a.play(); }, t0 * 1000); };
+  // 原来代码合成的那一版：SOUNDS 是从游戏的 audio.js 里原样抄来的
+  const synth = (() => {
+    let ctx = null, sfxBus = null, noiseBuf = null;
+    const note = (semi) => 220 * Math.pow(2, semi / 12);
+    function tone({ type = 'sine', f, to = 0, t0 = 0, dur = 0.2, vol = 0.1, attack = 0.006, detune = 0 }) {
+      const t = ctx.currentTime + t0, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur); o.detune.value = detune;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function noise({ t0 = 0, dur = 0.2, vol = 0.1, f = 1200, to = 0, q = 1, type = 'bandpass' }) {
+      const t = ctx.currentTime + t0, src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noiseBuf; src.loop = true; flt.type = type; flt.Q.value = q; flt.frequency.setValueAtTime(f, t); if (to) flt.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.05, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(flt); flt.connect(g); g.connect(sfxBus); src.start(t); src.stop(t + dur + 0.05);
+    }
+    const run = (semis, { type = 'triangle', step = 0.08, dur = 0.16, vol = 0.09, v = 1 } = {}) => semis.forEach((s, i) => tone({ type, f: note(s) * v, t0: i * step, dur, vol }));
+__SOUNDS__
+    return (name) => {
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        sfxBus = ctx.createGain(); sfxBus.gain.value = 2.5; sfxBus.connect(ctx.destination); // 和上面录音的音量对齐
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      ctx.resume();
+      const [n, arg] = name.split('.');
+      SOUNDS[n](1, arg);
+    };
+  })();
+  const LABEL = { B: '备选 B', C: '备选 C' };
   function compose() {
-    const bad = DATA.filter((d) => st.pick[d.name]);
+    const lines = [];
+    for (const d of DATA) {
+      const why = (st.why[d.name] || '').trim();
+      if (d.opts.length) {
+        const o = st.opt[d.name] || 'A';
+        const alt = d.opts.find((x) => x.id === o);
+        if (alt) lines.push(d.name + '（' + d.zh + '）：改用' + LABEL[o] + '（' + alt.desc + '；备选文件 ' + alt.files.join(' + ') + '，来自 ' + alt.src + '）');
+        else if (o === 'S') lines.push(d.name + '（' + d.zh + '）：用回原来代码合成的那一版');
+        else if (o === 'X') lines.push(d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '）：这几个都不要，再找别的。' + (why ? '理由：' + why : '没写理由，你自己判断'));
+      } else if (st.pick[d.name]) {
+        lines.push(d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '，来自 ' + d.src + '）：换一个。' + (why ? '理由：' + why : '没写理由，你自己判断，换一个更合适的'));
+      }
+    }
     const extra = (st.other || '').trim();
     const L = ['【音效反馈 · Uplift Intern】'];
-    if (!bad.length && !extra) {
-      L.push('第二轮的 19 个音效我都听过了，全部保留，不用换。');
+    if (!lines.length && !extra) {
+      L.push('第三轮的 19 个音效我都听过了，全部保留，不用换。');
     } else {
-      L.push('第二轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
-      if (bad.length) {
-        L.push('', '要换的（' + bad.length + ' 个）：');
-        bad.forEach((d, i) => { const why = (st.why[d.name] || '').trim(); L.push((i + 1) + '. ' + d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '，来自 ' + d.src + '）：' + (why || '没写理由，你自己判断，换一个更合适的')); });
-        L.push('', '其余 ' + (DATA.length - bad.length) + ' 个保留不动。');
-      } else {
-        L.push('', '19 个都保留，不用换。');
-      }
+      L.push('第三轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
+      if (lines.length) { L.push('', '要改的（' + lines.length + ' 个）：'); lines.forEach((t, i) => L.push((i + 1) + '. ' + t)); L.push('', '其余 ' + (DATA.length - lines.length) + ' 个保留不动。'); }
+      else L.push('', '19 个都保留，不用换。');
       if (extra) L.push('', '其他要求：' + extra);
       L.push('', '改完照常验证、提交、更新网页版、重新打包，再告诉我 itch 上要重做哪几步。');
     }
     msg.value = L.join('\\n');
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 存不了就算了 */ }
   }
+  const btn = (fn) => { const b = document.createElement('button'); b.className = 'sfx-play'; b.title = '试听'; b.innerHTML = '&#9654;'; b.addEventListener('click', (ev) => { ev.preventDefault(); fn(); }); return b; };
   let group = '';
+  const shows = [];
   for (const d of DATA) {
     if (d.group !== group) { group = d.group; const h = document.createElement('h3'); h.className = 'sfx-group'; h.textContent = group; list.appendChild(h); }
     const row = document.createElement('div'); row.className = 'sfx-row'; row.dataset.name = d.name;
-    row.innerHTML = '<button class="sfx-play" title="试听">&#9654;</button><div class="sfx-what"><b></b><small></small></div><label class="sfx-swap"><input type="checkbox"> 换一个</label><input class="sfx-why" type="text" placeholder="理由（可不写），比如：太吵、太响、不像">';
-    row.querySelector('b').textContent = d.zh;
-    row.querySelector('small').textContent = d.name + ' · ' + d.src;
-    const box = row.querySelector('input[type=checkbox]'), why = row.querySelector('.sfx-why');
-    const show = () => { box.checked = !!st.pick[d.name]; why.value = st.why[d.name] || ''; why.style.display = box.checked ? '' : 'none'; row.classList.toggle('on', box.checked); };
-    row.querySelector('.sfx-play').addEventListener('click', () => play(d));
-    box.addEventListener('change', () => { st.pick[d.name] = box.checked; show(); if (box.checked) why.focus(); compose(); });
+    let show;
+    row.appendChild(btn(() => play(d.seq, d.gain, '../assets/sfx/')));
+    const what = document.createElement('div'); what.className = 'sfx-what';
+    what.innerHTML = '<b></b><small></small>'; what.querySelector('b').textContent = d.zh; what.querySelector('small').textContent = d.name + ' · ' + d.src;
+    row.appendChild(what);
+    const why = document.createElement('input'); why.className = 'sfx-why'; why.type = 'text'; why.placeholder = '理由（可不写），比如：太吵、太响、不像';
     why.addEventListener('input', () => { st.why[d.name] = why.value; compose(); });
-    row._show = show; show();
     list.appendChild(row);
+    if (d.opts.length) {
+      row.classList.add('has-opts');
+      const tag = document.createElement('span'); tag.className = 'sfx-new'; tag.textContent = '这一轮换过'; row.appendChild(tag);
+      const box = document.createElement('div'); box.className = 'sfx-opts'; box.dataset.name = d.name;
+      const choices = [['A', '就用现在这个：' + d.now, () => play(d.seq, d.gain, '../assets/sfx/')]]
+        .concat(d.opts.map((o) => [o.id, LABEL[o.id] + '：' + o.desc, () => play(o.seq, o.gain, '../audition/sfx-alt/')]))
+        .concat([['S', '原来代码合成的那一版', () => synth(d.name)], ['X', '都不要，再找别的', null]]);
+      for (const [id, text, fn] of choices) {
+        const lab = document.createElement('label'); lab.className = 'sfx-opt'; lab.dataset.opt = id;
+        const r = document.createElement('input'); r.type = 'radio'; r.name = 'sfx-' + d.name; r.value = id;
+        r.addEventListener('change', () => { st.opt[d.name] = id; show(); if (id === 'X') why.focus(); compose(); });
+        lab.appendChild(r); if (fn) lab.appendChild(btn(fn)); else { const sp = document.createElement('span'); sp.className = 'sfx-gap'; lab.appendChild(sp); }
+        const sp = document.createElement('span'); sp.textContent = text; lab.appendChild(sp);
+        box.appendChild(lab);
+      }
+      box.appendChild(why);
+      list.appendChild(box);
+      show = () => { const o = st.opt[d.name] || 'A'; box.querySelectorAll('input[type=radio]').forEach((r) => { r.checked = r.value === o; r.parentElement.classList.toggle('on', r.checked && o !== 'A'); }); why.value = st.why[d.name] || ''; why.style.display = o === 'X' ? '' : 'none'; row.classList.toggle('on', o !== 'A'); };
+    } else {
+      const lab = document.createElement('label'); lab.className = 'sfx-swap'; lab.innerHTML = '<input type="checkbox"> 换一个';
+      const cb = lab.querySelector('input');
+      cb.addEventListener('change', () => { st.pick[d.name] = cb.checked; show(); if (cb.checked) why.focus(); compose(); });
+      row.appendChild(lab); row.appendChild(why);
+      show = () => { cb.checked = !!st.pick[d.name]; why.value = st.why[d.name] || ''; why.style.display = cb.checked ? '' : 'none'; row.classList.toggle('on', cb.checked); };
+    }
+    shows.push(show); show();
   }
   other.addEventListener('input', () => { st.other = other.value; compose(); });
-  document.getElementById('sfx-reset').addEventListener('click', () => { st = { pick: {}, why: {}, other: '' }; other.value = ''; list.querySelectorAll('.sfx-row').forEach((r) => r._show()); compose(); });
+  document.getElementById('sfx-reset').addEventListener('click', () => { st = { pick: {}, why: {}, opt: {}, other: '' }; other.value = ''; shows.forEach((f) => f()); compose(); });
   compose();
 })();
 </script>
-""".replace('__SFX_DATA__', json.dumps(SFX_DATA, ensure_ascii=False))
+""".replace('__SFX_DATA__', json.dumps(SFX_DATA, ensure_ascii=False)).replace('__SOUNDS__', _snd)
 
 page = u'''<!DOCTYPE html>
 <html lang="zh">
@@ -187,6 +287,11 @@ page = u'''<!DOCTYPE html>
   .sfx-what b { display: block; font-weight: 600; } .sfx-what small { color: #9a93c4; font-size: 12px; }
   .sfx-swap { cursor: pointer; white-space: nowrap; user-select: none; } .sfx-swap input { width: 17px; height: 17px; vertical-align: -3px; accent-color: #ff8a5c; }
   .sfx-why { width: 100%%; box-sizing: border-box; background: #100e26; color: #f1ead8; border: 1px solid #5a4a80; border-radius: 6px; padding: 6px 9px; font: 14px 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+  .sfx-new { font-size: 12px; color: #ffd166; white-space: nowrap; }
+  .sfx-opts { margin: 0 0 10px 54px; padding: 6px 10px 8px; border-left: 2px solid #3a3270; display: grid; gap: 4px; }
+  .sfx-opt { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; cursor: pointer; } .sfx-opt:hover { background: #241f4d; } .sfx-opt.on { background: #3a2230; outline: 1px solid #ff8a5c; }
+  .sfx-opt input { width: 16px; height: 16px; accent-color: #ff8a5c; flex: none; } .sfx-opt .sfx-play { width: 30px; height: 26px; font-size: 12px; flex: none; } .sfx-gap { width: 30px; flex: none; }
+  .sfx-opts .sfx-why { margin-top: 4px; }
   .sfx-reset { background: transparent; color: #b9b2dc; border: 1px solid #3a3270; border-radius: 6px; padding: 6px 12px; font: 13px 'Segoe UI', sans-serif; cursor: pointer; }
   .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .shots figure { margin: 0; } .shots img { width: 100%%; display: block; border-radius: 4px; } .shots figcaption { font-size: 12px; color: #b9b2dc; }
 </style>

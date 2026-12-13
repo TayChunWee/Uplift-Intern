@@ -1,5 +1,5 @@
 // 声音。只是表现层，不读写结算用的状态。
-// 音效：assets/sfx/ 里的短录音（CC0，来源见 data/credits.js 的 SFX；作者 2026-12-13 让 AI 从试听库里挑，听过之后又让换了十个），
+// 音效：assets/sfx/ 里的短录音（CC0，来源见 data/credits.js 的 SFX；作者 2026-12-13 让 AI 从试听库里挑，听过两轮、各让换了十个），
 //       哪个声音用哪几个文件见下面的 SAMPLES。文件没读到、或者表里没有的声音，用 WebAudio 当场合成（SOUNDS）。
 // 配乐：作者 2026-12-13 在试听页里选的七首 CC0 曲子（assets/music/，来源见 data/credits.js），按场景切换，见下面的"配乐"。
 //       文件放不出来时退回原来用代码合成的铺底（startMusic）。
@@ -25,32 +25,32 @@ const FADE_IN = 1.6; // 秒
 const FADE_OUT = 1.2;
 const STEP = 0.05; // 每隔这么久挪一下音量（秒）
 // ───── 音效文件（assets/sfx/，都是 CC0，出处在 data/credits.js 的 SFX；由 tools/sfx/build.py 剪好、压好） ─────
-// 声音名 → 放哪几下。每一下是 [文件, 延后几秒, 变速]（变速小于 1 = 更低更慢）；gain 是音量（按 build.py 量出来的响度定的）；
+// 声音名 → 放哪几下。每一下是 [文件, 延后几秒, 变速, 这一下的音量（可不写，默认 1）]（变速小于 1 = 更低更慢）；gain 是音量（按 build.py 量出来的响度定的）；
 // fixed：每次都一样，不加那一点点随机的音高变化（旋律和警报变了调会怪）。
 // 表里没有的声音（arrive、fail、final）仍然是下面 SOUNDS 里合成的那一版。
 const SAMPLE_URL = (file) => `./assets/sfx/${file}.mp3`;
 const SAMPLES = {
-  tick: { seq: [['tick', 0, 1]], gain: 0.18 }, // 一声带点余音的轻点
+  tick: { seq: [['tick', 0, 1]], gain: 0.11 }, // 一声低一点的轻点
   refuse: { seq: [['refuse', 0, 1]], gain: 0.17 },
-  drop: { seq: [['drop', 0, 0.55]], gain: 0.13 }, // 一阵风声，放慢放低
-  // 四种解读：砍两下木头、三声越来越高的"啵"、刀出鞘、一声钟
-  tool: { seq: [['chop', 0, 1], ['chop', 0.19, 0.93]], gain: 0.27 },
+  drop: { seq: [['drop', 0, 1]], gain: 0.2 }, // 舱门打开的一声"嘶"
+  // 四种解读：敲三下木头、三声越来越高的"啵"、挥一下再"当"一声、一声钟
+  tool: { seq: [['knock', 0, 1], ['knock', 0.13, 1.04], ['knock', 0.26, 0.97]], gain: 0.23 },
   toy: { seq: [['pop1', 0, 1], ['pop2', 0.1, 1.2], ['pop1', 0.2, 1.5]], gain: 0.16 },
-  weapon: { seq: [['slice', 0, 1]], gain: 0.29 },
+  weapon: { seq: [['swing', 0, 0.8, 0.45], ['clang', 0.11, 1]], gain: 0.23 },
   relic: { seq: [['bell', 0, 1]], gain: 0.3 },
   // 采集：叶子沙沙一下、两下小碎步、石头磕一下
   'gather.flora': { seq: [['rustle', 0, 1.15]], gain: 0.2 },
   'gather.fauna': { seq: [['step1', 0, 1.35], ['step2', 0.1, 1.5]], gain: 0.24 },
   'gather.mineral': { seq: [['clack', 0, 1]], gain: 0.3 },
   unlock: { seq: [['unlock', 0, 1]], gain: 0.22 },
-  miracle: { seq: [['magic', 0, 1]], gain: 0.17 },
+  miracle: { seq: [['magic', 0, 1]], gain: 0.24 }, // 一串风铃
   observe: { seq: [['scan', 0, 1]], gain: 0.11 },
-  sparkle: { seq: [['sparkle', 0, 1]], gain: 0.21 },
+  sparkle: { seq: [['sparkle', 0, 1]], gain: 0.16 }, // 一声金属的"叮"
   era: { seq: [['era', 0, 1]], gain: 0.21, fixed: true },
   warn: { seq: [['warn', 0, 1]], gain: 0.12, fixed: true },
-  crisis: { seq: [['alarm', 0, 1], ['alarm', 0.5, 1]], gain: 0.12, fixed: true }, // 两组低低的"呜呜"，不是刺耳的警报
-  calm: { seq: [['calm', 0, 1]], gain: 0.15 },
-  msg: { seq: [['msg', 0, 1]], gain: 0.19 }, // 卡林巴琴的两个音
+  crisis: { seq: [['alarm', 0, 1]], gain: 0.13, fixed: true },
+  calm: { seq: [['calm', 0, 1]], gain: 0.16 },
+  msg: { seq: [['msg', 0, 1], ['msg', 0.13, 1.26]], gain: 0.26 }, // 两声软软的"啵"，像聊天气泡
 };
 export const SAMPLE_FILES = [...new Set(Object.values(SAMPLES).flatMap((s) => s.seq.map((hit) => hit[0])))];
 const MIN_GAP = 0.07; // 同一种声音两次之间最少隔这么久（秒），快进时不会叠成一片噪音
@@ -149,12 +149,12 @@ export function createAudio() {
     const def = SAMPLES[key];
     if (!def || def.seq.some((hit) => !buffers[hit[0]])) return false;
     const now = ctx.currentTime;
-    for (const [file, t0, rate] of def.seq) {
+    for (const [file, t0, rate, level = 1] of def.seq) {
       const src = ctx.createBufferSource();
       src.buffer = buffers[file];
       src.playbackRate.value = rate * (def.fixed ? 1 : v);
       const g = ctx.createGain();
-      g.gain.value = def.gain;
+      g.gain.value = def.gain * level;
       src.connect(g);
       g.connect(sfxBus);
       src.start(now + t0);
