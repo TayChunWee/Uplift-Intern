@@ -1,5 +1,5 @@
 // 声音。只是表现层，不读写结算用的状态。
-// 音效：assets/sfx/ 里的短录音（CC0，来源见 data/credits.js 的 SFX；作者 2026-12-13 让 AI 从试听库里挑的），
+// 音效：assets/sfx/ 里的短录音（CC0，来源见 data/credits.js 的 SFX；作者 2026-12-13 让 AI 从试听库里挑，听过之后又让换了十个），
 //       哪个声音用哪几个文件见下面的 SAMPLES。文件没读到、或者表里没有的声音，用 WebAudio 当场合成（SOUNDS）。
 // 配乐：作者 2026-12-13 在试听页里选的七首 CC0 曲子（assets/music/，来源见 data/credits.js），按场景切换，见下面的"配乐"。
 //       文件放不出来时退回原来用代码合成的铺底（startMusic）。
@@ -30,26 +30,27 @@ const STEP = 0.05; // 每隔这么久挪一下音量（秒）
 // 表里没有的声音（arrive、fail、final）仍然是下面 SOUNDS 里合成的那一版。
 const SAMPLE_URL = (file) => `./assets/sfx/${file}.mp3`;
 const SAMPLES = {
-  tick: { seq: [['tick', 0, 1]], gain: 0.1 },
+  tick: { seq: [['tick', 0, 1]], gain: 0.18 }, // 一声带点余音的轻点
   refuse: { seq: [['refuse', 0, 1]], gain: 0.17 },
-  drop: { seq: [['drop', 0, 0.6]], gain: 0.22 }, // 放慢放低：一声往下掉的哨音
-  // 四种解读：敲两下铁、三声越来越高的"啵"、刀出鞘、一声钟
-  tool: { seq: [['clink', 0, 1], ['clink', 0.17, 0.94]], gain: 0.28 },
+  drop: { seq: [['drop', 0, 0.55]], gain: 0.13 }, // 一阵风声，放慢放低
+  // 四种解读：砍两下木头、三声越来越高的"啵"、刀出鞘、一声钟
+  tool: { seq: [['chop', 0, 1], ['chop', 0.19, 0.93]], gain: 0.27 },
   toy: { seq: [['pop1', 0, 1], ['pop2', 0.1, 1.2], ['pop1', 0.2, 1.5]], gain: 0.16 },
   weapon: { seq: [['slice', 0, 1]], gain: 0.29 },
   relic: { seq: [['bell', 0, 1]], gain: 0.3 },
-  'gather.flora': { seq: [['pluck', 0, 1]], gain: 0.23 },
-  'gather.fauna': { seq: [['chirp', 0, 1]], gain: 0.16 },
-  'gather.mineral': { seq: [['ping', 0, 1]], gain: 0.24 },
+  // 采集：叶子沙沙一下、两下小碎步、石头磕一下
+  'gather.flora': { seq: [['rustle', 0, 1.15]], gain: 0.2 },
+  'gather.fauna': { seq: [['step1', 0, 1.35], ['step2', 0.1, 1.5]], gain: 0.24 },
+  'gather.mineral': { seq: [['clack', 0, 1]], gain: 0.3 },
   unlock: { seq: [['unlock', 0, 1]], gain: 0.22 },
-  miracle: { seq: [['hum', 0, 1]], gain: 0.19 },
+  miracle: { seq: [['magic', 0, 1]], gain: 0.17 },
   observe: { seq: [['scan', 0, 1]], gain: 0.11 },
   sparkle: { seq: [['sparkle', 0, 1]], gain: 0.21 },
   era: { seq: [['era', 0, 1]], gain: 0.21, fixed: true },
-  warn: { seq: [['warn', 0, 1]], gain: 0.16, fixed: true },
-  crisis: { seq: [['alarm', 0, 1]], gain: 0.1, fixed: true },
+  warn: { seq: [['warn', 0, 1]], gain: 0.12, fixed: true },
+  crisis: { seq: [['alarm', 0, 1], ['alarm', 0.5, 1]], gain: 0.12, fixed: true }, // 两组低低的"呜呜"，不是刺耳的警报
   calm: { seq: [['calm', 0, 1]], gain: 0.15 },
-  msg: { seq: [['msg', 0, 1]], gain: 0.15 },
+  msg: { seq: [['msg', 0, 1]], gain: 0.19 }, // 卡林巴琴的两个音
 };
 export const SAMPLE_FILES = [...new Set(Object.values(SAMPLES).flatMap((s) => s.seq.map((hit) => hit[0])))];
 const MIN_GAP = 0.07; // 同一种声音两次之间最少隔这么久（秒），快进时不会叠成一片噪音

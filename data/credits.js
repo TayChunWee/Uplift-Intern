@@ -1,6 +1,6 @@
 // 制作名单（通关后黑幕上滚动的那一段，GDD 第 11.15 节）。文本字段统一 { en, zh }。
 // 这是 Honest AI Jam 的参赛作品，所以每一项都照实写是谁做的。
-// SFX 是音效录音的来源记录：八个素材包都来自 OpenGameArt，页面上的许可栏写的是 CC0；作者 2026-12-13 让 AI 从几百个里挑的。
+// SFX 是音效录音的来源记录：十个素材包都来自 OpenGameArt，页面上的许可栏写的是 CC0；作者 2026-12-13 让 AI 从几百个里挑，听过之后让换了十个。
 // MUSIC 同时是配乐的来源记录：七首都来自 OpenGameArt，页面上的许可栏写的是 CC0，由作者 2026-12-13 在试听页里选定。
 
 /** 配乐：file 是 assets/music/ 里的文件名（按用处起的名），title / by / url 是原作品 */
@@ -16,14 +16,16 @@ export const MUSIC = [
 
 /** 音效：files 是 assets/sfx/ 里用到这个包的文件（哪个声音用哪个文件见 src/ui/audio.js 的 SAMPLES，怎么剪的见 tools/sfx/build.py） */
 export const SFX = [
-  { title: 'Interface Sounds', by: 'Kenney', url: 'https://opengameart.org/content/interface-sounds', files: ['tick', 'refuse', 'drop', 'pluck', 'chirp', 'ping', 'unlock', 'scan', 'sparkle', 'warn', 'calm', 'msg'] },
-  { title: 'Sci-Fi Sounds', by: 'Kenney', url: 'https://opengameart.org/content/sci-fi-sounds', files: ['hum'] },
-  { title: '50 RPG sound effects', by: 'Kenney', url: 'https://opengameart.org/content/50-rpg-sound-effects', files: ['slice'] },
-  { title: 'Metal Impact Sounds', by: 'BMacZero', url: 'https://opengameart.org/content/metal-impact-sounds', files: ['clink'] },
+  { title: 'Interface Sounds', by: 'Kenney', url: 'https://opengameart.org/content/interface-sounds', files: ['refuse', 'unlock', 'scan', 'sparkle', 'calm'] },
+  { title: '50 RPG sound effects', by: 'Kenney', url: 'https://opengameart.org/content/50-rpg-sound-effects', files: ['slice', 'chop', 'rustle', 'step1', 'step2'] },
+  { title: 'UI Sound Effects', by: 'Robin Lamb', url: 'https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications', files: ['tick', 'warn', 'alarm'] },
   { title: 'Pop sounds', by: 'cogitollc', url: 'https://opengameart.org/content/pop-sounds', files: ['pop1', 'pop2'] },
   { title: 'Bell dings/chimes', by: 'PWL', url: 'https://opengameart.org/content/bell-dingschimes', files: ['bell'] },
   { title: 'Win Jingle', by: 'Fupi', url: 'https://opengameart.org/content/win-jingle', files: ['era'] },
-  { title: 'Alarm', by: 'EZduzziteh', url: 'https://opengameart.org/content/alarm-1', files: ['alarm'] },
+  { title: 'Kalimba Two-Notes', by: 'railkill', url: 'https://opengameart.org/content/kalimba-two-notes', files: ['msg'] },
+  { title: 'Swishes Sound Pack', by: 'artisticdude', url: 'https://opengameart.org/content/swishes-sound-pack', files: ['drop'] },
+  { title: 'Metal Impact Sounds', by: 'BMacZero', url: 'https://opengameart.org/content/metal-impact-sounds', files: ['clack'] },
+  { title: 'Positive Sound', by: 'EZduzziteh', url: 'https://opengameart.org/content/positive-sound', files: ['magic'] },
 ];
 
 /** 名单上一块一块的内容：role 是小字的职责，lines 是下面的名字 */
@@ -54,8 +56,8 @@ export const CREDITS = [
     music: true,
   },
   {
-    // 作者 2026-12-13：几百个音效没法逐个听，让 AI 自己分析、挑选
-    role: { en: 'Sound effects, picked by Claude (AI). CC0, from OpenGameArt', zh: '音效 · Claude（AI）挑选 · CC0，来自 OpenGameArt' },
+    // 作者 2026-12-13：几百个音效没法逐个听，让 AI 自己分析、挑选；之后听了 AI 挑的十九个，让换了十个
+    role: { en: 'Sound effects, picked by Claude (AI), reviewed by ear by the author. CC0, from OpenGameArt', zh: '音效 · Claude（AI）挑选，作者试听把关 · CC0，来自 OpenGameArt' },
     sfx: true,
     lines: [{ en: 'Three sounds are still made by code', zh: '另有三个声音仍由代码合成' }],
   },

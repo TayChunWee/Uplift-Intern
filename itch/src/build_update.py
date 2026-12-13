@@ -63,24 +63,24 @@ changes_html = ''.join(u'<div class="chg"><b>%s</b><p class="en">%s</p><p class=
 # ── step 0: the sound effects the AI picked, one row each, with "replace this one" + reason + one copy button ──
 # The table comes from SAMPLES in src/ui/audio.js, so the page plays each sound the way the game does.
 SFX_NOTES = [  # sound name, what it is in the game, where the recording came from
-    ('tick', u'点按钮、切换工具', u'界面', 'Kenney · Interface Sounds'),
+    ('tick', u'点按钮、切换工具', u'界面', 'Robin Lamb · UI Sound Effects'),
     ('refuse', u'不能这么做（投不了、解锁不了）', u'界面', 'Kenney · Interface Sounds'),
-    ('msg', u'手机来消息', u'界面', 'Kenney · Interface Sounds'),
-    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'Kenney · Interface Sounds'),
-    ('tool', u'被认成工具', u'投放和解读', 'BMacZero · Metal Impact Sounds'),
+    ('msg', u'手机来消息', u'界面', 'railkill · Kalimba Two-Notes'),
+    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'artisticdude · Swishes Sound Pack'),
+    ('tool', u'被认成工具', u'投放和解读', 'Kenney · 50 RPG sound effects'),
     ('toy', u'被认成玩具', u'投放和解读', 'cogitollc · Pop sounds'),
     ('weapon', u'被认成武器', u'投放和解读', 'Kenney · 50 RPG sound effects'),
     ('relic', u'被认成圣物', u'投放和解读', 'PWL · Bell dings/chimes'),
-    ('gather.flora', u'采集植物', u'采集和解锁', 'Kenney · Interface Sounds'),
-    ('gather.fauna', u'采集动物', u'采集和解锁', 'Kenney · Interface Sounds'),
-    ('gather.mineral', u'采集矿物', u'采集和解锁', 'Kenney · Interface Sounds'),
+    ('gather.flora', u'采集植物', u'采集和解锁', 'Kenney · 50 RPG sound effects'),
+    ('gather.fauna', u'采集动物', u'采集和解锁', 'Kenney · 50 RPG sound effects'),
+    ('gather.mineral', u'采集矿物', u'采集和解锁', 'BMacZero · Metal Impact Sounds'),
     ('unlock', u'解锁一件物品', u'采集和解锁', 'Kenney · Interface Sounds'),
-    ('miracle', u'施放神迹', u'神迹和观察', 'Kenney · Sci-Fi Sounds'),
+    ('miracle', u'施放神迹', u'神迹和观察', 'EZduzziteh · Positive Sound'),
     ('observe', u'观察一个村落', u'神迹和观察', 'Kenney · Interface Sounds'),
     ('sparkle', u'发现组合、重新发现、调音量时的试音', u'大事', 'Kenney · Interface Sounds'),
     ('era', u'进入新时代', u'大事', 'Fupi · Win Jingle'),
-    ('warn', u'有数值进了警告区', u'大事', 'Kenney · Interface Sounds'),
-    ('crisis', u'有数值进了危机倒计时', u'大事', 'EZduzziteh · Alarm'),
+    ('warn', u'有数值进了警告区', u'大事', 'Robin Lamb · UI Sound Effects'),
+    ('crisis', u'有数值进了危机倒计时', u'大事', 'Robin Lamb · UI Sound Effects'),
     ('calm', u'危机解除', u'大事', 'Kenney · Interface Sounds'),
 ]
 _tbl = re.search(r"const SAMPLES = \{\n(.*?)\n\};", load('src/ui/audio.js'), re.S).group(1)
@@ -95,6 +95,7 @@ SFX_DATA = [{'name': n, 'zh': zh, 'group': g, 'src': src, 'seq': SAMPLES[n]['seq
 
 SFX_HTML = u"""
 <h2 id="sfx">第 0 步：先听一遍 AI 挑的音效</h2>
+<p class="warn"><b>第二轮：你上次勾的 10 个已经换了</b>（点按钮、手机消息、物品下落、工具、三种采集、神迹、警告、危机），其余 9 个没动。再听一遍，还有不满意的照样勾。</p>
 <p>一共 19 个，点 <b>&#9654;</b> 听（就是游戏里的放法：有的连放几下，有的放慢了）。不满意的勾上“换一个”，想说原因就写一句，不写也行。最后点最下面的<b>复制</b>，回到对话里直接粘贴，AI 就会照着改，不用再写别的。</p>
 <p class="note">飞船入轨、任务失败、发出信号这三种没有换成录音，还是代码合成的，这里听不到。勾选和写的字会记在这个浏览器里，刷新不会丢。</p>
 <div id="sfx-list"></div>
@@ -110,7 +111,7 @@ SFX_HTML = u"""
 <script>
 (() => {
   const DATA = __SFX_DATA__;
-  const KEY = 'upliftIntern.sfxReview';
+  const KEY = 'upliftIntern.sfxReview.2'; // 换了一轮音效：上一轮的勾选不带过来
   let st = { pick: {}, why: {}, other: '' };
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 存不了就算了 */ }
   const list = document.getElementById('sfx-list'), msg = document.getElementById('sfx-msg'), other = document.getElementById('sfx-other');
@@ -121,9 +122,9 @@ SFX_HTML = u"""
     const extra = (st.other || '').trim();
     const L = ['【音效反馈 · Uplift Intern】'];
     if (!bad.length && !extra) {
-      L.push('AI 挑的 19 个音效我都听过了，全部保留，不用换。');
+      L.push('第二轮的 19 个音效我都听过了，全部保留，不用换。');
     } else {
-      L.push('AI 挑的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
+      L.push('第二轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
       if (bad.length) {
         L.push('', '要换的（' + bad.length + ' 个）：');
         bad.forEach((d, i) => { const why = (st.why[d.name] || '').trim(); L.push((i + 1) + '. ' + d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '，来自 ' + d.src + '）：' + (why || '没写理由，你自己判断，换一个更合适的')); });
