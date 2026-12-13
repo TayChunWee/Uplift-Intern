@@ -15,7 +15,7 @@
 5. AI 出的错要如实记录，包括 AI 自己写出的 bug。
 
 ## 技术约定
-- 纯 HTML/CSS/JS + ES Modules，不用打包工具，也不用第三方运行时依赖。素材文件只有一处例外：开场故事的视频和旁白录音 `assets/story/`（作者 2026-12-12 决定视频用 Seedance 生成，2026-12-13 要求配旁白），别的地方仍然不放图片和音频文件。
+- 纯 HTML/CSS/JS + ES Modules，不用打包工具，也不用第三方运行时依赖。素材文件只有两处例外：开场故事的视频和旁白录音 `assets/story/`（作者 2026-12-12 决定视频用 Seedance 生成，2026-12-13 要求配旁白），以及七首配乐 `assets/music/`（作者 2026-12-13 在试听页里亲自选的 CC0 曲子）。别的地方仍然不放图片和音频文件；音效仍然全部用代码合成。
 - 内容数据放在 `data/*.js` 里，文本字段统一写成 `{ en, zh }`；UI 字符串放在 `locales/en.json`、`locales/zh.json` 里。
 - 引擎代码（`src/state.js`、`src/resolve.js`、`src/interpret.js`、`src/rng.js`）不能碰 DOM，也不能依赖 i18n，要保证以后能在 Node 里跑 `tools/sim.js`。
 - 所有随机数都走 `src/rng.js`，并且使用存放在 state 里的种子状态，这样同一个种子可以完整复现。
@@ -35,7 +35,9 @@
 - 版本管理：2026-12-11 起项目是一个 Git 仓库，远端是 GitHub 上的私有仓库 `TayChunWee/Uplift-Intern`（分支 `main`）。**每一轮改动做完并验证后，自动提交并推送到 `main`**（作者 2026-12-11 决定），不用再问；提交说明用英文写清这一轮改了什么。只提交这一轮自己改过的文件。本仓库的提交邮箱设成了 GitHub 的匿名邮箱，不要改回个人邮箱。`where-the-stars-were/` 是别的项目，已在 `.gitignore` 里，不要提交它。把仓库改成公开之前先问作者。
 - 投票期间不更新版本。比赛页面的原话是：投票期间不要上传新版本，除非是修"让人玩不了"的 bug。
 - 比赛规则（2026-12-11 读自 https://itch.io/jam/honest-ai-jam ）：提交截止 12/13 20:00 CET，投票到 12/20 20:00 CET；提交时在表单里回答 5 个短问题（Tools / Code / Art, sound and music / My three decisions / Where the AI got it wrong），并把 logbook 贴在游戏页面上；游戏必须由作者本人玩过、测过；优先做成浏览器可玩；只有提交了作品的人能投票，评 Fun / Direction / Honesty / Theme 四项。
-- 声音在 `src/ui/audio.js`：全部用 WebAudio 合成，不放音频文件。它是表现层，不能影响结算；需要随机的地方用 `src/rng.js` 的独立随机流。
+- 声音在 `src/ui/audio.js`：音效全部用 WebAudio 合成；配乐是 `assets/music/` 里的七首曲子（见下一条）。它是表现层，不能影响结算；需要随机的地方用 `src/rng.js` 的独立随机流。
+- 配乐（GDD 第 11.15 节，作者 2026-12-13 选定）：哪个场景放哪一首是作者定的，不要自己换：主页面 `title`、开场故事 `story`、任务中平时 `calm`、有数值进危机倒计时 `crisis`、失败的结算 `lose`、成功的评估表 `win`、制作名单 `credits`。场景由 `app.js` 的 `musicFor()` 判断，每帧调 `audio.setTrack`；危机解除后危机的曲子再放 4 秒（`CRISIS_LINGER`）才换回去。曲子用 `<audio>` 边下边放、淡入淡出，不要改成一次读进内存（七首共 16 MB）。文件放不出来时退回原来合成的铺底，所以 `startMusic` 不要删。曲子的出处、作者记在 `data/credits.js` 的 `MUSIC`，换曲子时这张表、`tools/music/encode.sh`、制作名单要一起改。原文件在 `audition/files/`（不进 Git），用 `sh tools/music/encode.sh audition/files assets/music` 重新压（统一到约 -20 LUFS，96 kbps）。AI 听不到声音：响度只是量出来的，听感要请作者确认。调试时 `window.ui.music()` 是现在该放哪一首，`window.ui.audio.debug().music` 是每首的状态。
+- 制作名单（GDD 第 11.15 节，作者 2026-12-13 的想法："通关成功后播那种电影结束的黑幕，就一次"）在 `src/ui/credits.js`，内容在 `data/credits.js`，是菜单的一种状态（`ui.menu === 'credits'`）：第一次通关成功（没有被中止）时，点"查看评估"之后先滚一遍再出评估表，看过记在 `upliftIntern.creditsSeen`，以后不再自动播；主页面的"制作名单"可以重看。空格、回车、Esc、"跳过"都是整段跳过。名单要照实写谁做了什么（这是 Honest AI Jam）；作者的名字没有写上去（只写"作者（人类）"），要写什么名字由作者定。调试面板的"自动打到结局"会绕过信号演出直接出评估表，测名单要走正常结局（自动打到最后一步之前，再用 `window.ui.run` 走完）。
 - 投放仓的格子是图标加名字（图标在 `src/ui/icons.js`，是代码写的 SVG）。详细信息只放在悬停提示里（`cargo.js` 的 `renderTip`），不要再加回下方的大段说明文字（作者 2026-12-11 要求）。
 - 投放仓每行 4 个图标（作者 2026-12-11 要求），窗口不够高时列表可以滚动，不要为了一屏放下而改回每行 5 个。
 - 物品落点（GDD 第 11.6 节，作者 2026-12-11 要求）：鼠标指哪儿就落哪儿，不要再把落点悄悄挤到旁边（作者称之为"空气墙"）。手里拿着物品时用颜色标出可投范围和禁区；不能投的地方变红并显示"禁止投放"，松手不投。判定和画面上的红圈共用 `sim.js` 的 `dropCheck` / `dropBlocks`，改一处两边都跟着变。
@@ -48,7 +50,7 @@
 - 手机（GDD 第 11.12 节，作者 2026-12-12 的想法）在 `src/ui/phone.js`：上司 Vrell 的话（日志条目 `intro` / `vrell` / `warn` / `crisis` / `calm` / `fail` 和任期结束的 `final`）进手机，不进地面日志；判断用 `isPhoneEntry`，拆成几条消息用 `partsOf`。它只是界面，不要为了它去改引擎往 `state.log` 里写什么。以后给上司加新台词，默认进手机；地面日志只放星球上发生的事。开局简报是 `phone.intro.1` … `7`，条数改了要同步改 `phone.js` 的 `INTRO_PARTS`。
 - 开场故事（GDD 第 11.14 节，作者 2026-12-12 的想法）在 `src/ui/story.js`：是菜单的一种状态（`ui.menu === 'story'`）。**它是一段连着放的片子，不分页**（作者 2026-12-13 要求"要连贯，没有必要分成五个"）：`app.js` 里只有一个时间 `story.time`，每帧调 `updateStory`；五段视频叠在一起淡入淡出，字幕是 `story.1` … `story.5`，播完自己进游戏。画面铺满整个游戏画面（作者 2026-12-13 要求"占整个游戏画面"），字幕、进度条、"跳过"压在画面上；不要改回中间一小块。不要改回一页一页翻、也不要加回"出发"按钮。跳过就是整段跳过（作者 2026-12-13 要求"不要分段跳"）：空格、回车、Esc、右上角的"跳过"都一样，点画面没有反应；不要加回一句一句快进。第一次点"开始任务"自动播（看过后记在 `upliftIntern.storySeen`），主页面的"开场故事"可以重看。自动化测试用 `window.ui.start()` 不会碰到它；如果是点"开始任务"进游戏，要先把 `upliftIntern.storySeen` 设成 `1`。调试时 `window.ui.story()` 能看到播到第几秒和时间表。SVG 里会动的零件：CSS 动画的 transform 会盖掉 SVG 的 transform 属性，所以位置写在外层的 `<g>`，动画的类名放在里层。故事只能用游戏里已有的设定，要添新设定先问作者。
 - 开场故事的旁白（作者 2026-12-13 要求"低沉一点的男声"）是录音 `assets/story/vo_语言_序号.mp3`，由 Seed Audio 1.5 生成，脚本 `tools/story_video/narration.py`（`take` 花点数，`cut` 按表切）。每一句的长度写在 `story.js` 的 `VOICE_SECONDS` 里，每一段画面停多久是按它算的：**换了录音或改了 `story.N` 的文字，都要重新生成并改这张表**，不然字幕和声音对不上。播放走 `audio.narrate`，用"语音"音量；`audio.duck` 在旁白期间压低配乐。AI 听不到声音，换声音后只能量音高和时长，一定要请作者听。现在用的两个声音是作者听过试听后亲自选的（2026-12-13，`voice-samples/` 里的 alt2，声音编号和参数在 `narration.py` 的 `VOICES`），不要再按量出来的音高自己换。`cut` 会自动把一句里面超过 0.7 秒的停顿缩短。作者认为第一版中文旁白"机翻味有点重"：写中文台词要按中文的说法重写，不要照着英文逐句翻。
-- `audition/`（不进 Git、不发布）是给作者试听用的网页：新旁白、从 OpenGameArt 下载的 CC0 配乐和音效（作者 2026-12-13 要求"都下载下来做成一个网页，让我试听"）。双击 `audition/index.html` 就能听；生成它的脚本在 `audition/_tools/`。**这些 CC0 素材还没有用进游戏**，用哪些由作者听过后定；真的用了，"声音全部用代码合成、不放音频文件"这条约定和 logbook 第 3 问都要跟着改，改之前先问作者。Kenney 的官网不让程序下载（403），不要去绕；他的包在 OpenGameArt 上有他本人传的同一份。
+- `audition/`（不进 Git、不发布）是给作者试听用的网页：新旁白、从 OpenGameArt 下载的 CC0 配乐和音效（作者 2026-12-13 要求"都下载下来做成一个网页，让我试听"）。双击 `audition/index.html` 就能听；生成它的脚本在 `audition/_tools/`。作者 2026-12-13 从里面选了七首配乐用进游戏（见上面"配乐"一条）；**音效一个都没有选，仍然是代码合成的**。提交用的 logbook 第 3 问和 itch 页面上"没有音频文件"的说法因此不对了，新措辞要作者确认后才能改。Kenney 的官网不让程序下载（403），不要去绕；他的包在 OpenGameArt 上有他本人传的同一份。
 - 开场故事的画面是 Seedance 2.0 生成的视频（GDD 第 11.14 节末尾，作者 2026-12-12 决定）：`assets/story/s1.mp4` … `s5.mp4` 加第一帧 `.jpg`；放不出来就退回 `story.js` 里的 SVG，所以 SVG 不要删。生成脚本、提示词、参考图在 `tools/story_video/`（`jobs.py` 是五幕的提示词，`evolink.py` 负责上传参考图、提交、等结果、下载）。要点：
   - 密钥在作者电脑的用户环境变量 `EVOLINK_API_KEY` 里，脚本自己读，不要打印、不要写进任何文件。运行时要带 `SSL_CERT_FILE="C:/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt"`（这台机器的 Python 没有根证书），不要关证书校验。
   - 花的是作者的点数：720p 每秒 13.5 点（6 秒 81 点，约 8.1 元），480p 每秒约 6.3 点。作者要求"先仔细调好提示词，防止浪费 credits"：把握小的镜头先出 480p 4 秒草稿，看过抽帧再出成片；余额不够时接口返回 402，不扣费，这时要告诉作者去充值，不要换别的办法绕。

@@ -4,6 +4,7 @@ import { CONFIG } from '../../data/config.js';
 import { t, tx } from '../i18n.js';
 import { esc } from './dom.js';
 import { storyHtml, mountStory } from './story.js';
+import { creditsHtml } from './credits.js';
 
 const LANGS = [
   ['en', 'English'],
@@ -27,6 +28,7 @@ function titleHtml(m) {
         ${main}
         <button class="btn big" data-action="open-settings">${esc(t('menu.settings'))}</button>
         <button class="btn big" data-action="menu-story">${esc(t('menu.story'))}</button>
+        <button class="btn big" data-action="menu-credits">${esc(t('menu.credits'))}</button>
       </div>
       <p class="title-foot">${esc(t(m.running ? 'menu.runNote' : 'menu.foot'))}</p>
     </div>`;
@@ -86,7 +88,7 @@ function confirmHtml(m) {
 }
 
 /**
- * m.screen：null（关着）/ 'title' / 'settings' / 'confirm' / 'story'（开场故事，播到哪儿由 app.js 每帧告诉 story.js）；m.from：设置是从哪儿打开的（'title' / 'game'）；
+ * m.screen：null（关着）/ 'title' / 'settings' / 'confirm' / 'story'（开场故事，播到哪儿由 app.js 每帧告诉 story.js）/ 'credits'（制作名单，同样由 app.js 每帧推进）；m.from：设置是从哪儿打开的（'title' / 'game'）；
  * m.running：有一局正在进行；m.lang、m.muted、m.volumes：当前的设置
  */
 export function renderMenu(el, m) {
@@ -97,7 +99,7 @@ export function renderMenu(el, m) {
   }
   el.className = `menu on ${m.screen} from-${m.from}`;
   el.innerHTML =
-    m.screen === 'title' ? titleHtml(m) : m.screen === 'confirm' ? confirmHtml(m) : m.screen === 'story' ? storyHtml() : settingsHtml(m);
+    m.screen === 'title' ? titleHtml(m) : m.screen === 'confirm' ? confirmHtml(m) : m.screen === 'story' ? storyHtml() : m.screen === 'credits' ? creditsHtml() : settingsHtml(m);
   if (m.screen === 'story') mountStory(el);
 }
 

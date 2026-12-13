@@ -3441,3 +3441,79 @@ body.dragging-item * {
     transform: translate(424px, 176px) rotate(24deg);
   }
 }
+
+/* ───── 制作名单（GDD 第 11.15 节）：通关后像电影结尾那样的黑幕，名单从下往上滚 ───── */
+.menu.credits {
+  background: #000;
+  animation: story-fade 1.4s ease-out backwards;
+}
+
+.credits {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  transition: opacity 1.2s ease;
+}
+
+.credits.out {
+  opacity: 0;
+}
+
+.credits-roll {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  margin: 0 auto;
+  width: min(88vw, 760px);
+  text-align: center;
+  color: #f4efe2;
+  will-change: transform;
+}
+
+.cr-title {
+  margin: 0 0 12vh;
+  font-size: clamp(30px, 4.4vw, 60px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.cr-block {
+  margin: 0 0 9vh;
+}
+
+.cr-block h3 {
+  margin: 0 0 12px;
+  font-size: clamp(12px, 1.05vw, 15px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(244, 239, 226, 0.55);
+}
+
+.cr-line {
+  margin: 0 0 10px;
+  font-size: clamp(17px, 1.7vw, 24px);
+  line-height: 1.35;
+}
+
+.cr-line b {
+  font-weight: 700;
+}
+
+.cr-line span {
+  display: block;
+  font-size: 0.72em;
+  color: rgba(244, 239, 226, 0.6);
+}
+
+.cr-block.music .cr-line {
+  margin-bottom: 16px;
+}
+
+.cr-end {
+  margin: 16vh 0 0;
+  font-size: clamp(20px, 2.2vw, 32px);
+  font-weight: 800;
+}

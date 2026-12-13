@@ -201,3 +201,7 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 - [ ] **旁白用了语音生成工具（2026-12-13）**：开场故事现在有 Seed Audio 1.5 生成的旁白录音，页面上"No image, music or voice generators"和"No audio files"两句又不属实了。新文字要先给作者看过（AI 已起草，等作者确认），确认后改 `SUBMISSION_LOGBOOK.md`、`itch/description.html`、`itch/preview.html`，最后和上传包一起换到 itch 页面和 jam 表单里。上传包现在也包含 `.mp3`（打包脚本已改）。
 - [ ] 开场故事改成了连着放的一段（2026-12-13 改短后约 30 秒，铺满整个画面），页面文字或截图里如果提到"五幕""翻页"要对一下。
 - [ ] 旁白的声音换成了作者选的两个（2026-12-13）。给作者看过的 logbook 草稿里"Claude cannot hear, so it picked the voices by measuring pitch"这句已经不对了（声音是作者听过后选的），定稿时要改。
+- [ ] **游戏里现在有七首 CC0 配乐（2026-12-13，作者选的）**：页面上"Sound and music: AI, as code. No audio files, no asset packs, no music generator"这一段不对了，要改成：音效是代码合成的；音乐是作者从 OpenGameArt 的 CC0 曲子里亲耳挑的七首，列出曲名和作者（见 `data/credits.js`）。jam 表单里 Art, sound and music 一栏也要一起改。新措辞要作者确认。
+- [ ] 上传包因为带了配乐，从 3.3 MB 变成约 19 MB。
+- [ ] 通关后有制作名单，主页面多了"制作名单"按钮：截图或说明里可以提一句。
+

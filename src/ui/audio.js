@@ -1,5 +1,8 @@
-// 声音：全部用 WebAudio 当场合成，不带任何音频文件。只是表现层，不读写结算用的状态。
-// 结构：音效和音乐各走一条总线，再汇到总音量，最后过一个限幅器。静音只动总音量。
+// 声音。只是表现层，不读写结算用的状态。
+// 音效：全部用 WebAudio 当场合成。
+// 配乐：作者 2026-12-13 在试听页里选的七首 CC0 曲子（assets/music/，来源见 data/credits.js），按场景切换，见下面的"配乐"。
+//       文件放不出来时退回原来用代码合成的铺底（startMusic）。
+// 结构：音效和合成的铺底各走一条总线，再汇到总音量，最后过一个限幅器。静音只动总音量。
 // 设置里可以分别调总音量、音效、背景声、语音（0–1），存在浏览器里。
 // 浏览器要求先有一次点击或按键才能出声，所以第一次操作时才真正创建。
 import { makeRng, next } from '../rng.js';
@@ -11,17 +14,32 @@ const MUSIC = 0.3; // 背景要明显压在音效下面
 const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 const MASTER = 0.8;
 const DUCK = 0.4; // 旁白在念的时候配乐降到平时的这么多
+// ───── 配乐文件：哪个场景放哪一首（作者 2026-12-13 选定） ─────
+export const TRACKS = ['title', 'story', 'calm', 'crisis', 'credits', 'win', 'lose'];
+const TRACK_URL = (name) => `./assets/music/${name}.mp3`;
+const FILE_MUSIC = 0.5; // 曲子都压到了差不多的响度（约 -20 LUFS），这是"背景声 100%"时的音量
+const KEEP_PLACE = new Set(['calm', 'crisis']); // 这两首来回切的时候接着上次的地方放，别的每次从头
+const ALSO_LOAD = { calm: ['crisis'] }; // 放到这一首时，把可能马上要用的那首也先加载
+const FADE_IN = 1.6; // 秒
+const FADE_OUT = 1.2;
+const STEP = 0.05; // 每隔这么久挪一下音量（秒）
 const MIN_GAP = 0.07; // 同一种声音两次之间最少隔这么久（秒），快进时不会叠成一片噪音
 const note = (semi) => 220 * Math.pow(2, semi / 12); // 以 A3 为 0，按半音算频率
 const PENTA = [0, 2, 4, 7, 9];
 
 export function createAudio() {
   let ctx = null;
-  let master, sfxBus, musicBus, padFilter, tensionGain, noiseBuf, analyser;
+  let master, sfxBus, musicBus, synthBus, padFilter, tensionGain, noiseBuf, analyser;
   let muted = false;
   let ducked = false; // 旁白在念的时候把配乐压低
   let narr = null; // 正在放的那一句旁白录音
   let away = false; // 玩家切到了别的应用或别的标签页：所有声音停住
+  let unlocked = false; // 玩家点过或按过键了（浏览器在这之前不让出声）
+  let want = null; // 现在该放哪一首（null = 不放）
+  let duckLevel = 1; // 旁白压低配乐的程度，慢慢变
+  let musicBroken = false; // 有曲子放不出来：退回合成的铺底
+  const tracks = {}; // name → { el, level（0–1，淡入淡出用）}
+  let musicTimer = null;
   const vol = { master: 1, sfx: 1, music: 1, voice: 1 };
   try {
     muted = localStorage.getItem(KEY) === 'off';
@@ -56,6 +74,10 @@ export function createAudio() {
     sfxBus.gain.value = SFX * vol.sfx;
     musicBus = ctx.createGain();
     musicBus.gain.value = MUSIC * vol.music * (ducked ? DUCK : 1);
+    // 合成的铺底平时是关着的，只有曲子文件放不出来才打开
+    synthBus = ctx.createGain();
+    synthBus.gain.value = musicBroken ? 1 : 0;
+    synthBus.connect(musicBus);
     sfxBus.connect(master);
     musicBus.connect(master);
     master.connect(limiter);
@@ -75,6 +97,7 @@ export function createAudio() {
 
   /** 第一次点击或按键时调用 */
   function unlock() {
+    unlocked = true;
     if (!ensure()) return;
     if (ctx.state === 'suspended' && !away) ctx.resume();
     // 有的浏览器要先问一次，朗读用的声音列表才会加载
@@ -244,7 +267,7 @@ export function createAudio() {
     lfoAmt.connect(padFilter.frequency);
     lfo.start();
     padFilter.connect(padGain);
-    padGain.connect(musicBus);
+    padGain.connect(synthBus);
 
     // 不安的那一层：比根音高半音的低音，音量一下一下地起伏
     const tense = ctx.createOscillator();
@@ -262,7 +285,7 @@ export function createAudio() {
     tensionGain.gain.value = 0;
     tense.connect(trem);
     trem.connect(tensionGain);
-    tensionGain.connect(musicBus);
+    tensionGain.connect(synthBus);
     tense.start();
     tremLfo.start();
 
@@ -273,10 +296,10 @@ export function createAudio() {
     // 时代越靠后，音落得越密
     const wait = 1.6 + next(rs) * (4.2 - Math.min(8, mood.era) * 0.3);
     plinkTimer = setTimeout(() => {
-      if (ctx.state === 'running' && !muted) {
+      if (ctx.state === 'running' && !muted && musicBroken) {
         const semi = PENTA[Math.floor(next(rs) * PENTA.length)] + (next(rs) < 0.35 ? 24 : 12);
-        tone({ f: note(semi), dur: 2.4, vol: 0.1, attack: 0.02, bus: musicBus });
-        tone({ f: note(semi + 12), dur: 1.2, vol: 0.025, attack: 0.02, bus: musicBus });
+        tone({ f: note(semi), dur: 2.4, vol: 0.1, attack: 0.02, bus: synthBus });
+        tone({ f: note(semi + 12), dur: 1.2, vol: 0.025, attack: 0.02, bus: synthBus });
       }
       schedulePlink();
     }, wait * 1000);
@@ -290,6 +313,68 @@ export function createAudio() {
     const t = ctx.currentTime;
     tensionGain.gain.setTargetAtTime(tension * 0.22, t, 0.6);
     padFilter.frequency.setTargetAtTime(380 + Math.min(8, era) * 45, t, 2);
+  }
+
+  // ───── 配乐：每个场景一首曲子，换场景时一首淡出、一首淡入 ─────
+  // 用 <audio> 边下边放（七首加起来 16 MB，不能一次全读进内存），音量由下面的定时器一点点挪。
+  function trackOf(name) {
+    if (tracks[name]) return tracks[name];
+    const el = new Audio();
+    el.preload = 'auto';
+    el.loop = true;
+    el.volume = 0;
+    el.addEventListener('error', () => {
+      // 文件没带上或者放不了：退回合成的铺底，游戏照常
+      musicBroken = true;
+      if (ctx) synthBus.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
+    });
+    el.src = TRACK_URL(name);
+    return (tracks[name] = { el, level: 0 });
+  }
+
+  const musicLoud = () => (muted ? 0 : clamp01(FILE_MUSIC * vol.music * vol.master));
+
+  function stepMusic() {
+    if (away) return;
+    duckLevel += Math.max(-STEP / 0.3, Math.min(STEP / 0.8, (ducked ? DUCK : 1) - duckLevel));
+    const loud = musicLoud();
+    for (const name of Object.keys(tracks)) {
+      const tr = tracks[name];
+      const on = name === want && unlocked && loud > 0;
+      tr.level = on ? Math.min(1, tr.level + STEP / FADE_IN) : Math.max(0, tr.level - STEP / FADE_OUT);
+      tr.el.volume = clamp01(tr.level * tr.level * loud * duckLevel); // 平方：听起来更接近匀速的淡入淡出
+      if (tr.level > 0 && tr.el.paused) {
+        tr.el.play()?.catch?.(() => {
+          /* 还不让出声，下一轮再试 */
+        });
+      } else if (tr.level === 0 && !tr.el.paused) {
+        tr.el.pause();
+        if (!KEEP_PLACE.has(name)) tr.el.currentTime = 0;
+      }
+    }
+  }
+
+  /** 每帧调用也没关系：只有变了才动。name 是 TRACKS 里的一个，或 null（不放） */
+  function setTrack(name) {
+    if (name === want) return;
+    want = name;
+    if (!name) return;
+    trackOf(name);
+    for (const other of ALSO_LOAD[name] ?? []) trackOf(other);
+    if (!musicTimer) musicTimer = setInterval(stepMusic, STEP * 1000);
+  }
+
+  /** 新开一局：来回切的那两首从头放 */
+  function rewindMusic() {
+    for (const name of KEEP_PLACE) {
+      const tr = tracks[name];
+      if (!tr) continue;
+      try {
+        tr.el.currentTime = 0;
+      } catch {
+        /* 还没加载好，本来就在开头 */
+      }
+    }
   }
 
   function setMuted(v) {
@@ -399,6 +484,7 @@ export function createAudio() {
     try {
       if (away) {
         if (ctx && ctx.state === 'running') ctx.suspend();
+        for (const tr of Object.values(tracks)) tr.el.pause(); // 回来之后由 stepMusic 接着放
         narr?.pause();
         window.speechSynthesis?.pause?.();
       } else {
@@ -428,9 +514,9 @@ export function createAudio() {
   }
 
   return {
-    unlock, play, speak, hush, narrate, stopNarration, duck, setAway, setMood, setMuted, setVolume,
+    unlock, play, speak, hush, narrate, stopNarration, duck, setAway, setMood, setTrack, rewindMusic, setMuted, setVolume,
     isMuted: () => muted,
     volumes: () => ({ ...vol }),
-    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), spoken, ducked, away, narrating: narr ? narr.src.split('/').pop() : null, narrAt: narr ? narr.currentTime : null }),
+    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), spoken, ducked, away, music: { want, broken: musicBroken, unlocked, tracks: Object.keys(tracks).map((n) => [n, +tracks[n].level.toFixed(2), +tracks[n].el.currentTime.toFixed(2), tracks[n].el.paused, +tracks[n].el.volume.toFixed(3)]) }, narrating: narr ? narr.src.split('/').pop() : null, narrAt: narr ? narr.currentTime : null }),
   };
 }

@@ -27,12 +27,15 @@ import { EXCUSES } from '../../data/excuses.js';
 import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
 import { storyPlan, updateStory, holdStory } from './story.js';
+import { CREDITS_SECONDS, updateCredits } from './credits.js';
 import { isPhoneEntry, partsOf, renderPhoneBar, renderPhone } from './phone.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
 const STORY_KEY = 'upliftIntern.storySeen'; // 开场故事看过了（第一次点"开始任务"时自动播一遍）
+const CREDITS_KEY = 'upliftIntern.creditsSeen'; // 制作名单看过了（第一次通关成功时自动播一遍）
+const CRISIS_LINGER = 4; // 危机解除后，危机的曲子再放这么久才换回平时的（秒），免得来回跳
 // 新手引导的步骤：投下第一件东西 → 看它被当成什么 → 采集 → 解锁 → 看住数值
 const COACH = ['drop', 'reveal', 'gather', 'unlock', 'stats'];
 
@@ -110,6 +113,7 @@ export function mountUI(root, { seed, debug }) {
   const HURRY = 15; // 危机倒计时剩这么多秒时再响一次，画面边缘泛红
   let hurried = {}; // 哪几条数值这一次危机已经响过一次「快没时间了」的提醒
   let arriving = 0; // 开新局的入场动画还剩多久（秒）；这期间游戏时间不走
+  let crisisHold = 0; // 危机的曲子还要放多久（秒）
   const ARRIVE_TIME = 2.6;
   const calmMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let coach = -1; // 新手引导讲到第几步；-1 = 不显示
@@ -475,6 +479,57 @@ export function mountUI(root, { seed, debug }) {
     else openMenu('title');
   }
 
+  // ───── 制作名单 ─────
+  // 第一次通关成功（没有被中止）时，在评估表之前自动播一遍（作者 2026-12-13："就一次"）；主页面上可以重看。
+  // then：播完之后去哪儿，'review' = 打开评估表，'title' = 回主页面
+  const credits = { time: 0, then: 'review' };
+  const creditsSeen = () => {
+    try {
+      return localStorage.getItem(CREDITS_KEY) === '1';
+    } catch {
+      return false;
+    }
+  };
+
+  function startCredits(then) {
+    credits.time = 0;
+    credits.then = then;
+    ui.menuFrom = then === 'title' ? 'title' : 'game';
+    ui.menu = 'credits';
+    drawMenu();
+    updateCredits(els.menu, 0);
+  }
+
+  /** 播完了，或者玩家跳过（空格、回车、Esc、右上角的"跳过"） */
+  function creditsEnd() {
+    if (ui.menu !== 'credits') return;
+    try {
+      localStorage.setItem(CREDITS_KEY, '1');
+    } catch {
+      /* 存不了就算了，下次再播一遍 */
+    }
+    if (credits.then === 'title') {
+      openMenu('title');
+      return;
+    }
+    ui.menu = null;
+    drawMenu();
+    reviewOpen = true;
+    renderReview(els.overlay, state, { open: true, excuse });
+  }
+
+  // ───── 配乐：哪个场景放哪一首（作者 2026-12-13 选定，曲子见 data/credits.js） ─────
+  function musicFor() {
+    if (ui.menu === 'story') return 'story';
+    if (ui.menu === 'credits') return 'credits';
+    if (inTitle()) return 'title';
+    if (state.phase !== 'play') {
+      if (signalStage >= 0 && !reviewOpen) return null; // 等地面回应的那几秒：安静
+      return state.failed ? 'lose' : 'win';
+    }
+    return crisisHold > 0 ? 'crisis' : 'calm';
+  }
+
   /** 弹确认框：kind = 'toTitle' / 'newRun' */
   function askConfirm(kind) {
     ui.confirm = kind;
@@ -496,6 +551,8 @@ export function mountUI(root, { seed, debug }) {
     ui.armed = null;
     hideTip();
     stopEnding();
+    crisisHold = 0;
+    audio.rewindMusic();
     acc = 0;
     els.toast.classList.remove('on');
     els.quote.classList.remove('on');
@@ -509,7 +566,7 @@ export function mountUI(root, { seed, debug }) {
       // 方便在控制台里查看和快进
       window.game = state;
       window.planet = planet;
-      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false, true), phone: () => phone, arriving: () => arriving, story: () => ({ ...story, plan: storyPlan() }) };
+      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false, true), phone: () => phone, arriving: () => arriving, story: () => ({ ...story, plan: storyPlan() }), credits: () => ({ ...credits, total: CREDITS_SECONDS }), music: () => musicFor() };
     }
     // 把种子写进地址栏，方便复现和分享。托管在网页（沙盒框架）里时可能不允许改地址，失败就算了
     try {
@@ -702,6 +759,11 @@ export function mountUI(root, { seed, debug }) {
       if (story.time >= storyPlan().total) storyEnd();
       else updateStory(els.menu, story.time, audio);
     }
+    if (ui.menu === 'credits' && !away) {
+      credits.time += dt;
+      if (credits.time >= CREDITS_SECONDS) creditsEnd();
+      else updateCredits(els.menu, credits.time);
+    }
     if (state.phase === 'play' && ui.speed > 0 && !ui.menu && arriving <= 0) {
       acc += dt * ui.speed * CONFIG.tps;
       const n = Math.floor(acc);
@@ -709,6 +771,9 @@ export function mountUI(root, { seed, debug }) {
       advance(n);
     }
     refresh();
+    // 配乐：有数值进了危机倒计时就换危机的曲子（phone.alert 是 refresh 刚算出来的）
+    crisisHold = phone.alert && state.phase === 'play' ? CRISIS_LINGER : Math.max(0, crisisHold - dt);
+    audio.setTrack(musicFor());
     detailClock += dt;
     if (detailClock > 0.5) {
       detailClock = 0;
@@ -815,6 +880,11 @@ export function mountUI(root, { seed, debug }) {
     'menu-start': () => (storySeen() ? enterGame(false) : startStory('game')),
     'menu-story': () => startStory('title'),
     'story-skip': () => storyEnd(),
+    'menu-credits': () => {
+      startCredits('title');
+      audio.play('tick');
+    },
+    'credits-skip': () => creditsEnd(),
     'menu-continue': () => enterGame(false),
     'menu-new': () => askConfirm('newRun'), // 手上还有一局：先问一句
     'open-settings': () => {
@@ -922,8 +992,14 @@ export function mountUI(root, { seed, debug }) {
     // 信号回应演完，翻到评估表
     'open-review': () => {
       stopEnding();
-      reviewOpen = true;
       audio.play('tick');
+      // 第一次通关成功：先滚一遍制作名单，再出评估表
+      if (!state.failed && !creditsSeen()) {
+        renderReview(els.overlay, state, { open: false });
+        startCredits('review');
+        return;
+      }
+      reviewOpen = true;
       renderReview(els.overlay, state, { open: true, excuse });
     },
     rollback: () => {
@@ -988,6 +1064,7 @@ export function mountUI(root, { seed, debug }) {
     // Esc：游戏里打开设置；设置开着就关掉
     if (ev.code === 'Escape') {
       if (ui.menu === 'story') storyEnd();
+      else if (ui.menu === 'credits') creditsEnd();
       else if (ui.menu === 'confirm') actions['confirm-no']();
       else if (ui.menu === 'settings') actions['close-settings']();
       else if (!ui.menu && phone.open) setPhone(false);
@@ -1000,6 +1077,15 @@ export function mountUI(root, { seed, debug }) {
         ev.preventDefault();
         if (document.activeElement?.closest?.('button')) document.activeElement.blur();
         storyEnd();
+      }
+      return;
+    }
+    // 制作名单：空格、回车 = 跳过
+    if (ui.menu === 'credits') {
+      if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter') {
+        ev.preventDefault();
+        if (document.activeElement?.closest?.('button')) document.activeElement.blur();
+        creditsEnd();
       }
       return;
     }
