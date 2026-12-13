@@ -194,6 +194,8 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 ## 7. itch 上还欠的更新（最后一次性做，作者 2026-12-12 决定）
 
+> **2026-12-14 03:30：`description.html` 加了排版（两条分隔线、八处加粗，文字没变），作者贴不贴还没定**；贴之前 itch 上是不带这些格式的同一段文字。封面作者已换成动图 `cover-anim.gif`。
+>
 > **2026-12-14 02:58（本地）：第三次更新作者也已经换好，AI 核对过**（正文 37 段逐段一致；itch 上的 90 个游戏文件全部下载比对，除了 itch 自己在 `index.html` 末尾加的一行脚本，都和本地压缩包一致；在 itch 页面上 19 个音效文件全部读到；jam 页的 Tools、Art、My three decisions、Where the AI got it wrong 四栏一致）。现在 itch 上和本地（提交 `a1a69bd` 的游戏文件）一致，没有欠着的东西。
 >
 > **2026-12-13 晚第三次更新（已完成）**：作者让 AI 挑了音效放进游戏（作者听过六轮，12/14 0 点前后全部定下来：17 种声音用 CC0 录音，`assets/sfx/`；手机消息和发现组合选回了合成的；对应提交 `a1a69bd` 的游戏文件）。游戏文件、`description.html`、`SUBMISSION_LOGBOOK.md` 都改了，上传包重新生成了。**要作者再做三件事：重新上传 `uplift-intern-web.zip`（并重新勾"在浏览器里游玩"）、重新粘贴正文、把 jam 表单的 Art 一栏换成新的**（`itch/update.html` 第 1、2、4 步）。截止是本地 12/14 04:00。

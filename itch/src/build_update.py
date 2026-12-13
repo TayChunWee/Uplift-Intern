@@ -21,7 +21,8 @@ for num, name in ((1, 'Tools'), (2, 'Code'), (3, 'Art, sound and music'), (4, 'M
     ANS[name] = (en, zh)
     # the page body must carry exactly the same English
     for para in en.split('\n\n'):
-        assert html.escape(para, quote=False) in desc or para in desc, ('page body differs from the logbook', name, para[:60])
+        # bold labels inside a paragraph are layout only: compare the text with the tags taken out as well
+        assert html.escape(para, quote=False) in desc or para in desc or para in html.unescape(re.sub(r'<[^>]+>', '', desc)), ('page body differs from the logbook', name, para[:60])
 
 save('itch/preview.html', load('itch/src/preview-template.html').replace('<!--DESCRIPTION-->', desc))
 
