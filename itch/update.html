@@ -25,7 +25,8 @@
 <main>
 <h1>更新 itch 页面和参赛作品要用的东西</h1>
 <p class="lead">这个页面只在你的电脑上，是 AI 整理的。英文是要贴上去的原文；中文对照只给你看。截止时间：本地 12 月 14 日 04:00，之后进入投票期，不能再换文件。</p>
-<p class="warn">下面的英文里每一句“我”都是替你写的。贴上去之前请看一遍中文对照，哪句不属实就告诉 AI 改。Tools 和 Art 两段里 12 月 13 日新写的句子你还没有确认过。</p>
+<p class="warn"><b>12 月 13 日晚第二次更新（署名改成 ovob、动图居中）：只需要做第 1 步和第 2 步。</b>第 3、4 步的东西没有变，你上一次已经换好了。</p>
+<p class="lead">下面的英文里每一句“我”都是替你写的，哪句不属实就告诉 AI 改。</p>
 
 <h2>第 1 步：换上传包</h2>
 <ol>
@@ -37,13 +38,14 @@
 <h2>第 2 步：换页面正文</h2>
 <ol>
   <li>在 Description 编辑框里点 <code>&lt;&gt;</code> 切到 HTML 模式，全选删掉，粘贴下面这一整块。</li>
-  <li>再点一次 <code>&lt;&gt;</code> 回到普通模式，把光标放到正文最前面，用工具栏的图片按钮上传新的 <code>itch/drop.gif</code>。</li>
+  <li>动图已经写在这一块的最前面了（用的是你已经传到 itch 上的那一张，并且居中），<b>不用再手动插图</b>。再点一次 <code>&lt;&gt;</code> 回到普通模式，确认动图在正中间，然后保存。</li>
 </ol>
 
   <section class="blk">
     <div class="blk-head"><h3>页面正文（HTML，整块粘贴）</h3><button class="copy" data-copy="body">复制</button></div>
     <p class="note">这是 HTML 源码，要在 HTML 模式下粘贴。</p>
-    <textarea id="body" readonly spellcheck="false">&lt;p&gt;&lt;strong&gt;You are the new intern at the Galactic Aid Bureau.&lt;/strong&gt; Below your ship is a small Stone Age planet. Your job is to uplift its people until they can answer our signal.&lt;/p&gt;
+    <textarea id="body" readonly spellcheck="false">&lt;p class="text-center"&gt;&lt;img src="https://img.itch.zone/aW1nLzMzODA3Njk5LmdpZg==/original/R1EoMS.gif" alt="A compass is dropped next to a village and taken for a holy relic"&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;You are the new intern at the Galactic Aid Bureau.&lt;/strong&gt; Below your ship is a small Stone Age planet. Your job is to uplift its people until they can answer our signal.&lt;/p&gt;
 &lt;p&gt;The cargo bay is full of helpful gifts: rope, fire, a compass, a steam engine, a rubber duck. Drag one onto the planet, next to a village, and let go. A moment later the villagers decide what it is.&lt;/p&gt;
 &lt;p&gt;They will get it wrong. That is normal. Probably.&lt;/p&gt;
 

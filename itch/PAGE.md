@@ -40,7 +40,7 @@
 | Embed options | **Embed in page** |
 | Viewport dimensions | **1280 × 720** |
 | Frame options | 只勾 **Fullscreen button**。Mobile friendly、Automatically start on page load、Enable scrollbars 都不勾 |
-| Description | 点 `<>` 切到 HTML 模式，粘贴 `description.html` 的全部内容；再点一次 `<>` 回到普通模式，把光标放到正文最前面，点工具栏的图片按钮上传 `drop.gif` |
+| Description | 点 `<>` 切到 HTML 模式，粘贴 `description.html` 的全部内容（2026-12-13 起动图已经写在最前面并居中，引用的是已经上传到 itch 的那张图；如果以后换了动图，要先在编辑器里上传新图，再把正文第一行里的图片地址换掉） |
 | Genre | Simulation |
 | Tags | `god-game`, `comedy`, `aliens`, `management`, `low-poly`, `short`, `singleplayer`, `real-time`, `funny`, `space` |
 | AI generation disclosure | **Yes**，四项都勾：Graphics、Sound、Text & Dialog、Code |
@@ -193,6 +193,8 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 ## 7. itch 上还欠的更新（最后一次性做，作者 2026-12-12 决定）
 
+> **2026-12-13 晚第二次更新，还欠着**：作者要求把制作名单的署名改成 "ovob"、把页面最上面的动图居中。游戏文件和 `description.html` 都改了，上传包重新生成了。**要作者再做两件事：重新上传 `uplift-intern-web.zip`（并重新勾"在浏览器里游玩"），重新粘贴正文**（动图现在写在正文最前面，用的是已经传到 itch 上的那张图的地址，`<p class="text-center">` 是 itch 自己的居中写法，不用再手动插图）。
+>
 > **2026-12-13 20:16（本地）：作者已经照 `itch/update.html` 把 itch 页面和 jam 提交页都换成了新版，AI 用内置浏览器核对过**：正文逐字一致，抽查的 19 个游戏文件和本地一致，jam 页的四栏文字逐字一致。下面的清单都已完成。之后如果再改游戏，要重新打包、重新上传，并且只能在截止（本地 12/14 04:00）之前。
 >
 > **2026-12-13 晚：要换的东西都准备好了**（作者要求："帮我整理更新用的文本（游戏介绍界面和参赛作品介绍界面那五题），zip包等所有东西"）。照着 `itch/update.html` 一步步做就行：换上传包、换正文、换截图和横幅、改 jam 表单的 Tools 和 Art 两栏、最后自己在 itch 页面上玩一遍。下面的清单是之前逐条记下的欠账，内容都已经包含在这次准备的材料里；**真正换到 itch 上要作者本人登录去做，做完之前都还是"欠着"。** Tools 和 Art 两段里 12/13 新写的句子作者还没有确认。

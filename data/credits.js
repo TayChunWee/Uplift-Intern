@@ -17,8 +17,8 @@ export const MUSIC = [
 export const CREDITS = [
   {
     role: { en: 'Direction, design decisions, playtesting', zh: '方向 · 设计决定 · 试玩' },
-    // 作者 2026-12-13 决定：署名用 itch 用户名
-    lines: [{ en: 'TayChunWee (a human)', zh: 'TayChunWee（人类）' }],
+    // 作者 2026-12-13 决定：署名用 itch 上显示的名字
+    lines: [{ en: 'ovob (a human)', zh: 'ovob（人类）' }],
   },
   {
     role: { en: 'Code, 3D models, icons, sound effects', zh: '代码 · 3D 模型 · 图标 · 音效' },
