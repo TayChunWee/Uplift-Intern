@@ -1177,6 +1177,11 @@ body.dragging-item * {
   display: none;
 }
 
+.vlabel.far {
+  font-weight: 700;
+  background: rgba(24, 20, 56, 0.5);
+}
+
 .vlabel.hover {
   color: var(--space-1);
   background: var(--sun);

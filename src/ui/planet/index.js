@@ -471,15 +471,49 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     });
   }
 
+  /** 看不见的那一点（在星球背面）朝哪边：返回星球轮廓外侧、朝着它的那个屏幕位置 */
+  function rimPoint(p) {
+    const m = mView;
+    const vx = m[0] * p[0] + m[3] * p[1] + m[6] * p[2];
+    const vy = m[1] * p[0] + m[4] * p[1] + m[7] * p[2];
+    const len = Math.hypot(vx, vy);
+    const [sx, sy, sz] = cam.shift;
+    if (len < 1e-4 || sz > -1) return null;
+    const cx = view.cx + (sx / -sz) * view.fpx;
+    const cy = view.cy - (sy / -sz) * view.fpx;
+    const d = Math.hypot(sx, sy, sz);
+    const rs = (R * view.fpx) / Math.sqrt(Math.max(1, d * d - R * R));
+    return [cx + (vx / len) * (rs + 16), cy - (vy / len) * (rs + 16) + 10];
+  }
+
   function updateLabels() {
     labelNodes.forEach((node, i) => {
       const v = world.villages[i];
-      const at = node.on && v ? project(v.c, R + 22) : null;
+      if (!node.on || !v) {
+        node.el.style.opacity = '0';
+        return;
+      }
+      // 村名一直显示（作者 2026-12-14 要求，好辨认方向）：看得见的村子名牌贴在村子上方；
+      // 转到背面或在画面外的，名牌停在星球边上（或画面边上）它所在的那个方向，颜色淡一些
+      let at = project(v.c, R + 22);
+      let far = false;
+      if (!at) {
+        at = rimPoint(v.c);
+        far = true;
+      }
       if (!at) {
         node.el.style.opacity = '0';
         return;
       }
-      node.el.style.opacity = '1';
+      const box = view.rect;
+      if (box) {
+        const x = clamp(at[0], box.left + 44, box.right - 44);
+        const y = clamp(at[1], box.top + 30, box.bottom - 44);
+        if (Math.hypot(x - at[0], y - at[1]) > 36) far = true;
+        at = [x, y];
+      }
+      node.el.style.opacity = far ? '0.6' : '1';
+      node.el.classList.toggle('far', far);
       node.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px) translate(-50%, -100%)`;
       node.el.classList.toggle('hover', hover?.village === i);
     });
