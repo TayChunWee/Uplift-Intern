@@ -10,7 +10,8 @@ seven more (tick, drop, tool, the three gather sounds, miracle), and msg and spa
 versions at the author's choice, so they have no file here. After a fourth pass the author took two of the
 alternatives (gather.fauna, gather.mineral) and sent tick, tool, gather.flora and miracle back once more. After a fifth, with reasons this time:
 gather.flora is an alternative the author picked; tick is the alternative they liked, made faster; tool the one
-they liked, made less noisy; miracle the same fanfare cut shorter. What plays where is the SAMPLES table in
+they liked, made less noisy; miracle the same fanfare cut shorter. After a sixth the author picked the variation of tick
+(1.4x speed and pitch) and of tool (whole clip, highs filtered, quieter) they preferred; nothing is open now. What plays where is the SAMPLES table in
 src/ui/audio.js; where each file came from is SFX in data/credits.js. Keep the three in step.
 
 usage: python tools/sfx/build.py <folder with the downloaded packs (audition/files)> <out folder (assets/sfx)> [audition/sfx-alt]
@@ -27,10 +28,10 @@ SR = 44100
 # name | source file | target level (RMS of the sound, dB, before the effects bus) | options
 #   end: keep only this many seconds of the sound; fade: fade-out length in seconds
 PICKS = [
-    ('tick',    'oga_interface-sounds/maximize_008.ogg',                     -33, {'tempo': 1.4}),
+    ('tick',    'oga_interface-sounds/maximize_008.ogg',                     -33, {}),  # played 1.4x in SAMPLES
     ('refuse',  'oga_interface-sounds/error_006.ogg',                        -30, {}),
     ('drop',    'oga_interface-sounds/minimize_006.ogg',                     -30, {}),
-    ('pots',    'oga_50-rpg-sound-effects/metalPot3.ogg',                        -33, {'skip': 0.04, 'end': 0.25, 'fade': 0.08}),
+    ('pots',    'oga_50-rpg-sound-effects/metalPot3.ogg',                        -34, {'skip': 0.04, 'fade': 0.1, 'lowpass': 2500}),
     ('pop1',    'oga_pop-sounds/pop4.ogg',                    -27, {}),
     ('pop2',    'oga_pop-sounds/pop8.ogg',                    -27, {}),
     ('swing',   'oga_swishes-sound-pack/swish-3.wav',         -28, {}),
@@ -50,20 +51,9 @@ PICKS = [
 
 # Alternatives the author can pick by ear on itch/update.html (step 0) instead of having the AI guess again.
 # Built only when a third folder is given (audition/sfx-alt, not in Git, not shipped). Four per sound that is
-# still open; when one is chosen it moves up into PICKS and its row here goes.
+# still open, as (name_b, source, target, options) like PICKS; when one is chosen it moves up into PICKS and its row here goes.
 ALTS = [
-    ('tick_b',    'oga_interface-sounds/maximize_008.ogg',                   -33, {'tempo': 1.2}),
-    ('tick_c',    'oga_interface-sounds/maximize_008.ogg',                   -33, {'tempo': 1.7}),
-    ('tick_d',    'oga_interface-sounds/maximize_008.ogg',                   -33, {}),
-    ('tick_e',    'oga_interface-sounds/maximize_008.ogg',                   -33, {'skip': 0.07, 'fadein': 0.006}),
-    ('tool_b',    'oga_50-rpg-sound-effects/metalPot3.ogg',                      -35, {'skip': 0.04, 'fade': 0.1}),
-    ('tool_c',    'oga_50-rpg-sound-effects/metalPot3.ogg',                      -32, {'skip': 0.04, 'end': 0.25, 'fade': 0.08, 'lowpass': 2500}),
-    ('tool_d',    'oga_50-rpg-sound-effects/metalPot3.ogg',                      -34, {'skip': 0.04, 'fade': 0.1, 'lowpass': 2500}),
-    ('tool_e',    'oga_50-rpg-sound-effects/metalPot2.ogg',                      -31, {'fade': 0.1}),
-    ('miracle_b', 'oga_classic-fanfare-lick/fanfare_3.ogg',   -27, {'skip': 0.145, 'tempo': 1.5, 'fade': 0.3}),
-    ('miracle_c', 'oga_classic-fanfare-lick/fanfare_3.ogg',   -27, {'skip': 0.145, 'end': 0.75, 'fade': 0.1}),
-    ('miracle_d', 'oga_85-short-music-jingles/jingles_SAX03.ogg',                  -27, {'fade': 0.15}),
-    ('miracle_e', 'oga_85-short-music-jingles/jingles_NES13.ogg',                  -29, {'fade': 0.15}),
+    # empty since the author's sixth pass (2026-12-14): all nineteen sounds are settled
 ]
 
 
