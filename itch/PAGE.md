@@ -194,7 +194,7 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 ## 7. itch 上还欠的更新（最后一次性做，作者 2026-12-12 决定）
 
-> **2026-12-14 04:12：发了一篇 devlog**（文字帖，上英下中，草稿在 `devlog-final-build.md`），地址 https://taychunwee.itch.io/uplift-intern/devlog/1859359/the-final-jam-build-what-changed-since-my-first-upload 。帖子底下自动挂了现有的上传文件（截止前那一版），没有上传新文件。
+> **2026-12-14 04:12：发了一篇 devlog**（文字帖，上英下中，草稿在 `devlog-final-build.md`），地址 https://taychunwee.itch.io/uplift-intern/devlog/1859359/the-final-jam-build-what-changed-since-my-first-upload 。帖子底下自动挂上的文件行作者后来摘掉了（04:29 AI 复查：帖子里没有文件栏，游戏文件没受影响）。没有上传新文件。
 >
 > **2026-12-14 03:52：截止前最后一次核对。** 作者贴了带排版和黄色小标题的正文、换了动图封面、截图减到 5 张，并在 03:50 上传了"村名一直显示"的压缩包。AI 核对：正文文字一致、九个小标题是黄色；itch 上 90 个游戏文件和本地压缩包（提交 `1458281`）一致；村名在 itch 上生效。**现在 itch 和本地一致，没有欠着的东西。04:00 起是投票期，不再换版本（除非是"玩不了"的 bug）。**
 >
