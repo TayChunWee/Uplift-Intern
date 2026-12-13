@@ -10,6 +10,7 @@
 |---|---|
 | `uplift-intern-web.zip` | 上传的游戏本体。用 `python tools/make_itch_zip.py` 生成（不进 Git，改了游戏要重新生成） |
 | `cover.png`（630×500） | Cover image，列表和 jam 作品墙上显示的封面 |
+| `cover-anim.gif`（472×375，66 帧，2.8 MB） | 动图封面（2026-12-14 做的，星球转一圈；换不换由作者定）。`cover-anim-630.gif` 是 630×500、33 帧的另一版 |
 | `banner.png`（1920×600） | Edit theme 里的 Banner，页面最上面代替标题文字。如果 itch 显示得太大，换 `banner-960.png` |
 | `background.png`（1920×1080） | Edit theme 里的 Background，星空底图，设成平铺 |
 | `embed-bg.png`（1280×720） | Edit theme 里的 Embed BG：点 Run game 之前游戏框里显示的画面（开局画面压暗） |
