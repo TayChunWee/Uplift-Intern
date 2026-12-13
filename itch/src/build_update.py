@@ -64,48 +64,43 @@ changes_html = ''.join(u'<div class="chg"><b>%s</b><p class="en">%s</p><p class=
 #    can pick an alternative by ear (or the old synthesized version) instead of having the AI guess again. ──
 # The table comes from SAMPLES in src/ui/audio.js, so the page plays each sound the way the game does.
 SFX_NOTES = [  # sound name, what it is in the game, group, where the recording came from, what it sounds like now
-    ('tick', u'点按钮、切换工具', u'界面', 'Robin Lamb · UI Sound Effects', u'一声低一点的轻点'),
+    ('tick', u'点按钮、切换工具', u'界面', 'Kenney · Interface Sounds', u'一声软软的“咚”，带一点余音'),
     ('refuse', u'不能这么做（投不了、解锁不了）', u'界面', 'Kenney · Interface Sounds', u''),
-    ('msg', u'手机来消息', u'界面', 'wubitog · 3 Pop Sounds', u'两声软软的“啵”，像聊天气泡'),
-    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'Kenney · Sci-Fi Sounds', u'舱门打开的一声“嘶”'),
-    ('tool', u'被认成工具', u'投放和解读', 'rubberduck · 75 CC0 breaking / falling / hit sfx', u'敲三下木头'),
+    ('msg', u'手机来消息', u'界面', u'代码合成（你上一轮选的）', u''),
+    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'Kenney · Interface Sounds', u'一串很快往下走的低音'),
+    ('tool', u'被认成工具', u'投放和解读', 'Kenney · 85 Short music jingles', u'两声往上的拨弦'),
     ('toy', u'被认成玩具', u'投放和解读', 'cogitollc · Pop sounds', u''),
-    ('weapon', u'被认成武器', u'投放和解读', 'artisticdude · Swishes + BMacZero · Metal Impact Sounds', u'挥一下，再“当”一声'),
+    ('weapon', u'被认成武器', u'投放和解读', 'artisticdude · Swishes + BMacZero · Metal Impact Sounds', u''),
     ('relic', u'被认成圣物', u'投放和解读', 'PWL · Bell dings/chimes', u''),
-    ('gather.flora', u'采集植物', u'采集和解锁', 'Kenney · 50 RPG sound effects', u''),
-    ('gather.fauna', u'采集动物', u'采集和解锁', 'Kenney · 50 RPG sound effects', u''),
-    ('gather.mineral', u'采集矿物', u'采集和解锁', 'BMacZero · Metal Impact Sounds', u''),
+    ('gather.flora', u'采集植物', u'采集和解锁', 'Kenney · Interface Sounds', u'轻轻拨一下'),
+    ('gather.fauna', u'采集动物', u'采集和解锁', 'Kenney · Interface Sounds', u'两声往上的“啾”'),
+    ('gather.mineral', u'采集矿物', u'采集和解锁', 'BMacZero · Metal Impact Sounds', u'一声清脆的金属“叮”'),
     ('unlock', u'解锁一件物品', u'采集和解锁', 'Kenney · Interface Sounds', u''),
-    ('miracle', u'施放神迹', u'神迹和观察', 'Robin Lamb · UI Sound Effects', u'一串风铃'),
+    ('miracle', u'施放神迹', u'神迹和观察', 'Kenney · 85 Short music jingles', u'一小段往上走的钢鼓旋律'),
     ('observe', u'观察一个村落', u'神迹和观察', 'Kenney · Interface Sounds', u''),
-    ('sparkle', u'发现组合、重新发现、调音量时的试音', u'大事', 'BMacZero · Metal Impact Sounds', u'一声金属的“叮”'),
+    ('sparkle', u'发现组合、重新发现、调音量时的试音', u'大事', u'代码合成（你上一轮选的）', u''),
     ('era', u'进入新时代', u'大事', 'Fupi · Win Jingle', u''),
-    ('warn', u'有数值进了警告区', u'大事', 'frosty ham · Alert/Notification Sound', u'一段低低的提示音'),
-    ('crisis', u'有数值进了危机倒计时', u'大事', 'yd · Short alarm', u'一段一秒多的警报'),
-    ('calm', u'危机解除', u'大事', 'Kenney · Interface Sounds', u'一声慢慢亮起来的上扬音'),
+    ('warn', u'有数值进了警告区', u'大事', 'frosty ham · Alert/Notification Sound', u''),
+    ('crisis', u'有数值进了危机倒计时', u'大事', 'yd · Short alarm', u''),
+    ('calm', u'危机解除', u'大事', 'Kenney · Interface Sounds', u''),
 ]
+SYNTH_ROWS = {'msg', 'sparkle'}  # no recording: the author chose the synthesized version; the row plays it from the code below
 # alternatives (files in audition/sfx-alt/, built by tools/sfx/build.py): id, what it sounds like, source, hits
 SFX_ALTS = {
-    'tick': [('B', u'一声轻轻的“啵”', 'wubitog · 3 Pop Sounds', [['tick_b', 0, 1]]),
-             ('C', u'带一点余音的点击（比上一轮那个低）', 'Robin Lamb · UI Sound Effects', [['tick_c', 0, 1]])],
-    'msg': [('B', u'一声清脆的“叮”', 'Robin Lamb · UI Sound Effects', [['msg_b', 0, 1]]),
-            ('C', u'一声柔和的“嘟”', 'FunnyDude · 5 Blip UI sound effects', [['msg_c', 0, 1]])],
-    'drop': [('B', u'往下滑的一声', 'Kenney · Interface Sounds', [['drop_b', 0, 1]]),
-             ('C', u'一级一级往下掉的电子音', 'Kenney · 63 Digital sound effects', [['drop_c', 0, 1]])],
-    'tool': [('B', u'拉几下锯子', 'rubberduck · 30 CC0 SFX loops', [['tool_b', 0, 1]]),
-             ('C', u'一声金属扣响', 'Kenney · 50 RPG sound effects', [['tool_c', 0, 1]])],
-    'weapon': [('B', u'拔刀声（起得慢一点的那种）', 'Kenney · 50 RPG sound effects', [['weapon_b', 0, 1]]),
-               ('C', u'一声沉重的金属撞击', 'Kenney · Sci-Fi Sounds', [['weapon_c', 0, 1]])],
-    'miracle': [('B', u'飞碟光束的嗡鸣（一秒半）', 'farma · Ufo Beam', [['miracle_b', 0, 1]]),
-                ('C', u'一声往上扫的亮音', 'Kenney · Interface Sounds', [['miracle_c', 0, 0.8]])],
-    'sparkle': [('B', u'一声短促的小钟', 'PWL · Bell dings/chimes', [['sparkle_b', 0, 1]]),
-                ('C', u'上一轮那串音，放低放慢', 'Kenney · Interface Sounds', [['sparkle_c', 0, 0.6]])],
-    'warn': [('B', u'一声低沉的“咚”', 'Robin Lamb · UI Sound Effects', [['warn_b', 0, 1]]),
-             ('C', u'三个往下的音', 'Kenney · Interface Sounds', [['warn_c', 0, 1]])],
-    'crisis': [('B', u'两遍双音提示', 'Kenney · 63 Digital sound effects', [['crisis_b', 0, 1], ['crisis_b', 0.85, 1]]),
-               ('C', u'两下短促的错误音', 'Kenney · Interface Sounds', [['crisis_c', 0, 1], ['crisis_c', 0.42, 1]])],
-    'calm': [('B', u'一声平滑上扬的音', 'Kenney · Interface Sounds', [['calm_b', 0, 1]]),
-             ('C', u'一声电子的上扬音', 'Kenney · 63 Digital sound effects', [['calm_c', 0, 1]])],
+    'tick': [('B', u'敲一下玻璃杯的“叮”', 'Kenney · Interface Sounds', [['tick_b', 0, 1]]),
+             ('C', u'拨开关的“咔哒”', 'Kenney · Interface Sounds', [['tick_c', 0, 1]])],
+    'drop': [('B', u'两个往下的低音', 'Kenney · Interface Sounds', [['drop_b', 0, 1]]),
+             ('C', u'一声往下滑的“咻”', 'Kenney · Sci-Fi Sounds', [['drop_c', 0, 1]])],
+    'tool': [('B', u'一串很快往上走的低音', 'Kenney · Interface Sounds', [['tool_b', 0, 1]]),
+             ('C', u'敲两下铁，“叮、叮”', 'BMacZero · Metal Impact Sounds', [['tool_c', 0, 1], ['tool_c', 0.17, 1.06]])],
+    'gather.flora': [('B', u'一滴水似的“嘀”', 'Kenney · Interface Sounds', [['flora_b', 0, 1]]),
+                     ('C', u'翻动纸页的沙沙声（比上一轮的布料声亮）', 'Kenney · 50 RPG sound effects', [['flora_c', 0, 1]])],
+    'gather.fauna': [('B', u'一声“嗯？”', 'TinyWorlds · huh?', [['fauna_b', 0, 1.15]]),
+                     ('C', u'一下弹跳的“啵嘤”', 'Kenney · 63 Digital sound effects', [['fauna_c', 0, 1]])],
+    'gather.mineral': [('B', u'敲一下玻璃的短音', 'Kenney · Interface Sounds', [['mineral_b', 0, 1]]),
+                       ('C', u'石头磕碰的一声（比上一轮的亮）', 'rubberduck · 75 CC0 breaking / falling / hit sfx', [['mineral_c', 0, 1]])],
+    'miracle': [('B', u'一声悠长的锣', 'BMacZero · Metal Impact Sounds', [['miracle_b', 0, 1]]),
+                ('C', u'一串闪烁的电子亮音', 'Kenney · 63 Digital sound effects', [['miracle_c', 0, 1]])],
 }
 _audio = load('src/ui/audio.js')
 _tbl = re.search(r"const SAMPLES = \{\n(.*?)\n\};", _audio, re.S).group(1)
@@ -114,23 +109,27 @@ for _line in _tbl.split('\n'):
     _m = re.match(r"\s*'?([\w.]+)'?: \{ seq: (\[\[.*?\]\]), gain: ([\d.]+)", _line)
     if _m:
         SAMPLES[_m.group(1)] = {'seq': json.loads(_m.group(2).replace("'", '"')), 'gain': float(_m.group(3))}
-assert set(SAMPLES) == set(n[0] for n in SFX_NOTES), sorted(set(SAMPLES) ^ set(n[0] for n in SFX_NOTES))
+assert set(SAMPLES) | SYNTH_ROWS == set(n[0] for n in SFX_NOTES) and not set(SAMPLES) & SYNTH_ROWS, sorted((set(SAMPLES) | SYNTH_ROWS) ^ set(n[0] for n in SFX_NOTES))
+assert set(SFX_ALTS) <= set(SAMPLES)
 _alt_gain_file = os.path.join(ROOT, 'audition', 'sfx-alt', 'alts.json')
 ALT_GAIN = json.load(open(_alt_gain_file)) if os.path.exists(_alt_gain_file) else {}
 SFX_DATA = []
 for n, zh, g, src, now in SFX_NOTES:
     opts = [{'id': i, 'desc': d, 'src': s2, 'seq': q, 'gain': ALT_GAIN[q[0][0]], 'files': sorted(set(h[0] for h in q))}
             for i, d, s2, q in SFX_ALTS.get(n, []) if q[0][0] in ALT_GAIN]
-    SFX_DATA.append({'name': n, 'zh': zh, 'group': g, 'src': src, 'now': now, 'seq': SAMPLES[n]['seq'], 'gain': SAMPLES[n]['gain'],
-                     'files': sorted(set(h[0] for h in SAMPLES[n]['seq'])), 'opts': opts})
+    smp = SAMPLES.get(n, {'seq': [], 'gain': 0})
+    SFX_DATA.append({'name': n, 'zh': zh, 'group': g, 'src': src, 'now': now, 'seq': smp['seq'], 'gain': smp['gain'],
+                     'files': sorted(set(h[0] for h in smp['seq'])), 'opts': opts, 'synth': n in SYNTH_ROWS})
 # the synthesized versions, so the page can play "the old one": the SOUNDS table copied out of audio.js as it is
 _snd = _audio[_audio.index('  const SOUNDS = {'):]
 _snd = _snd[:_snd.index('\n  };\n') + 5]
 
 SFX_HTML = u"""
 <h2 id="sfx">第 0 步：先听一遍音效</h2>
-<p class="warn"><b>第三轮：你上次勾的 10 个又换了一遍</b>（点按钮、手机消息、物品下落、工具、武器、神迹、发现组合、警告、危机、危机解除），其余 9 个没动。<br>
-AI 听不到声音，连猜两轮都没猜中，所以这次给这 10 个各多备了两个备选，再加上“原来代码合成的”那一版：<b>你直接点选哪个好就行</b>，不用再让 AI 猜。都不喜欢就选“都不要”。</p>
+<p class="warn"><b>第四轮：你上次的 9 条都照办了。</b><br>
+手机消息、发现组合：改回了代码合成的那一版（列表里还在，点 &#9654; 听到的就是它）。<br>
+点按钮、物品下落、工具、三种采集、神迹：又各换了一个，每个下面仍然有两个备选和“原来代码合成的”一版，<b>直接点选</b>就行；都不喜欢就选“都不要”。其余 10 个没动。</p>
+<p class="note">这一轮换了个方向：前三轮你留下的多是音高清楚的短旋律，否掉的多是布料、脚步、敲木头、嘶声这类实物杂音（这是 AI 从结果里猜的，你没这么说过）。所以这次的新选择大多是有音高的短音。</p>
 <p>点 <b>&#9654;</b> 听（就是游戏里的放法）。最后点最下面的<b>复制</b>，回到对话里直接粘贴，AI 就照着改。</p>
 <p class="note">飞船入轨、任务失败、发出信号这三种一直是代码合成的，这里听不到。你的选择会记在这个浏览器里，刷新不会丢。</p>
 <div id="sfx-list"></div>
@@ -146,7 +145,7 @@ AI 听不到声音，连猜两轮都没猜中，所以这次给这 10 个各多�
 <script>
 (() => {
   const DATA = __SFX_DATA__;
-  const KEY = 'upliftIntern.sfxReview.3'; // 每换一轮音效就换一个键：上一轮的选择不带过来
+  const KEY = 'upliftIntern.sfxReview.4'; // 每换一轮音效就换一个键：上一轮的选择不带过来
   let st = { pick: {}, why: {}, opt: {}, other: '' };
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 存不了就算了 */ }
   const list = document.getElementById('sfx-list'), msg = document.getElementById('sfx-msg'), other = document.getElementById('sfx-other');
@@ -195,15 +194,15 @@ __SOUNDS__
         else if (o === 'S') lines.push(d.name + '（' + d.zh + '）：用回原来代码合成的那一版');
         else if (o === 'X') lines.push(d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '）：这几个都不要，再找别的。' + (why ? '理由：' + why : '没写理由，你自己判断'));
       } else if (st.pick[d.name]) {
-        lines.push(d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '，来自 ' + d.src + '）：换一个。' + (why ? '理由：' + why : '没写理由，你自己判断，换一个更合适的'));
+        lines.push(d.name + '（' + d.zh + '；现在用的是' + (d.synth ? '代码合成的那一版' : ' ' + d.files.join(' + ') + '，来自 ' + d.src) + '）：换一个。' + (why ? '理由：' + why : '没写理由，你自己判断，换一个更合适的'));
       }
     }
     const extra = (st.other || '').trim();
     const L = ['【音效反馈 · Uplift Intern】'];
     if (!lines.length && !extra) {
-      L.push('第三轮的 19 个音效我都听过了，全部保留，不用换。');
+      L.push('第四轮的 19 个音效我都听过了，全部保留，不用换。');
     } else {
-      L.push('第三轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
+      L.push('第四轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
       if (lines.length) { L.push('', '要改的（' + lines.length + ' 个）：'); lines.forEach((t, i) => L.push((i + 1) + '. ' + t)); L.push('', '其余 ' + (DATA.length - lines.length) + ' 个保留不动。'); }
       else L.push('', '19 个都保留，不用换。');
       if (extra) L.push('', '其他要求：' + extra);
@@ -219,7 +218,7 @@ __SOUNDS__
     if (d.group !== group) { group = d.group; const h = document.createElement('h3'); h.className = 'sfx-group'; h.textContent = group; list.appendChild(h); }
     const row = document.createElement('div'); row.className = 'sfx-row'; row.dataset.name = d.name;
     let show;
-    row.appendChild(btn(() => play(d.seq, d.gain, '../assets/sfx/')));
+    row.appendChild(btn(() => (d.synth ? synth(d.name) : play(d.seq, d.gain, '../assets/sfx/'))));
     const what = document.createElement('div'); what.className = 'sfx-what';
     what.innerHTML = '<b></b><small></small>'; what.querySelector('b').textContent = d.zh; what.querySelector('small').textContent = d.name + ' · ' + d.src;
     row.appendChild(what);

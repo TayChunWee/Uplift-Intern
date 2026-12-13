@@ -5,7 +5,9 @@ The author asked the AI to choose them (2026-12-13: there were several hundred c
 one by one). The AI cannot hear: it chose by what each file is called, by measurements (length, level, attack,
 brightness, pitch movement) and by looking at spectrograms. The author then listened to the nineteen picks and
 had ten replaced (tick, msg, drop, tool, the three gather sounds, miracle, warn, crisis); after a second
-listening pass ten again (tick, msg, drop, tool, weapon, miracle, sparkle, warn, crisis, calm). What plays where is the SAMPLES table in
+listening pass ten again (tick, msg, drop, tool, weapon, miracle, sparkle, warn, crisis, calm); after a third,
+seven more (tick, drop, tool, the three gather sounds, miracle), and msg and sparkle went back to the synthesized
+versions at the author's choice, so they have no file here. What plays where is the SAMPLES table in
 src/ui/audio.js; where each file came from is SFX in data/credits.js. Keep the three in step.
 
 usage: python tools/sfx/build.py <folder with the downloaded packs (audition/files)> <out folder (assets/sfx)> [audition/sfx-alt]
@@ -22,54 +24,45 @@ SR = 44100
 # name | source file | target level (RMS of the sound, dB, before the effects bus) | options
 #   end: keep only this many seconds of the sound; fade: fade-out length in seconds
 PICKS = [
-    ('tick',    'oga_ui-sound-effects-button-clicks-user-feedback-notifications/click_3.ogg',                          -33, {'fade': 0.04}),
-    ('refuse',  'oga_interface-sounds/error_006.ogg',         -30, {}),
-    ('drop',    'oga_sci-fi-sounds/doorOpen_001.ogg',         -30, {'fade': 0.06}),
-    ('knock',   'oga_75-cc0-breaking-falling-hit-sfx/bfh1_wood_hit_01.ogg', -28, {}),
+    ('tick',    'oga_interface-sounds/select_005.ogg',                       -33, {}),
+    ('refuse',  'oga_interface-sounds/error_006.ogg',                        -30, {}),
+    ('drop',    'oga_interface-sounds/minimize_006.ogg',                     -30, {}),
+    ('strum',   'oga_85-short-music-jingles/jingles_PIZZA16.ogg',                  -28, {'fade': 0.12}),
     ('pop1',    'oga_pop-sounds/pop4.ogg',                    -27, {}),
     ('pop2',    'oga_pop-sounds/pop8.ogg',                    -27, {}),
     ('swing',   'oga_swishes-sound-pack/swish-3.wav',         -28, {}),
     ('clang',   'oga_metal-impact-sounds/clink3.wav',         -28, {}),
     ('bell',    'oga_bell-dingschimes/bell_ding3.wav',        -28, {'fade': 0.25}),
-    ('rustle',  'oga_50-rpg-sound-effects/cloth2.ogg',        -30, {'fade': 0.04}),
-    ('step1',   'oga_50-rpg-sound-effects/footstep00.ogg',    -30, {}),
-    ('step2',   'oga_50-rpg-sound-effects/footstep07.ogg',    -30, {}),
-    ('clack',   'oga_metal-impact-sounds/thud3.wav',          -30, {'fade': 0.05}),
-    ('unlock',  'oga_interface-sounds/confirmation_002.ogg',  -28, {}),
-    ('magic',   'oga_ui-sound-effects-button-clicks-user-feedback-notifications/chimes.ogg',                           -28, {'fade': 0.3}),
-    ('scan',    'oga_interface-sounds/question_003.ogg',      -29, {}),
-    ('sparkle', 'oga_metal-impact-sounds/bing1.wav',          -29, {'fade': 0.1}),
+    ('leaf',    'oga_interface-sounds/pluck_002.ogg',                        -30, {}),
+    ('chirp',   'oga_interface-sounds/drop_004.ogg',                         -30, {}),
+    ('ore',     'oga_metal-impact-sounds/clink2.wav',         -30, {'fade': 0.05}),
+    ('unlock',  'oga_interface-sounds/confirmation_002.ogg',                 -28, {}),
+    ('magic',   'oga_85-short-music-jingles/jingles_STEEL10.ogg',                  -27, {'fade': 0.25}),
+    ('scan',    'oga_interface-sounds/question_003.ogg',                     -29, {}),
     ('era',     'oga_win-jingle/WinVibraphone.ogg',           -25, {'fade': 0.4}),
     ('warn',    'oga_alertnotification-sound/alert.flac',     -28, {'fade': 0.1}),
     ('alarm',   'oga_short-alarm/alarm_0.ogg',                -28, {'fade': 0.15}),
-    ('calm',    'oga_interface-sounds/confirmation_004.ogg',  -28, {}),
-    ('msg',     'oga_3-pop-sounds/pop3.ogg',                  -30, {}),
+    ('calm',    'oga_interface-sounds/confirmation_004.ogg',                 -28, {}),
 ]
 
 # Alternatives the author can pick by ear on itch/update.html (step 0) instead of having the AI guess again.
-# Built only when a third folder is given (audition/sfx-alt, not in Git, not shipped). Two per sound the author
-# rejected twice; when one is chosen it moves up into PICKS and its row here goes.
+# Built only when a third folder is given (audition/sfx-alt, not in Git, not shipped). Two per sound replaced in
+# the last round; when one is chosen it moves up into PICKS and its row here goes.
 ALTS = [
-    ('tick_b',    'oga_3-pop-sounds/pop1.ogg',                -33, {}),
-    ('tick_c',    'oga_ui-sound-effects-button-clicks-user-feedback-notifications/click_4.ogg',                        -34, {'fade': 0.04}),
-    ('msg_b',     'oga_ui-sound-effects-button-clicks-user-feedback-notifications/Ding.ogg',                           -30, {'fade': 0.1}),
-    ('msg_c',     'oga_5-blip-ui-sound-effects/blipUI2.wav',  -31, {'fade': 0.05}),
-    ('drop_b',    'oga_interface-sounds/close_002.ogg',       -30, {}),
-    ('drop_c',    'oga_63-digital-sound-effects-lasers-phasers-space-etc/phaserDown3.mp3',                    -30, {}),
-    ('tool_b',    'oga_30-cc0-sfx-loops/saw.ogg',             -29, {'end': 0.75, 'fade': 0.08}),
-    ('tool_c',    'oga_50-rpg-sound-effects/metalLatch.ogg',  -28, {}),
-    ('weapon_b',  'oga_50-rpg-sound-effects/knifeSlice.ogg',  -27, {'fade': 0.05}),
-    ('weapon_c',  'oga_sci-fi-sounds/impactMetal_000.ogg',    -27, {'fade': 0.05}),
-    ('miracle_b', 'oga_ufo-beam/Beam.ogg',                    -28, {'end': 1.5, 'fade': 0.4}),
-    ('miracle_c', 'oga_interface-sounds/maximize_005.ogg',    -29, {}),
-    ('sparkle_b', 'oga_bell-dingschimes/bell_ding1.wav',      -29, {'fade': 0.2}),
-    ('sparkle_c', 'oga_interface-sounds/confirmation_003.ogg', -29, {}),
-    ('warn_b',    'oga_ui-sound-effects-button-clicks-user-feedback-notifications/ding_deep.ogg',                      -28, {'fade': 0.2}),
-    ('warn_c',    'oga_interface-sounds/question_002.ogg',    -29, {}),
-    ('crisis_b',  'oga_63-digital-sound-effects-lasers-phasers-space-etc/twoTone1.mp3',                       -28, {}),
-    ('crisis_c',  'oga_interface-sounds/error_003.ogg',       -28, {}),
-    ('calm_b',    'oga_interface-sounds/maximize_009.ogg',    -29, {}),
-    ('calm_c',    'oga_63-digital-sound-effects-lasers-phasers-space-etc/highUp.mp3',                         -29, {}),
+    ('tick_b',    'oga_interface-sounds/glass_001.ogg',                      -33, {}),
+    ('tick_c',    'oga_interface-sounds/switch_003.ogg',                     -33, {}),
+    ('drop_b',    'oga_interface-sounds/question_004.ogg',                   -30, {}),
+    ('drop_c',    'oga_sci-fi-sounds/laserSmall_002.ogg',     -31, {}),
+    ('tool_b',    'oga_interface-sounds/maximize_006.ogg',                   -29, {}),
+    ('tool_c',    'oga_metal-impact-sounds/clink1_0.wav',     -29, {'fade': 0.05}),
+    ('flora_b',   'oga_interface-sounds/drop_002.ogg',                       -30, {}),
+    ('flora_c',   'oga_50-rpg-sound-effects/bookFlip2.ogg',   -30, {'fade': 0.05}),
+    ('fauna_b',   'oga_huh/huh.wav',                          -29, {}),
+    ('fauna_c',   'oga_63-digital-sound-effects-lasers-phasers-space-etc/phaseJump2.mp3',                     -31, {}),
+    ('mineral_b', 'oga_interface-sounds/glass_003.ogg',                      -30, {}),
+    ('mineral_c', 'oga_75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_02.ogg', -30, {}),
+    ('miracle_b', 'oga_metal-impact-sounds/bong1.wav',        -27, {'end': 1.6, 'fade': 0.6}),
+    ('miracle_c', 'oga_63-digital-sound-effects-lasers-phasers-space-etc/powerUp1.mp3',                       -30, {'fade': 0.1}),
 ]
 
 

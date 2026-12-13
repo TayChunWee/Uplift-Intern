@@ -193,7 +193,7 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 ## 7. itch 上还欠的更新（最后一次性做，作者 2026-12-12 决定）
 
-> **2026-12-13 晚第三次更新，还欠着**：作者让 AI 挑了音效放进游戏（19 种声音改用 CC0 录音，`assets/sfx/`）。游戏文件、`description.html`、`SUBMISSION_LOGBOOK.md` 都改了，上传包重新生成了。**要作者再做三件事：重新上传 `uplift-intern-web.zip`（并重新勾"在浏览器里游玩"）、重新粘贴正文、把 jam 表单的 Art 一栏换成新的**（`itch/update.html` 第 1、2、4 步）。截止是本地 12/14 04:00。
+> **2026-12-13 晚第三次更新，还欠着**：作者让 AI 挑了音效放进游戏（作者听过三轮之后是 17 种声音用 CC0 录音，`assets/sfx/`；手机消息和发现组合选回了合成的）。游戏文件、`description.html`、`SUBMISSION_LOGBOOK.md` 都改了，上传包重新生成了。**要作者再做三件事：重新上传 `uplift-intern-web.zip`（并重新勾"在浏览器里游玩"）、重新粘贴正文、把 jam 表单的 Art 一栏换成新的**（`itch/update.html` 第 1、2、4 步）。截止是本地 12/14 04:00。
 >
 > **2026-12-13 20:37（本地）：第二次更新作者也已经换好，AI 核对过**（正文一致、动图居中、27 个抽查文件一致、制作名单显示 ovob）。现在 itch 上和本地（提交 `e60d366` 的游戏文件）一致，没有欠着的东西。
 >
