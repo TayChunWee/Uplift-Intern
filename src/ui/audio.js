@@ -1,5 +1,5 @@
 // 声音。只是表现层，不读写结算用的状态。
-// 音效：assets/sfx/ 里的短录音（CC0，来源见 data/credits.js 的 SFX；作者 2026-12-13 让 AI 从试听库里挑，听过三轮，每轮都让换掉一批），
+// 音效：assets/sfx/ 里的短录音（CC0，来源见 data/credits.js 的 SFX；作者 2026-12-13 让 AI 从试听库里挑，听过四轮，每轮都让换掉一批），
 //       哪个声音用哪几个文件见下面的 SAMPLES。文件没读到、或者表里没有的声音，用 WebAudio 当场合成（SOUNDS）。
 // 配乐：作者 2026-12-13 在试听页里选的七首 CC0 曲子（assets/music/，来源见 data/credits.js），按场景切换，见下面的"配乐"。
 //       文件放不出来时退回原来用代码合成的铺底（startMusic）。
@@ -30,20 +30,20 @@ const STEP = 0.05; // 每隔这么久挪一下音量（秒）
 // 表里没有的声音（arrive、fail、final，以及作者选回合成版的 msg、sparkle）用下面 SOUNDS 里合成的那一版。
 const SAMPLE_URL = (file) => `./assets/sfx/${file}.mp3`;
 const SAMPLES = {
-  tick: { seq: [['tick', 0, 1]], gain: 0.14 }, // 一声软软的"咚"，带一点余音
+  tick: { seq: [['tick', 0, 1]], gain: 0.19 }, // 一声很轻的低"嗒"
   refuse: { seq: [['refuse', 0, 1]], gain: 0.17 },
   drop: { seq: [['drop', 0, 1]], gain: 0.16 }, // 一串很快往下走的低音
-  // 四种解读：两声往上的拨弦、三声越来越高的"啵"、挥一下再"当"一声、一声钟
-  tool: { seq: [['strum', 0, 1]], gain: 0.12, fixed: true },
+  // 四种解读：一串很快的"咔咔咔"（像拧棘轮扳手）、三声越来越高的"啵"、挥一下再"当"一声、一声钟
+  tool: { seq: [['ratchet', 0, 1]], gain: 0.29 },
   toy: { seq: [['pop1', 0, 1], ['pop2', 0.1, 1.2], ['pop1', 0.2, 1.5]], gain: 0.16 },
   weapon: { seq: [['swing', 0, 0.8, 0.45], ['clang', 0.11, 1]], gain: 0.23 },
   relic: { seq: [['bell', 0, 1]], gain: 0.3 },
-  // 采集：拨一下、两声"啾"、一声清脆的"叮"
-  'gather.flora': { seq: [['leaf', 0, 1]], gain: 0.26 },
-  'gather.fauna': { seq: [['chirp', 0, 1], ['chirp', 0.12, 1.15]], gain: 0.18 },
-  'gather.mineral': { seq: [['ore', 0, 1]], gain: 0.22 },
+  // 采集：折断一根小树枝、一下弹跳的"啵嘤"、石头磕碰的一声（后两个是作者 2026-12-13 第四轮从备选里自己选的）
+  'gather.flora': { seq: [['twig', 0, 1]], gain: 0.25 },
+  'gather.fauna': { seq: [['hop', 0, 1]], gain: 0.07 },
+  'gather.mineral': { seq: [['rock', 0, 1]], gain: 0.4 },
   unlock: { seq: [['unlock', 0, 1]], gain: 0.22 },
-  miracle: { seq: [['magic', 0, 1]], gain: 0.18, fixed: true }, // 一小段往上走的钢鼓旋律
+  miracle: { seq: [['magic', 0, 1]], gain: 0.22, fixed: true }, // 一小段号角
   observe: { seq: [['scan', 0, 1]], gain: 0.11 },
   era: { seq: [['era', 0, 1]], gain: 0.21, fixed: true },
   warn: { seq: [['warn', 0, 1]], gain: 0.12, fixed: true },

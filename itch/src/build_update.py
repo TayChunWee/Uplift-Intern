@@ -64,21 +64,21 @@ changes_html = ''.join(u'<div class="chg"><b>%s</b><p class="en">%s</p><p class=
 #    can pick an alternative by ear (or the old synthesized version) instead of having the AI guess again. ──
 # The table comes from SAMPLES in src/ui/audio.js, so the page plays each sound the way the game does.
 SFX_NOTES = [  # sound name, what it is in the game, group, where the recording came from, what it sounds like now
-    ('tick', u'点按钮、切换工具', u'界面', 'Kenney · Interface Sounds', u'一声软软的“咚”，带一点余音'),
+    ('tick', u'点按钮、切换工具', u'界面', 'Kenney · 51 UI sound effects', u'一声很轻的低“嗒”'),
     ('refuse', u'不能这么做（投不了、解锁不了）', u'界面', 'Kenney · Interface Sounds', u''),
-    ('msg', u'手机来消息', u'界面', u'代码合成（你上一轮选的）', u''),
-    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'Kenney · Interface Sounds', u'一串很快往下走的低音'),
-    ('tool', u'被认成工具', u'投放和解读', 'Kenney · 85 Short music jingles', u'两声往上的拨弦'),
+    ('msg', u'手机来消息', u'界面', u'代码合成（你第三轮选的）', u''),
+    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'Kenney · Interface Sounds', u''),
+    ('tool', u'被认成工具', u'投放和解读', 'Kenney · Interface Sounds', u'一串很快的“咔咔咔”，像拧棘轮扳手'),
     ('toy', u'被认成玩具', u'投放和解读', 'cogitollc · Pop sounds', u''),
     ('weapon', u'被认成武器', u'投放和解读', 'artisticdude · Swishes + BMacZero · Metal Impact Sounds', u''),
     ('relic', u'被认成圣物', u'投放和解读', 'PWL · Bell dings/chimes', u''),
-    ('gather.flora', u'采集植物', u'采集和解锁', 'Kenney · Interface Sounds', u'轻轻拨一下'),
-    ('gather.fauna', u'采集动物', u'采集和解锁', 'Kenney · Interface Sounds', u'两声往上的“啾”'),
-    ('gather.mineral', u'采集矿物', u'采集和解锁', 'BMacZero · Metal Impact Sounds', u'一声清脆的金属“叮”'),
+    ('gather.flora', u'采集植物', u'采集和解锁', 'rubberduck · 75 CC0 breaking / falling / hit sfx', u'折断一根小树枝'),
+    ('gather.fauna', u'采集动物', u'采集和解锁', u'Kenney · 63 Digital sound effects（你上一轮选的备选 C）', u''),
+    ('gather.mineral', u'采集矿物', u'采集和解锁', u'rubberduck · 75 CC0 breaking / falling / hit sfx（你上一轮选的备选 C）', u''),
     ('unlock', u'解锁一件物品', u'采集和解锁', 'Kenney · Interface Sounds', u''),
-    ('miracle', u'施放神迹', u'神迹和观察', 'Kenney · 85 Short music jingles', u'一小段往上走的钢鼓旋律'),
+    ('miracle', u'施放神迹', u'神迹和观察', 'fvcalderan · Classic fanfare lick', u'一小段号角（两秒多）'),
     ('observe', u'观察一个村落', u'神迹和观察', 'Kenney · Interface Sounds', u''),
-    ('sparkle', u'发现组合、重新发现、调音量时的试音', u'大事', u'代码合成（你上一轮选的）', u''),
+    ('sparkle', u'发现组合、重新发现、调音量时的试音', u'大事', u'代码合成（你第三轮选的）', u''),
     ('era', u'进入新时代', u'大事', 'Fupi · Win Jingle', u''),
     ('warn', u'有数值进了警告区', u'大事', 'frosty ham · Alert/Notification Sound', u''),
     ('crisis', u'有数值进了危机倒计时', u'大事', 'yd · Short alarm', u''),
@@ -87,20 +87,22 @@ SFX_NOTES = [  # sound name, what it is in the game, group, where the recording 
 SYNTH_ROWS = {'msg', 'sparkle'}  # no recording: the author chose the synthesized version; the row plays it from the code below
 # alternatives (files in audition/sfx-alt/, built by tools/sfx/build.py): id, what it sounds like, source, hits
 SFX_ALTS = {
-    'tick': [('B', u'敲一下玻璃杯的“叮”', 'Kenney · Interface Sounds', [['tick_b', 0, 1]]),
-             ('C', u'拨开关的“咔哒”', 'Kenney · Interface Sounds', [['tick_c', 0, 1]])],
-    'drop': [('B', u'两个往下的低音', 'Kenney · Interface Sounds', [['drop_b', 0, 1]]),
-             ('C', u'一声往下滑的“咻”', 'Kenney · Sci-Fi Sounds', [['drop_c', 0, 1]])],
-    'tool': [('B', u'一串很快往上走的低音', 'Kenney · Interface Sounds', [['tool_b', 0, 1]]),
-             ('C', u'敲两下铁，“叮、叮”', 'BMacZero · Metal Impact Sounds', [['tool_c', 0, 1], ['tool_c', 0.17, 1.06]])],
-    'gather.flora': [('B', u'一滴水似的“嘀”', 'Kenney · Interface Sounds', [['flora_b', 0, 1]]),
-                     ('C', u'翻动纸页的沙沙声（比上一轮的布料声亮）', 'Kenney · 50 RPG sound effects', [['flora_c', 0, 1]])],
-    'gather.fauna': [('B', u'一声“嗯？”', 'TinyWorlds · huh?', [['fauna_b', 0, 1.15]]),
-                     ('C', u'一下弹跳的“啵嘤”', 'Kenney · 63 Digital sound effects', [['fauna_c', 0, 1]])],
-    'gather.mineral': [('B', u'敲一下玻璃的短音', 'Kenney · Interface Sounds', [['mineral_b', 0, 1]]),
-                       ('C', u'石头磕碰的一声（比上一轮的亮）', 'rubberduck · 75 CC0 breaking / falling / hit sfx', [['mineral_c', 0, 1]])],
-    'miracle': [('B', u'一声悠长的锣', 'BMacZero · Metal Impact Sounds', [['miracle_b', 0, 1]]),
-                ('C', u'一串闪烁的电子亮音', 'Kenney · 63 Digital sound effects', [['miracle_c', 0, 1]])],
+    'tick': [('B', u'低低的、慢慢起来的一声“呜”', 'Kenney · Interface Sounds', [['tick_b', 0, 1]]),
+             ('C', u'慢一点的开关声', 'Kenney · 51 UI sound effects', [['tick_c', 0, 1]]),
+             ('D', u'真的鼠标按键声，很轻', 'Kenney · 51 UI sound effects', [['tick_d', 0, 1]]),
+             ('E', u'一声低低的“咚”', 'Robin Lamb · UI Sound Effects', [['tick_e', 0, 1]])],
+    'tool': [('B', u'一声往上滑的电子音，像机器启动', 'Kenney · 63 Digital sound effects', [['tool_b', 0, 1]]),
+             ('C', u'锅碗叮当一阵', 'Kenney · 50 RPG sound effects', [['tool_c', 0, 1]]),
+             ('D', u'两段式的“咔—哒”，像扳动拉杆', 'Kenney · 51 UI sound effects', [['tool_d', 0, 1]]),
+             ('E', u'萨克斯吹两个往上的音', 'Kenney · 85 Short music jingles', [['tool_e', 0, 1]])],
+    'gather.flora': [('B', u'往上一拔的电子音', 'Kenney · 63 Digital sound effects', [['flora_b', 0, 1]]),
+                     ('C', u'“嚓”的一剪', 'Kenney · Interface Sounds', [['flora_c', 0, 1]]),
+                     ('D', u'“唰”的一下', 'artisticdude · Swishes Sound Pack', [['flora_d', 0, 1]]),
+                     ('E', u'短短的一声“沙”', 'Kenney · 50 RPG sound effects', [['flora_e', 0, 1]])],
+    'miracle': [('B', u'力场的嗡鸣', 'Kenney · Sci-Fi Sounds', [['miracle_b', 0, 1]]),
+                ('C', u'一道往上的光束“啾——”', 'Kenney · Sci-Fi Sounds', [['miracle_c', 0, 1]]),
+                ('D', u'一声低沉的“咚”，余音很长', 'Robin Lamb · UI Sound Effects', [['miracle_d', 0, 1]]),
+                ('E', u'一阵风', 'SketchMan3 · wind whoosh loop', [['miracle_e', 0, 1]])],
 }
 _audio = load('src/ui/audio.js')
 _tbl = re.search(r"const SAMPLES = \{\n(.*?)\n\};", _audio, re.S).group(1)
@@ -126,10 +128,10 @@ _snd = _snd[:_snd.index('\n  };\n') + 5]
 
 SFX_HTML = u"""
 <h2 id="sfx">第 0 步：先听一遍音效</h2>
-<p class="warn"><b>第四轮：你上次的 9 条都照办了。</b><br>
-手机消息、发现组合：改回了代码合成的那一版（列表里还在，点 &#9654; 听到的就是它）。<br>
-点按钮、物品下落、工具、三种采集、神迹：又各换了一个，每个下面仍然有两个备选和“原来代码合成的”一版，<b>直接点选</b>就行；都不喜欢就选“都不要”。其余 10 个没动。</p>
-<p class="note">这一轮换了个方向：前三轮你留下的多是音高清楚的短旋律，否掉的多是布料、脚步、敲木头、嘶声这类实物杂音（这是 AI 从结果里猜的，你没这么说过）。所以这次的新选择大多是有音高的短音。</p>
+<p class="warn"><b>第五轮：你上次的 6 条都照办了。</b><br>
+采集动物、采集矿物：换成了你选的备选 C。<br>
+点按钮、工具、采集植物、神迹：又各换了一个。这四个已经换了好几轮，所以这次每个下面摆了<b>四个备选</b>，外加“原来代码合成的”和“<b>干脆不要这个声音</b>”，直接点选就行；还是都不喜欢就选“都不要，再找别的”。其余 13 个没动。</p>
+<p class="note">上一轮我猜“你喜欢有音高的短音、不喜欢实物的声音”，这个猜测不成立：采集矿物你选的就是石头的声音。所以这次的备选两种方向都有。</p>
 <p>点 <b>&#9654;</b> 听（就是游戏里的放法）。最后点最下面的<b>复制</b>，回到对话里直接粘贴，AI 就照着改。</p>
 <p class="note">飞船入轨、任务失败、发出信号这三种一直是代码合成的，这里听不到。你的选择会记在这个浏览器里，刷新不会丢。</p>
 <div id="sfx-list"></div>
@@ -145,7 +147,7 @@ SFX_HTML = u"""
 <script>
 (() => {
   const DATA = __SFX_DATA__;
-  const KEY = 'upliftIntern.sfxReview.4'; // 每换一轮音效就换一个键：上一轮的选择不带过来
+  const KEY = 'upliftIntern.sfxReview.5'; // 每换一轮音效就换一个键：上一轮的选择不带过来
   let st = { pick: {}, why: {}, opt: {}, other: '' };
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 存不了就算了 */ }
   const list = document.getElementById('sfx-list'), msg = document.getElementById('sfx-msg'), other = document.getElementById('sfx-other');
@@ -182,7 +184,7 @@ __SOUNDS__
       SOUNDS[n](1, arg);
     };
   })();
-  const LABEL = { B: '备选 B', C: '备选 C' };
+  const LABEL = { B: '备选 B', C: '备选 C', D: '备选 D', E: '备选 E' };
   function compose() {
     const lines = [];
     for (const d of DATA) {
@@ -192,6 +194,7 @@ __SOUNDS__
         const alt = d.opts.find((x) => x.id === o);
         if (alt) lines.push(d.name + '（' + d.zh + '）：改用' + LABEL[o] + '（' + alt.desc + '；备选文件 ' + alt.files.join(' + ') + '，来自 ' + alt.src + '）');
         else if (o === 'S') lines.push(d.name + '（' + d.zh + '）：用回原来代码合成的那一版');
+        else if (o === 'N') lines.push(d.name + '（' + d.zh + '）：干脆不要这个声音（静音）');
         else if (o === 'X') lines.push(d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '）：这几个都不要，再找别的。' + (why ? '理由：' + why : '没写理由，你自己判断'));
       } else if (st.pick[d.name]) {
         lines.push(d.name + '（' + d.zh + '；现在用的是' + (d.synth ? '代码合成的那一版' : ' ' + d.files.join(' + ') + '，来自 ' + d.src) + '）：换一个。' + (why ? '理由：' + why : '没写理由，你自己判断，换一个更合适的'));
@@ -200,9 +203,9 @@ __SOUNDS__
     const extra = (st.other || '').trim();
     const L = ['【音效反馈 · Uplift Intern】'];
     if (!lines.length && !extra) {
-      L.push('第四轮的 19 个音效我都听过了，全部保留，不用换。');
+      L.push('第五轮的 19 个音效我都听过了，全部保留，不用换。');
     } else {
-      L.push('第四轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
+      L.push('第五轮的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
       if (lines.length) { L.push('', '要改的（' + lines.length + ' 个）：'); lines.forEach((t, i) => L.push((i + 1) + '. ' + t)); L.push('', '其余 ' + (DATA.length - lines.length) + ' 个保留不动。'); }
       else L.push('', '19 个都保留，不用换。');
       if (extra) L.push('', '其他要求：' + extra);
@@ -231,7 +234,7 @@ __SOUNDS__
       const box = document.createElement('div'); box.className = 'sfx-opts'; box.dataset.name = d.name;
       const choices = [['A', '就用现在这个：' + d.now, () => play(d.seq, d.gain, '../assets/sfx/')]]
         .concat(d.opts.map((o) => [o.id, LABEL[o.id] + '：' + o.desc, () => play(o.seq, o.gain, '../audition/sfx-alt/')]))
-        .concat([['S', '原来代码合成的那一版', () => synth(d.name)], ['X', '都不要，再找别的', null]]);
+        .concat([['S', '原来代码合成的那一版', () => synth(d.name)], ['N', '干脆不要这个声音（静音）', null], ['X', '都不要，再找别的', null]]);
       for (const [id, text, fn] of choices) {
         const lab = document.createElement('label'); lab.className = 'sfx-opt'; lab.dataset.opt = id;
         const r = document.createElement('input'); r.type = 'radio'; r.name = 'sfx-' + d.name; r.value = id;
