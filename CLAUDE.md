@@ -76,5 +76,6 @@
 - itch.io 页面素材在 `itch/`（封面、横幅、截图、正文、每一栏怎么填，说明见 `itch/PAGE.md`）。截图必须是真实的游戏画面，不用图片生成工具。上传包用 `python tools/make_itch_zip.py` 生成（不进 Git，改了游戏要重新生成）。`itch/` 不发布到网页版。页面正文里的 logbook 是 `SUBMISSION_LOGBOOK.md` 里作者确认过的原文，要改先问作者。
 - 更新 itch 用的材料（2026-12-13 作者要求整理）：`itch/update.html` 是给作者照着做的一页（换包、换正文、换图、改 jam 表单的 Tools 和 Art 两栏），由 `python itch/src/build_update.py` 从 `itch/description.html` 和 `SUBMISSION_LOGBOOK.md` 生成，脚本会核对两边的英文逐段一致：**改文字时两个文件都要改，再重新生成**。截图用 `itch/src/capture/screens.py` 重拍，动图用 `record.py` 加 `encode.py`，横幅和嵌入背景是 `itch/src/*.html` 的截图。`SUBMISSION_LOGBOOK.md` 里 12/13 新写的句子（Tools 最后两段、Art 里的旁白、音效、音乐）作者还没有确认。
 - itch 上的东西（上传包、截图、动图、页面文字）等游戏优化全部做完后再一次性更新（作者 2026-12-12 决定："等最后再一次性更新"）。每一轮做完不用再催作者去 itch 上传，也不用每轮重拍截图；把"itch 上还欠哪些更新"记在 `itch/PAGE.md` 末尾的清单里，最后一起做。别忘了截止时间和"投票期间不更新"的规则，快到截止时要提醒作者。
+- itch 上的游戏、页面和 jam 五题在 2026-12-13 20:16（本地）由作者换成了最新版，AI 核对过和本地一致（对应提交 `0cded83` 的游戏文件）。这之后再改游戏，itch 上就又是旧的了，要提醒作者重新上传。itch 上显示的作者名是 "ovob"，网址里的用户名是 taychunwee。
 - 作品已在 2026-12-12 提交到 jam。游戏页面 `https://taychunwee.itch.io/uplift-intern`（公开），提交页 `https://itch.io/jam/honest-ai-jam/rate/5581483`。截止（本地 12/14 04:00）之前改了游戏，要重新生成压缩包并由作者在 itch 上替换上传的文件，网页版（Artifact）更新了不等于 itch 更新了。投票从本地 12/14 04:00 开始。
 - 2026-12-11 作者决定砍掉：名人、随机事件、"治愈瘟疫"和"托梦"神迹、图鉴、`tools/sim.js`、触摸屏支持（GDD 第 2.3 节）。不要再做这些，除非作者明确要求。
