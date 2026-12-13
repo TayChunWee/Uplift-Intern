@@ -1316,3 +1316,11 @@
 - **AI 做了什么**：把正文改成上半部分英文、下半部分中文（中间一条分隔线），写进 `itch/devlog-final-build.md`；另做了一页带复制按钮的 `itch/devlog.html`。然后去内置浏览器里看 itch 的后台：没有登录，被转到登录页，登录页前面还有一道"请稍候"的真人验证。AI 不替作者输密码，也不绕验证，所以**没有发出去**；把情况告诉了作者，请作者在内置浏览器里自己登录后再让 AI 发，或者作者自己照 `itch/devlog.html` 贴。
 - **AI 哪里出了错**：这一步没有发现。
 - **没验证的**：帖子还没有发。
+
+### 2026-12-14 [草稿-待确认] devlog 发出去了（AI 在作者的 Chrome 里发的）
+
+- **作者做了什么**：在自己的 Chrome 里登录好 itch 并打开了 devlog 页面，说："我已经在chrome打开好devlog界面了，你可以执行任务了吗"。
+- **AI 做了什么**：通过 Chrome 扩展在作者已登录的浏览器里新开一个标签页，打开"New devlog"，填了标题（The final jam build: what changed since my first upload）、帖子类型选"General Update or Announcement"、正文（上半英文、下半中文），勾上"Published"，保存。没有输入任何密码。发布时间约本地 04:12（投票期已开始；帖子是文字，没有上传新的游戏文件）。地址：https://taychunwee.itch.io/uplift-intern/devlog/1859359/the-final-jam-build-what-changed-since-my-first-upload
+- **AI 哪里出了错**：AI 之前跟作者说"不要附游戏文件"，但 itch 的发帖表单默认把项目现有的上传文件挂在帖子下面，AI 发之前只查了有没有勾选框，没注意到这一栏，帖子底下因此多了一行"Files: uplift-intern-web.zip · Play in browser"。它指向的是截止前（03:50）传的那个文件，不是新版本，时间也照实显示；但和 AI 自己说的不一致。AI 不确定编辑页里的"Remove"是只从帖子上摘掉还是会删掉上传的文件，所以没有去动，交给作者决定。
+- **验证了什么**：发布后的帖子显示"PUBLISHED"；正文去掉格式后的校验值和本地草稿一致（上英下中，五个小标题、十六条列表、一条分隔线）。
+- **没验证的**：帖子在 itch 的动态里是否出现；主办方对投票期间发 devlog 的看法。
