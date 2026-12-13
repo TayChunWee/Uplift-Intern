@@ -136,7 +136,7 @@ Drop gifts on a tiny planet. Watch its people misunderstand every single one.
 
 中文：主题：*We Come in Peace (Probably)*。
 
-这个游戏的全部代码、3D 美术、音效和文案草稿都是用 AI（Claude）做的。我负责把握设计方向、试玩和做决定。星球、村民和每一个音效都是游戏运行时由代码生成的。有两样东西是文件：开场短片（Seedance 2.0 生成的 AI 视频，Seed Audio 1.5 生成的 AI 旁白）和音乐（七首 CC0 曲子，是人写的，来自 OpenGameArt，由我亲耳挑选）。这个页面上的封面、横幅和截图是真实的游戏画面，由 Claude 排版。详细情况见下面的 logbook 和游戏里的制作名单。
+这个游戏的全部代码、3D 美术和文案草稿都是用 AI（Claude）做的。我负责把握设计方向、试玩和做决定。星球和村民是游戏运行时由代码生成的。有三样东西是文件：开场短片（Seedance 2.0 生成的 AI 视频，Seed Audio 1.5 生成的 AI 旁白）、音乐（七首 CC0 曲子，是人写的，来自 OpenGameArt，由我亲耳挑选）和大部分音效（来自 OpenGameArt 的 CC0 短录音，由 Claude 挑选）。这个页面上的封面、横幅和截图是真实的游戏画面，由 Claude 排版。详细情况见下面的 logbook 和游戏里的制作名单。
 
 **Logbook**
 
@@ -193,6 +193,8 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 ## 7. itch 上还欠的更新（最后一次性做，作者 2026-12-12 决定）
 
+> **2026-12-13 晚第三次更新，还欠着**：作者让 AI 挑了音效放进游戏（19 种声音改用 CC0 录音，`assets/sfx/`）。游戏文件、`description.html`、`SUBMISSION_LOGBOOK.md` 都改了，上传包重新生成了。**要作者再做三件事：重新上传 `uplift-intern-web.zip`（并重新勾"在浏览器里游玩"）、重新粘贴正文、把 jam 表单的 Art 一栏换成新的**（`itch/update.html` 第 1、2、4 步）。截止是本地 12/14 04:00。
+>
 > **2026-12-13 20:37（本地）：第二次更新作者也已经换好，AI 核对过**（正文一致、动图居中、27 个抽查文件一致、制作名单显示 ovob）。现在 itch 上和本地（提交 `e60d366` 的游戏文件）一致，没有欠着的东西。
 >
 > **2026-12-13 晚第二次更新（已完成）**：作者要求把制作名单的署名改成 "ovob"、把页面最上面的动图居中。游戏文件和 `description.html` 都改了，上传包重新生成了。**要作者再做两件事：重新上传 `uplift-intern-web.zip`（并重新勾"在浏览器里游玩"），重新粘贴正文**（动图现在写在正文最前面，用的是已经传到 itch 上的那张图的地址，`<p class="text-center">` 是 itch 自己的居中写法，不用再手动插图）。

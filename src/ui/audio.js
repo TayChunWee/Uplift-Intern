@@ -1,5 +1,6 @@
 // 声音。只是表现层，不读写结算用的状态。
-// 音效：全部用 WebAudio 当场合成。
+// 音效：assets/sfx/ 里的短录音（CC0，来源见 data/credits.js 的 SFX；作者 2026-12-13 让 AI 从试听库里挑的），
+//       哪个声音用哪几个文件见下面的 SAMPLES。文件没读到、或者表里没有的声音，用 WebAudio 当场合成（SOUNDS）。
 // 配乐：作者 2026-12-13 在试听页里选的七首 CC0 曲子（assets/music/，来源见 data/credits.js），按场景切换，见下面的"配乐"。
 //       文件放不出来时退回原来用代码合成的铺底（startMusic）。
 // 结构：音效和合成的铺底各走一条总线，再汇到总音量，最后过一个限幅器。静音只动总音量。
@@ -23,6 +24,34 @@ const ALSO_LOAD = { calm: ['crisis'] }; // 放到这一首时，把可能马上�
 const FADE_IN = 1.6; // 秒
 const FADE_OUT = 1.2;
 const STEP = 0.05; // 每隔这么久挪一下音量（秒）
+// ───── 音效文件（assets/sfx/，都是 CC0，出处在 data/credits.js 的 SFX；由 tools/sfx/build.py 剪好、压好） ─────
+// 声音名 → 放哪几下。每一下是 [文件, 延后几秒, 变速]（变速小于 1 = 更低更慢）；gain 是音量（按 build.py 量出来的响度定的）；
+// fixed：每次都一样，不加那一点点随机的音高变化（旋律和警报变了调会怪）。
+// 表里没有的声音（arrive、fail、final）仍然是下面 SOUNDS 里合成的那一版。
+const SAMPLE_URL = (file) => `./assets/sfx/${file}.mp3`;
+const SAMPLES = {
+  tick: { seq: [['tick', 0, 1]], gain: 0.1 },
+  refuse: { seq: [['refuse', 0, 1]], gain: 0.17 },
+  drop: { seq: [['drop', 0, 0.6]], gain: 0.22 }, // 放慢放低：一声往下掉的哨音
+  // 四种解读：敲两下铁、三声越来越高的"啵"、刀出鞘、一声钟
+  tool: { seq: [['clink', 0, 1], ['clink', 0.17, 0.94]], gain: 0.28 },
+  toy: { seq: [['pop1', 0, 1], ['pop2', 0.1, 1.2], ['pop1', 0.2, 1.5]], gain: 0.16 },
+  weapon: { seq: [['slice', 0, 1]], gain: 0.29 },
+  relic: { seq: [['bell', 0, 1]], gain: 0.3 },
+  'gather.flora': { seq: [['pluck', 0, 1]], gain: 0.23 },
+  'gather.fauna': { seq: [['chirp', 0, 1]], gain: 0.16 },
+  'gather.mineral': { seq: [['ping', 0, 1]], gain: 0.24 },
+  unlock: { seq: [['unlock', 0, 1]], gain: 0.22 },
+  miracle: { seq: [['hum', 0, 1]], gain: 0.19 },
+  observe: { seq: [['scan', 0, 1]], gain: 0.11 },
+  sparkle: { seq: [['sparkle', 0, 1]], gain: 0.21 },
+  era: { seq: [['era', 0, 1]], gain: 0.21, fixed: true },
+  warn: { seq: [['warn', 0, 1]], gain: 0.16, fixed: true },
+  crisis: { seq: [['alarm', 0, 1]], gain: 0.1, fixed: true },
+  calm: { seq: [['calm', 0, 1]], gain: 0.15 },
+  msg: { seq: [['msg', 0, 1]], gain: 0.15 },
+};
+export const SAMPLE_FILES = [...new Set(Object.values(SAMPLES).flatMap((s) => s.seq.map((hit) => hit[0])))];
 const MIN_GAP = 0.07; // 同一种声音两次之间最少隔这么久（秒），快进时不会叠成一片噪音
 const note = (semi) => 220 * Math.pow(2, semi / 12); // 以 A3 为 0，按半音算频率
 const PENTA = [0, 2, 4, 7, 9];
@@ -50,6 +79,9 @@ export function createAudio() {
   }
   const rs = makeRng('audio'); // 只用来给音高和节奏加一点变化
   const last = {};
+  const buffers = {}; // 文件名 → 解码好的录音
+  let samplePlays = 0; // 调试用：一共放过多少次录音
+  let sampleFails = 0;
   let mood = { era: 1, tension: 0 };
   let plinkTimer = null;
 
@@ -92,6 +124,41 @@ export function createAudio() {
     for (let i = 0; i < data.length; i++) data[i] = next(rs) * 2 - 1;
 
     startMusic();
+    loadSamples();
+    return true;
+  }
+
+  /** 把音效文件读进来。一共几百 KB；读到之前、或者读不到的，play 会用合成的那一版 */
+  function loadSamples() {
+    for (const file of SAMPLE_FILES) {
+      fetch(SAMPLE_URL(file))
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((data) => new Promise((ok, bad) => ctx.decodeAudioData(data, ok, bad)))
+        .then((buf) => {
+          buffers[file] = buf;
+        })
+        .catch(() => {
+          sampleFails++;
+        });
+    }
+  }
+
+  /** 放一段录音。有就放并返回 true；没有（没读到、表里没有）返回 false，由合成的那一版顶上 */
+  function sample(key, v) {
+    const def = SAMPLES[key];
+    if (!def || def.seq.some((hit) => !buffers[hit[0]])) return false;
+    const now = ctx.currentTime;
+    for (const [file, t0, rate] of def.seq) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffers[file];
+      src.playbackRate.value = rate * (def.fixed ? 1 : v);
+      const g = ctx.createGain();
+      g.gain.value = def.gain;
+      src.connect(g);
+      g.connect(sfxBus);
+      src.start(now + t0);
+    }
+    samplePlays++;
     return true;
   }
 
@@ -239,7 +306,8 @@ export function createAudio() {
     const now = ctx.currentTime;
     if (now - (last[name] ?? -1) < MIN_GAP) return;
     last[name] = now;
-    SOUNDS[name](1 + (next(rs) - 0.5) * 0.06, arg);
+    const v = 1 + (next(rs) - 0.5) * 0.06;
+    if (!sample(SAMPLES[`${name}.${arg}`] ? `${name}.${arg}` : name, v)) SOUNDS[name](v, arg);
   }
 
   // ───── 背景：一层很低的铺底，上面零星落下几个五声音阶的音；有数值告急时多一层不安的脉动 ─────
@@ -517,6 +585,6 @@ export function createAudio() {
     unlock, play, speak, hush, narrate, stopNarration, duck, setAway, setMood, setTrack, rewindMusic, setMuted, setVolume,
     isMuted: () => muted,
     volumes: () => ({ ...vol }),
-    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), spoken, ducked, away, music: { want, broken: musicBroken, unlocked, tracks: Object.keys(tracks).map((n) => [n, +tracks[n].level.toFixed(2), +tracks[n].el.currentTime.toFixed(2), tracks[n].el.paused, +tracks[n].el.volume.toFixed(3)]) }, narrating: narr ? narr.src.split('/').pop() : null, narrAt: narr ? narr.currentTime : null }),
+    debug: () => ({ state: ctx?.state ?? 'none', muted, vol: { ...vol }, gains: ctx ? [master.gain.value, sfxBus.gain.value, musicBus.gain.value] : null, mood, last, peak: peak(), samples: { loaded: Object.keys(buffers).length, failed: sampleFails, plays: samplePlays, seconds: Object.fromEntries(Object.entries(buffers).map(([f, b]) => [f, +b.duration.toFixed(3)])) }, spoken, ducked, away, music: { want, broken: musicBroken, unlocked, tracks: Object.keys(tracks).map((n) => [n, +tracks[n].level.toFixed(2), +tracks[n].el.currentTime.toFixed(2), tracks[n].el.paused, +tracks[n].el.volume.toFixed(3)]) }, narrating: narr ? narr.src.split('/').pop() : null, narrAt: narr ? narr.currentTime : null }),
   };
 }
