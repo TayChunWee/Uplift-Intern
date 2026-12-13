@@ -8,14 +8,19 @@ autostep(c, 4)
 s = st(c); print('era', s['era'], 'sec', s['sec'], 'energy', round(s['energy'], 2))
 time.sleep(2.5)
 key(c, 'Space', ' ', 32)
-print('aim', aim(c, 0, 655, 290, 2.3))
+# drop on the village that has been given the least, so the favouritism warning does not show
+c.call('Runtime.evaluate', expression="(async () => { window.__S = await import('/src/state.js'); return 1; })()", awaitPromise=True)
+counts = json.loads(c.ev("JSON.stringify((s => { const n = window.__S.giftCounts(s); return s.villages.map((v, i) => window.__S.isVillageFounded(s, i) ? n[i] : null); })(window.ui.state()))"))
+VI = min((i for i, n in enumerate(counts) if n is not None), key=lambda i: counts[i])
+print('gifts', counts, 'village', VI)
+print('aim', aim(c, VI, 655, 290, 2.3))
 key(c, 'Digit1', '1', 49)
 for ITEM in sys.argv[1:] or ['duck']:
     t = tile(c, ITEM)
     if 'off' not in t[2] and 'locked' not in t[2] and t[3]: break
 print(ITEM, t)
 assert 'off' not in t[2] and 'locked' not in t[2] and t[3], t
-p = proj(c, 0)
+p = proj(c, VI)
 
 # probe for a free spot, then cancel the drag by letting go over the cargo panel
 c.mouse('mouseMoved', t[0], t[1]); c.mouse('mousePressed', t[0], t[1], 'left', 1, 1)

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>Uplift Intern：更新 itch 页面和参赛作品要用的东西</title>
+<style>
+  body { margin: 0; background: #14122b; color: #f1ead8; font: 15px/1.65 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif; }
+  main { width: min(940px, 92vw); margin: 0 auto; padding: 28px 0 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; } h2 { font-size: 20px; margin: 38px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #3a3270; color: #ffd166; }
+  h3 { font-size: 16px; margin: 0; } p { margin: 0 0 10px; } code { background: #2a2552; padding: 1px 6px; border-radius: 4px; font: 13px Consolas, monospace; }
+  .lead { color: #b9b2dc; } .warn { background: #4a2a1e; border-left: 4px solid #ff8a5c; padding: 10px 14px; border-radius: 6px; }
+  ol { padding-left: 22px; } li { margin-bottom: 6px; }
+  .blk { background: #1d1942; border: 1px solid #3a3270; border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+  .blk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  textarea { width: 100%; height: 150px; box-sizing: border-box; background: #100e26; color: #dcd6f5; border: 1px solid #3a3270; border-radius: 6px; padding: 10px; font: 13px/1.5 Consolas, monospace; resize: vertical; }
+  .copy { background: #ff8a5c; color: #fff; border: 0; border-radius: 6px; padding: 7px 18px; font: 700 14px 'Segoe UI', sans-serif; cursor: pointer; }
+  .copy.done { background: #5fd4b8; color: #12102b; }
+  .note { color: #b9b2dc; font-size: 13.5px; } details { margin-top: 8px; } summary { cursor: pointer; color: #5fd4b8; } .zh { margin-top: 8px; color: #d9d2f0; }
+  table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: 6px 10px; border-bottom: 1px solid #2f2960; vertical-align: top; } th { color: #b9b2dc; font-weight: 600; }
+  .chg { background: #1d1942; border-radius: 8px; padding: 10px 14px; margin: 10px 0; } .chg .en { color: #f1ead8; margin: 6px 0 4px; } .chg .zh1 { color: #b9b2dc; margin: 0; }
+  .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .shots figure { margin: 0; } .shots img { width: 100%; display: block; border-radius: 4px; } .shots figcaption { font-size: 12px; color: #b9b2dc; }
+</style>
+</head>
+<body>
+<main>
+<h1>更新 itch 页面和参赛作品要用的东西</h1>
+<p class="lead">这个页面只在你的电脑上，是 AI 整理的。英文是要贴上去的原文；中文对照只给你看。截止时间：本地 12 月 14 日 04:00，之后进入投票期，不能再换文件。</p>
+<p class="warn">下面的英文里每一句“我”都是替你写的。贴上去之前请看一遍中文对照，哪句不属实就告诉 AI 改。Tools 和 Art 两段里 12 月 13 日新写的句子你还没有确认过。</p>
+
+<h2>第 1 步：换上传包</h2>
+<ol>
+  <li>打开游戏的编辑页（Dashboard → Uplift Intern → Edit game）。</li>
+  <li>在 Uploads 里删掉旧的压缩包，上传 <code>itch/uplift-intern-web.zip</code>（约 19 MB，带了七首配乐和旁白）。</li>
+  <li>重新勾上 <b>This file will be played in the browser</b>。嵌入尺寸仍是 1280 × 720，只勾 Fullscreen button。</li>
+</ol>
+
+<h2>第 2 步：换页面正文</h2>
+<ol>
+  <li>在 Description 编辑框里点 <code>&lt;&gt;</code> 切到 HTML 模式，全选删掉，粘贴下面这一整块。</li>
+  <li>再点一次 <code>&lt;&gt;</code> 回到普通模式，把光标放到正文最前面，用工具栏的图片按钮上传新的 <code>itch/drop.gif</code>。</li>
+</ol>
+
+  <section class="blk">
+    <div class="blk-head"><h3>页面正文（HTML，整块粘贴）</h3><button class="copy" data-copy="body">复制</button></div>
+    <p class="note">这是 HTML 源码，要在 HTML 模式下粘贴。</p>
+    <textarea id="body" readonly spellcheck="false">&lt;p&gt;&lt;strong&gt;You are the new intern at the Galactic Aid Bureau.&lt;/strong&gt; Below your ship is a small Stone Age planet. Your job is to uplift its people until they can answer our signal.&lt;/p&gt;
+&lt;p&gt;The cargo bay is full of helpful gifts: rope, fire, a compass, a steam engine, a rubber duck. Drag one onto the planet, next to a village, and let go. A moment later the villagers decide what it is.&lt;/p&gt;
+&lt;p&gt;They will get it wrong. That is normal. Probably.&lt;/p&gt;
+
+&lt;h2&gt;How it plays&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Every gift gets misread.&lt;/strong&gt; The same item can end up as a tool, a toy, a weapon or a holy relic, depending on who finds it. No two villages are quite alike. Watch them closely.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;It all happens live.&lt;/strong&gt; Time keeps moving unless you pause. A gift is judged the moment it lands, and you cannot take it back.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Three moods to keep out of the red.&lt;/strong&gt; Contentment, Faith and Aggression. Leave any one of them in the crisis zone for a minute and the mission is over.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Share the gifts around.&lt;/strong&gt; Keep spoiling one village and the others notice. They do not take it well.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Miracles for emergencies.&lt;/strong&gt; Rain, a bountiful harvest, an eclipse, a well-aimed bolt of lightning. They all cost energy.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Build what the bay is missing.&lt;/strong&gt; Collect plant, animal and mineral samples from the planet to unlock new items. Try not to be seen doing it.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;24 gifts, 7 combos, 14 endings.&lt;/strong&gt; The Galactic Council grades every run. Most endings are not what the Bureau had in mind.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The first mission opens with a half-minute narrated film (Space skips it). A full run, from the Stone Age to Radio, takes about ten minutes. If it all goes wrong, your supervisor will approve one rollback. Once. Every run has a seed you can replay.&lt;/p&gt;
+
+&lt;h2&gt;Controls&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Drag&lt;/strong&gt; an item from the cargo bay onto the planet and &lt;strong&gt;release&lt;/strong&gt; to drop it&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Drag the planet&lt;/strong&gt; to spin it, &lt;strong&gt;mouse wheel&lt;/strong&gt; to zoom in on a village&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Space&lt;/strong&gt; pause or resume, &lt;strong&gt;1&lt;/strong&gt; normal speed, &lt;strong&gt;2&lt;/strong&gt; double speed&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Hover&lt;/strong&gt; over anything in the cargo bay for details&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Made for desktop browsers with a mouse. The fullscreen button is recommended. English and 中文: language and volume are under Settings, on the title screen or in the top right corner (Esc).&lt;/p&gt;
+
+&lt;h2&gt;Made for the Honest AI Jam&lt;/h2&gt;
+&lt;p&gt;Theme: &lt;em&gt;We Come in Peace (Probably)&lt;/em&gt;.&lt;/p&gt;
+&lt;p&gt;All code, 3D art, sound effects and text drafts in this game were made with AI (Claude). I directed the design, play-tested it and made the decisions. The planet, the villagers and every sound effect are generated by code while the game runs. Two things are files instead: the short opening film (AI video from Seedance 2.0, AI narration from Seed Audio 1.5) and the music (seven CC0 tracks by human composers from OpenGameArt, which I picked by ear). The cover, banner and screenshots on this page are real in-game captures arranged by Claude. The details are in the logbook below and in the in-game credits.&lt;/p&gt;
+
+&lt;h2&gt;Logbook&lt;/h2&gt;
+
+&lt;h3&gt;Tools&lt;/h3&gt;
+&lt;p&gt;Claude (Anthropic), used through the Claude Code tab of the Claude desktop app: design discussion, the design document, all code, all in-game text drafts, and the running dev log this logbook is based on. Models: Claude Opus 5.5 at the start, Claude Fable 5.2 for most of it.&lt;/p&gt;
+&lt;p&gt;On 11 December I also had Claude install an open-source pack of game-dev guides written for AI agents (awesome-gamedev-agent-skills, Apache-2.0). Seven of them (jam scoping, itch publishing, audio, game feel, UI, docs, and a router) were used for planning and pre-submission checks. They produced no code, text or assets.&lt;/p&gt;
+&lt;p&gt;Two generators, both called through the EvoLink API. Seedance 2.0 (ByteDance), a video model, made the five short clips in the opening story. Seed Audio 1.5, a voice model, made the narration over them; three trial clips from Qwen Audio 3.1 TTS were auditioned and not used. No image generator and no music generator: the music is existing CC0 tracks written by people (see Art, sound and music).&lt;/p&gt;
+&lt;p&gt;The itch page (cover, banner, screenshots and the description text) was also prepared by Claude: the images are real in-game captures taken with a script it wrote, and I reviewed the text.&lt;/p&gt;
+
+&lt;h3&gt;Code&lt;/h3&gt;
+&lt;p&gt;All of it was written by AI. I did not write or edit any code myself.&lt;/p&gt;
+&lt;p&gt;My part was directing: I set the design, play-tested the builds, said what was wrong, and decided what to change and what to cut. The game is plain HTML/CSS/JavaScript with no engine and no third-party libraries; the 3D planet runs on a small WebGL renderer that Claude wrote by hand.&lt;/p&gt;
+
+&lt;h3&gt;Art, sound and music&lt;/h3&gt;
+&lt;p&gt;Art: AI, as code, with one exception. Apart from the opening story there are no image or video files. The planet, buildings, villagers, animals and items are low-poly 3D models generated by code; the item icons are SVG written in code; the interface is CSS; fonts are system fonts. I chose the direction (a small living planet you can spin and zoom, flat cartoon colours, and how three of the villager body types should look). Claude designed the specific shapes.&lt;/p&gt;
+&lt;p&gt;The exception is the opening story: five silent six-second clips generated by Seedance 2.0. Claude first drew these scenes in code. I found them too crude and asked for Seedance instead. Claude wrote the prompts and used real screenshots of the game as reference images, so the planet, the villagers and the ship look like the ones in the game. I approved a test clip before the rest were made, and I paid for the credits. The captions are not in the videos; the game draws them.&lt;/p&gt;
+&lt;p&gt;The narration over those clips is AI as well: ten short recordings (five lines, in English and in Chinese) generated by Seed Audio 1.5. Claude wrote the lines. Claude cannot hear, so it first chose voices by measuring their pitch; I listened to the samples and picked two different ones. Later I had the lines shortened so the clips could play at normal speed, and the Chinese rewritten because it read like a machine translation.&lt;/p&gt;
+&lt;p&gt;Sound effects: AI, as code. Every sound effect is synthesized while the game runs, by code Claude wrote. There are no sound-effect files.&lt;/p&gt;
+&lt;p&gt;Music: not AI, and not written by me. The game plays seven existing tracks from OpenGameArt, all published there under CC0. I asked Claude to download the CC0 music it had found so that I could listen; I picked these seven by ear and decided where each one plays. Claude only matched their loudness and compressed the files. Title screen: "Exploration Theme" by CleytonKauffman. Opening story: "Space Music: Out There" by yd. In play, calm and crisis: two tracks from "Gravity Turn" by vitalezzz. Failed and successful endings: "Calm Ambient 3 (Lifewave 2k)" and "Calm Ambient 1 (Synthwave 4k)" by cynicmusic. Credits: "Morning Sky" by Centurion_of_war. Until 13 December the background was an ambient drone synthesized by Claude's code; it now plays only if the music files fail to load.&lt;/p&gt;
+&lt;p&gt;Voice: apart from the narration, the one spoken line when you fail is read by the player's own browser text-to-speech, so it sounds different on every machine. I wrote that line (in Chinese; Claude translated it). Three alternate lines are Claude's.&lt;/p&gt;
+&lt;p&gt;Writing: item descriptions, the villagers' quotes, the endings, the supervisor's lines, the opening narration and the credits are AI drafts, in English and Chinese.&lt;/p&gt;
+
+&lt;h3&gt;My three decisions&lt;/h3&gt;
+&lt;p&gt;1. I threw out the AI's first interface. Claude built a dark control-panel UI straight from the design document. I played it and said a pure UI panel smelled too much of AI: I wanted a small planet with villagers walking around and farming on it. Later I pushed again, from a side-view 2D ball to a true 3D planet you can rotate and zoom.&lt;/p&gt;
+&lt;p&gt;2. I overruled the AI on the core loop. The game was turn-based: queue your drops, end the pass, read the report. I asked Claude for an objective opinion on going real-time. It recommended a compromise and advised against full real-time with a week left. I went real-time anyway, so every item is judged the moment it lands, and I added my own idea that new items are unlocked with samples gathered from the planet.&lt;/p&gt;
+&lt;p&gt;3. I refused to make failing easier. Claude's test bots showed that careless play fails in about three minutes, and it proposed a grace period. I kept it as it was: failing early is a good way to let the player experience failure. Instead I asked for a spoken line when you fail, "Oh my god. Would you believe me if I said that was not on purpose?", because that is the "probably" in the theme.&lt;/p&gt;
+
+&lt;h3&gt;Where the AI got it wrong&lt;/h3&gt;
+&lt;p&gt;Claude's first "drag and drop" was not drag and drop. Dragging an item onto a village only queued it and drew a marker; nothing actually fell until you ended the turn, and you had to hold the mouse down for a moment before the drag even started. I played it and said the drop felt bad. The fix: I had it rebuilt so the item hangs over the spot while you drag and lands the instant you let go.&lt;/p&gt;
+&lt;p&gt;A second one, which Claude caught itself: after it added miracles and gathering, nothing in the game could lower Faith. Its own test bot died of too much Faith in 38 of 60 runs. It changed what mining near a village costs and re-ran 200 games to check.&lt;/p&gt;</textarea>
+    
+  </section>
+<p>和现在页面上的正文相比，logbook 以外改了这三处：</p>
+<div class="chg"><b>“怎么玩”里新加的一条</b><p class="en">Share the gifts around. Keep spoiling one village and the others notice. They do not take it well.</p><p class="zh1">礼物要分着给。老是偏心一个村，别的村会发现，而且不会高兴。</p></div><div class="chg"><b>“怎么玩”下面那一段开头新加的一句</b><p class="en">The first mission opens with a half-minute narrated film (Space skips it).</p><p class="zh1">第一次任务开头有一段半分钟的带旁白的短片（按空格跳过）。</p></div><div class="chg"><b>“Made for the Honest AI Jam”那一段（整段重写）</b><p class="en">All code, 3D art, sound effects and text drafts in this game were made with AI (Claude). I directed the design, play-tested it and made the decisions. The planet, the villagers and every sound effect are generated by code while the game runs. Two things are files instead: the short opening film (AI video from Seedance 2.0, AI narration from Seed Audio 1.5) and the music (seven CC0 tracks by human composers from OpenGameArt, which I picked by ear). The cover, banner and screenshots on this page are real in-game captures arranged by Claude. The details are in the logbook below and in the in-game credits.</p><p class="zh1">这个游戏的全部代码、3D 美术、音效和文案草稿都是用 AI（Claude）做的。我负责把握设计方向、试玩和做决定。星球、村民和每一个音效都是游戏运行时由代码生成的。有两样东西是文件：开场短片（Seedance 2.0 生成的 AI 视频，Seed Audio 1.5 生成的 AI 旁白）和音乐（七首 CC0 曲子，是人写的，来自 OpenGameArt，由我亲耳挑选）。这个页面上的封面、横幅和截图是真实的游戏画面，由 Claude 排版。详细情况见下面的 logbook 和游戏里的制作名单。</p></div>
+<p class="note">logbook 部分：Tools 和 Art, sound and music 两段有改动（内容和第 4 步里的一样），Code、My three decisions、Where the AI got it wrong 三段一字未动。完整预览见 <code>itch/preview.html</code>（仿的版式，不是 itch 本身）。</p>
+
+  <section class="blk">
+    <div class="blk-head"><h3>Short description or tagline（没有变，放在这里备用）</h3><button class="copy" data-copy="tag">复制</button></div>
+    
+    <textarea id="tag" readonly spellcheck="false">Drop gifts on a tiny planet. Watch its people misunderstand every single one.</textarea>
+    <details><summary>中文对照（只给你看，不用贴）</summary><div class="zh"><p>把礼物投到一颗小星球上，看那里的人把每一件都理解错。</p></div></details>
+  </section>
+
+<h2>第 3 步：换图片</h2>
+<table>
+  <tr><th>位置</th><th>文件</th><th>说明</th></tr>
+  <tr><td>Screenshots</td><td><code>screenshot-1-misread.png</code> 到 <code>screenshot-7-story.png</code></td><td>全部按最终界面重拍了。先删掉旧的 5 张，再按编号顺序上传。<code>screenshot-6-halted.png</code>（任务中止）和 <code>screenshot-8-title.png</code>（主页面）是备用的，想放就放。</td></tr>
+  <tr><td>Edit theme → Banner</td><td><code>banner.png</code></td><td>旧横幅上的房子还是方块造型，已换成现在的圆润造型。太大就用 <code>banner-960.png</code>。</td></tr>
+  <tr><td>Edit theme → Embed BG</td><td><code>embed-bg.png</code></td><td>点 Run game 之前游戏框里的画面，换成了现在的开局界面。</td></tr>
+  <tr><td>Cover image</td><td><code>cover.png</code></td><td>没有变，不用换。</td></tr>
+  <tr><td>Edit theme → Background</td><td><code>background.png</code></td><td>没有变，不用换。</td></tr>
+</table>
+<div class="shots"><figure><img src="screenshot-1-misread.png" alt="" /><figcaption>screenshot-1-misread.png</figcaption></figure><figure><img src="screenshot-2-drop.png" alt="" /><figcaption>screenshot-2-drop.png</figcaption></figure><figure><img src="screenshot-3-town.png" alt="" /><figcaption>screenshot-3-town.png</figcaption></figure><figure><img src="screenshot-4-briefing.png" alt="" /><figcaption>screenshot-4-briefing.png</figcaption></figure><figure><img src="screenshot-5-review.png" alt="" /><figcaption>screenshot-5-review.png</figcaption></figure><figure><img src="screenshot-7-story.png" alt="" /><figcaption>screenshot-7-story.png</figcaption></figure><figure><img src="screenshot-6-halted.png" alt="" /><figcaption>screenshot-6-halted.png</figcaption></figure><figure><img src="screenshot-8-title.png" alt="" /><figcaption>screenshot-8-title.png</figcaption></figure></div>
+
+<h2>第 4 步：改参赛作品的五题</h2>
+<p>打开提交页 <code>https://itch.io/jam/honest-ai-jam/rate/5581483</code>，点编辑提交内容的入口（AI 没有登录过这个页面，入口叫什么名字没有核对过）。五题里只有两题要换：</p>
+
+  <section class="blk">
+    <div class="blk-head"><h3>Tools（整栏替换）</h3><button class="copy" data-copy="tools">复制</button></div>
+    <p class="note">最后两段是新的：两个生成工具（视频和语音）、没有音乐生成工具；itch 页面素材也是 Claude 准备的。</p>
+    <textarea id="tools" readonly spellcheck="false">Claude (Anthropic), used through the Claude Code tab of the Claude desktop app: design discussion, the design document, all code, all in-game text drafts, and the running dev log this logbook is based on. Models: Claude Opus 5.5 at the start, Claude Fable 5.2 for most of it.
+
+On 11 December I also had Claude install an open-source pack of game-dev guides written for AI agents (awesome-gamedev-agent-skills, Apache-2.0). Seven of them (jam scoping, itch publishing, audio, game feel, UI, docs, and a router) were used for planning and pre-submission checks. They produced no code, text or assets.
+
+Two generators, both called through the EvoLink API. Seedance 2.0 (ByteDance), a video model, made the five short clips in the opening story. Seed Audio 1.5, a voice model, made the narration over them; three trial clips from Qwen Audio 3.1 TTS were auditioned and not used. No image generator and no music generator: the music is existing CC0 tracks written by people (see Art, sound and music).
+
+The itch page (cover, banner, screenshots and the description text) was also prepared by Claude: the images are real in-game captures taken with a script it wrote, and I reviewed the text.</textarea>
+    <details><summary>中文对照（只给你看，不用贴）</summary><div class="zh"><p>Claude（Anthropic），通过 Claude 桌面应用的 Claude Code 标签页使用：设计讨论、设计文档、全部代码、游戏里所有文案的草稿，以及这份 logbook 所依据的开发日志。模型：开头是 Claude Opus 5.5，大部分时间是 Claude Fable 5.2。</p><p>12 月 11 日，我还让 Claude 安装了一个开源的游戏开发指南包，是写给 AI 代理看的（awesome-gamedev-agent-skills，Apache-2.0 许可）。其中七份（比赛范围取舍、itch 发布、音频、游戏手感、界面、文档，以及一个路由）被用来做计划和提交前检查。它们没有产出任何代码、文案或素材。</p><p>用了两个生成工具，都通过 EvoLink 的接口调用。Seedance 2.0（字节跳动）是视频模型，开场故事里的五段短片是它生成的。Seed Audio 1.5 是语音模型，短片上的旁白是它生成的；另外用 Qwen Audio 3.1 TTS 做过三段试音，没有采用。没有用图片生成工具，也没有用音乐生成工具：音乐是现成的 CC0 曲子，是人写的（见"美术、音效和音乐"一段）。</p><p>itch 页面（封面、横幅、截图和正文）也是 Claude 准备的：图片是用它写的脚本截下来的真实游戏画面，文字我审过。</p></div></details>
+  </section>
+
+  <section class="blk">
+    <div class="blk-head"><h3>Art, sound and music（整栏替换）</h3><button class="copy" data-copy="art">复制</button></div>
+    <p class="note">新的内容：旁白一段；“Sound effects”和“Music”两段（七首曲子和作者）；“Voice”“Writing”各加了几个词。最后一句 “These answers were drafted by Claude…” 是你上次提交时自己加的，这里保留了。</p>
+    <textarea id="art" readonly spellcheck="false">Art: AI, as code, with one exception. Apart from the opening story there are no image or video files. The planet, buildings, villagers, animals and items are low-poly 3D models generated by code; the item icons are SVG written in code; the interface is CSS; fonts are system fonts. I chose the direction (a small living planet you can spin and zoom, flat cartoon colours, and how three of the villager body types should look). Claude designed the specific shapes.
+
+The exception is the opening story: five silent six-second clips generated by Seedance 2.0. Claude first drew these scenes in code. I found them too crude and asked for Seedance instead. Claude wrote the prompts and used real screenshots of the game as reference images, so the planet, the villagers and the ship look like the ones in the game. I approved a test clip before the rest were made, and I paid for the credits. The captions are not in the videos; the game draws them.
+
+The narration over those clips is AI as well: ten short recordings (five lines, in English and in Chinese) generated by Seed Audio 1.5. Claude wrote the lines. Claude cannot hear, so it first chose voices by measuring their pitch; I listened to the samples and picked two different ones. Later I had the lines shortened so the clips could play at normal speed, and the Chinese rewritten because it read like a machine translation.
+
+Sound effects: AI, as code. Every sound effect is synthesized while the game runs, by code Claude wrote. There are no sound-effect files.
+
+Music: not AI, and not written by me. The game plays seven existing tracks from OpenGameArt, all published there under CC0. I asked Claude to download the CC0 music it had found so that I could listen; I picked these seven by ear and decided where each one plays. Claude only matched their loudness and compressed the files. Title screen: "Exploration Theme" by CleytonKauffman. Opening story: "Space Music: Out There" by yd. In play, calm and crisis: two tracks from "Gravity Turn" by vitalezzz. Failed and successful endings: "Calm Ambient 3 (Lifewave 2k)" and "Calm Ambient 1 (Synthwave 4k)" by cynicmusic. Credits: "Morning Sky" by Centurion_of_war. Until 13 December the background was an ambient drone synthesized by Claude's code; it now plays only if the music files fail to load.
+
+Voice: apart from the narration, the one spoken line when you fail is read by the player's own browser text-to-speech, so it sounds different on every machine. I wrote that line (in Chinese; Claude translated it). Three alternate lines are Claude's.
+
+Writing: item descriptions, the villagers' quotes, the endings, the supervisor's lines, the opening narration and the credits are AI drafts, in English and Chinese.
+
+These answers were drafted by Claude from the dev log it kept during the jam; I checked and edited them.</textarea>
+    <details><summary>中文对照（只给你看，不用贴）</summary><div class="zh"><p>美术：AI 做的，形式是代码，只有一处例外。除了开场故事，没有任何图片或视频文件。星球、建筑、居民、动物和物品都是代码生成的低多边形 3D 模型；物品图标是用代码写的 SVG；界面是 CSS；字体用的是系统字体。方向是我选的（一颗可以旋转和缩放的、活着的小星球，扁平卡通配色，以及其中三种居民体型该长什么样）。具体造型是 Claude 设计的。</p><p>例外是开场故事：五段无声的六秒短片，由 Seedance 2.0 生成。Claude 起初是用代码画的这几幕。我觉得太简陋，要求改用 Seedance。提示词是 Claude 写的，参考图用的是真实的游戏截图，所以星球、居民和飞船看起来和游戏里的一样。其余几段生成之前，我先看过并同意了一段试片；点数是我付的。旁白文字不在视频里，是游戏自己显示的。</p><p>短片上的旁白也是 AI 做的：十段短录音（五句话，英文和中文各一套），由 Seed Audio 1.5 生成。台词是 Claude 写的。Claude 听不到声音，所以它一开始是靠量音高来选声音的；我听了试听样本，另选了两个。后来我让它把台词改短，这样短片可以按原速播放；中文也让它重写了，因为读起来像机器翻译。</p><p>音效：AI 做的，形式是代码。每一个音效都是游戏运行时合成出来的，合成用的代码是 Claude 写的。没有音效文件。</p><p>音乐：不是 AI 做的，也不是我写的。游戏里放的是七首现成的曲子，来自 OpenGameArt，在那里都是以 CC0 发布的。我让 Claude 把它找到的 CC0 音乐下载下来给我听；这七首是我亲耳挑的，每一首放在哪里也是我定的。Claude 只是把它们的响度调齐、把文件压小。主页面：CleytonKauffman 的《Exploration Theme》。开场故事：yd 的《Space Music: Out There》。游戏中平时和危机：vitalezzz 的《Gravity Turn》里的两首。失败和成功的结局：cynicmusic 的《Calm Ambient 3 (Lifewave 2k)》和《Calm Ambient 1 (Synthwave 4k)》。制作名单：Centurion_of_war 的《Morning Sky》。12 月 13 日之前，背景声是 Claude 的代码合成的一层氛围铺底；现在只有音乐文件加载失败时才会播放它。</p><p>语音：除了旁白之外，失败时的那一句语音，是玩家自己浏览器里的文字朗读功能念的，所以每台机器上听起来都不一样。那句话是我写的（用中文写的，Claude 翻译成英文）。另外三句替换用的台词是 Claude 写的。</p><p>文案：物品说明、居民说的话、结局、上司的台词、开场旁白和制作名单都是 AI 写的草稿，有英文和中文两份。</p><p>这些答案由 Claude 根据它在比赛期间记的开发日志起草，我核对并修改过。</p></div></details>
+  </section>
+<table>
+  <tr><th>其余三题</th><th>怎么办</th></tr>
+  <tr><td>Code</td><td>不用改（你提交时填的是 “Written by AI”）。</td></tr>
+  <tr><td>My three decisions</td><td>不用改。</td></tr>
+  <tr><td>Where the AI got it wrong</td><td>不用改（你提交时只放了第一个例子）。</td></tr>
+</table>
+
+<h2>第 5 步：检查</h2>
+<ol>
+  <li>在 itch 的游戏页面上点 Run game，自己玩一遍：开场短片有画面、有旁白、有音乐；进游戏后有配乐；设置里能调“音乐”音量。</li>
+  <li>看一眼页面正文、截图、横幅是不是新的。</li>
+  <li>看一眼 jam 提交页上的 Tools 和 Art 两栏是不是新的。</li>
+</ol>
+</main>
+<script>
+document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', () => {
+  const ta = document.getElementById(b.dataset.copy);
+  const done = () => { b.textContent = '已复制'; b.classList.add('done'); setTimeout(() => { b.textContent = '复制'; b.classList.remove('done'); }, 1600); };
+  const fallback = () => { ta.focus(); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { window.prompt('复制下面的文字：', ta.value); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, fallback); else fallback();
+}));
+</script>
+</body>
+</html>
