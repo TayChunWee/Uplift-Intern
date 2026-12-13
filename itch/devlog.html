@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Devlog：复制后贴到 itch</title>
+<style>
+body { font: 15px/1.6 system-ui, "Microsoft YaHei", sans-serif; max-width: 860px; margin: 32px auto; padding: 0 20px; color: #222; }
+h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; }
+textarea { width: 100%; box-sizing: border-box; font: 13px/1.5 Consolas, monospace; padding: 10px; border: 1px solid #bbb; border-radius: 8px; }
+button { margin: 8px 0; padding: 7px 18px; border: 0; border-radius: 8px; background: #ff8a5c; color: #fff; font-weight: 700; cursor: pointer; }
+.ok { margin-left: 10px; color: #2a8a5f; }
+ol li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<h1>Devlog：比赛的最后一版改了什么</h1>
+<ol>
+<li>登录 itch，打开游戏的管理页面，找到 Devlog，新建一篇。</li>
+<li>标题：点下面第一个“复制”，贴进标题栏。</li>
+<li>正文：点第二个“复制”；在正文编辑器里点 <code>&lt;&gt;</code> 切到 HTML 模式，粘贴。上半部分是英文，下半部分是中文。</li>
+<li>不要附游戏文件。发布。</li>
+</ol>
+<h2>标题</h2>
+<textarea id="t" rows="1" readonly>The final jam build: what changed since my first upload</textarea>
+<button data-for="t">复制标题</button><span class="ok"></span>
+<h2>正文（HTML）</h2>
+<textarea id="b" rows="26" readonly>&lt;p&gt;I submitted Uplift Intern on 12 December and kept working on it until ten minutes before the deadline. If you played it early, this is what you missed. Everything below was uploaded before the cut-off; nothing has changed since.&lt;/p&gt;
+
+&lt;h2&gt;New since the first upload&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;An opening film.&lt;/strong&gt; Half a minute, five short clips, narrated in English or Chinese. The clips come from Seedance 2.0 and the voice from Seed Audio 1.5. Claude first drew the scenes in code; I found them too crude and asked for this instead.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Music.&lt;/strong&gt; Seven CC0 tracks by human composers from OpenGameArt, one for each situation: title, story, calm, crisis, losing, winning, credits. I picked them by ear.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Sound effects.&lt;/strong&gt; Most are now short CC0 recordings instead of synthesized beeps. Claude chose them without being able to hear. I listened and sent batches back, six rounds in all.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;A title screen, settings and credits.&lt;/strong&gt; Language and four volume sliders live under Settings. The credits roll once, after your first successful mission.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;A phone.&lt;/strong&gt; Your supervisor now texts you instead of filling up the ground log.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Favouritism has a price.&lt;/strong&gt; Once one village is two gifts ahead of the least-gifted one, every further gift to it makes the others less content and more aggressive.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Better-looking gifts.&lt;/strong&gt; All 24 item icons were redrawn and 16 of the item models got more detail.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Village names stay on screen.&lt;/strong&gt; A village on the far side of the planet keeps a dimmed name tag at the planet&#x27;s edge, so you know which way to spin. This one went in fifteen minutes before the deadline.&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;h2&gt;Who did what&lt;/h2&gt;
+&lt;p&gt;Same as before. Claude wrote all the code. I directed the design, play-tested, and made the decisions. The logbook on the game page has the details, including where the AI got it wrong.&lt;/p&gt;
+
+&lt;p&gt;Thank you for playing. If something breaks, tell me in the comments.&lt;/p&gt;
+
+&lt;hr&gt;
+
+&lt;h2&gt;中文&lt;/h2&gt;
+&lt;p&gt;我在 12 月 12 日提交了 Uplift Intern（银河援助局实习生），之后一直改到截止前十分钟。如果你来得早，下面是你没见到的东西。这些全部是在截止之前上传的；之后没有再改过。&lt;/p&gt;
+
+&lt;h2&gt;第一次上传之后新增的&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;开场短片。&lt;/strong&gt;半分钟，五段小片，有英文或中文旁白。画面来自 Seedance 2.0，声音来自 Seed Audio 1.5。Claude 一开始是用代码画的这几幕；我觉得太简陋，要求换成了这个。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;音乐。&lt;/strong&gt;七首 CC0 曲子，都是人写的，来自 OpenGameArt，每种场合一首：主页面、故事、平时、危机、失败、成功、制作名单。是我听着挑的。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;音效。&lt;/strong&gt;大部分现在是 CC0 的短录音，不再是合成的“嘟嘟”声。Claude 是在听不到声音的情况下挑的。我听过之后一批批退回去，一共六轮。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;主页面、设置和制作名单。&lt;/strong&gt;语言和四条音量在设置里。制作名单只在第一次任务成功后滚一遍。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;一部手机。&lt;/strong&gt;上司现在给你发消息，不再把地面日志塞满。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;偏心有代价。&lt;/strong&gt;一个村一旦比收得最少的村多出两件礼物，再给它每一件，别的村都会更不满、更好斗。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;礼物更好看了。&lt;/strong&gt;24 个物品图标全部重画，16 件物品的模型加了细节。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;村名一直显示。&lt;/strong&gt;转到星球背面的村子，名牌会淡淡地停在星球边上，你就知道该往哪边转。这一条是截止前十五分钟加进去的。&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;h2&gt;谁做了什么&lt;/h2&gt;
+&lt;p&gt;和以前一样。代码全部是 Claude 写的。我定设计方向、试玩、做决定。游戏页面上的 logbook 里有细节，包括 AI 出错的地方。&lt;/p&gt;
+
+&lt;p&gt;谢谢你来玩。要是哪里坏了，在评论里告诉我。&lt;/p&gt;</textarea>
+<button data-for="b">复制正文</button><span class="ok"></span>
+<script>
+document.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', async () => {
+  const el = document.getElementById(btn.dataset.for);
+  try { await navigator.clipboard.writeText(el.value); } catch (e) { el.select(); document.execCommand('copy'); }
+  btn.nextElementSibling.textContent = '已复制';
+  setTimeout(() => { btn.nextElementSibling.textContent = ''; }, 1500);
+}));
+</script>
+</body>
+</html>

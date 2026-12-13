@@ -1,6 +1,6 @@
 # Devlog 草稿：截止前的最后一版改了什么
 
-状态：AI 起草（2026-12-14），以作者的口吻写，**作者还没有确认**。发不发、怎么改由作者定；要作者本人登录 itch 去发（在游戏的管理页面里找 Devlog，新建一篇；具体按钮的名字 AI 没有看过）。
+状态：AI 起草（2026-12-14），以作者的口吻写。**作者 2026-12-14 确认了文字（"可以"），并要求"上半部分全部英文，下半部分是中文"**：正文现在是上英下中。要作者本人登录 itch 去发（在游戏的管理页面里找 Devlog，新建一篇；具体按钮的名字 AI 没有看过）。
 
 注意：这是文字帖，不要附新的游戏文件。里面写的都是 04:00（本地）截止之前已经在 itch 上的东西。
 
@@ -35,9 +35,31 @@ The final jam build: what changed since my first upload
 <p>Same as before. Claude wrote all the code. I directed the design, play-tested, and made the decisions. The logbook on the game page has the details, including where the AI got it wrong.</p>
 
 <p>Thank you for playing. If something breaks, tell me in the comments.</p>
+
+<hr>
+
+<h2>中文</h2>
+<p>我在 12 月 12 日提交了 Uplift Intern（银河援助局实习生），之后一直改到截止前十分钟。如果你来得早，下面是你没见到的东西。这些全部是在截止之前上传的；之后没有再改过。</p>
+
+<h2>第一次上传之后新增的</h2>
+<ul>
+<li><strong>开场短片。</strong>半分钟，五段小片，有英文或中文旁白。画面来自 Seedance 2.0，声音来自 Seed Audio 1.5。Claude 一开始是用代码画的这几幕；我觉得太简陋，要求换成了这个。</li>
+<li><strong>音乐。</strong>七首 CC0 曲子，都是人写的，来自 OpenGameArt，每种场合一首：主页面、故事、平时、危机、失败、成功、制作名单。是我听着挑的。</li>
+<li><strong>音效。</strong>大部分现在是 CC0 的短录音，不再是合成的“嘟嘟”声。Claude 是在听不到声音的情况下挑的。我听过之后一批批退回去，一共六轮。</li>
+<li><strong>主页面、设置和制作名单。</strong>语言和四条音量在设置里。制作名单只在第一次任务成功后滚一遍。</li>
+<li><strong>一部手机。</strong>上司现在给你发消息，不再把地面日志塞满。</li>
+<li><strong>偏心有代价。</strong>一个村一旦比收得最少的村多出两件礼物，再给它每一件，别的村都会更不满、更好斗。</li>
+<li><strong>礼物更好看了。</strong>24 个物品图标全部重画，16 件物品的模型加了细节。</li>
+<li><strong>村名一直显示。</strong>转到星球背面的村子，名牌会淡淡地停在星球边上，你就知道该往哪边转。这一条是截止前十五分钟加进去的。</li>
+</ul>
+
+<h2>谁做了什么</h2>
+<p>和以前一样。代码全部是 Claude 写的。我定设计方向、试玩、做决定。游戏页面上的 logbook 里有细节，包括 AI 出错的地方。</p>
+
+<p>谢谢你来玩。要是哪里坏了，在评论里告诉我。</p>
 ```
 
-## 中文翻译（给作者看，不用贴）
+## 中文翻译（和正文下半部分相同，留着对照）
 
 我在 12 月 12 日提交了 Uplift Intern，之后一直改到截止前十分钟。如果你来得早，下面是你没见到的东西。这些全部是在截止之前上传的；之后没有再改过。
 
