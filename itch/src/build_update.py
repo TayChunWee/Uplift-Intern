@@ -60,6 +60,105 @@ for _, en, _zh in CHANGES:
 
 changes_html = ''.join(u'<div class="chg"><b>%s</b><p class="en">%s</p><p class="zh1">%s</p></div>' % (t, esc(en), zh) for t, en, zh in CHANGES)
 
+# ── step 0: the sound effects the AI picked, one row each, with "replace this one" + reason + one copy button ──
+# The table comes from SAMPLES in src/ui/audio.js, so the page plays each sound the way the game does.
+SFX_NOTES = [  # sound name, what it is in the game, where the recording came from
+    ('tick', u'点按钮、切换工具', u'界面', 'Kenney · Interface Sounds'),
+    ('refuse', u'不能这么做（投不了、解锁不了）', u'界面', 'Kenney · Interface Sounds'),
+    ('msg', u'手机来消息', u'界面', 'Kenney · Interface Sounds'),
+    ('drop', u'物品离开飞船往下掉', u'投放和解读', 'Kenney · Interface Sounds'),
+    ('tool', u'被认成工具', u'投放和解读', 'BMacZero · Metal Impact Sounds'),
+    ('toy', u'被认成玩具', u'投放和解读', 'cogitollc · Pop sounds'),
+    ('weapon', u'被认成武器', u'投放和解读', 'Kenney · 50 RPG sound effects'),
+    ('relic', u'被认成圣物', u'投放和解读', 'PWL · Bell dings/chimes'),
+    ('gather.flora', u'采集植物', u'采集和解锁', 'Kenney · Interface Sounds'),
+    ('gather.fauna', u'采集动物', u'采集和解锁', 'Kenney · Interface Sounds'),
+    ('gather.mineral', u'采集矿物', u'采集和解锁', 'Kenney · Interface Sounds'),
+    ('unlock', u'解锁一件物品', u'采集和解锁', 'Kenney · Interface Sounds'),
+    ('miracle', u'施放神迹', u'神迹和观察', 'Kenney · Sci-Fi Sounds'),
+    ('observe', u'观察一个村落', u'神迹和观察', 'Kenney · Interface Sounds'),
+    ('sparkle', u'发现组合、重新发现、调音量时的试音', u'大事', 'Kenney · Interface Sounds'),
+    ('era', u'进入新时代', u'大事', 'Fupi · Win Jingle'),
+    ('warn', u'有数值进了警告区', u'大事', 'Kenney · Interface Sounds'),
+    ('crisis', u'有数值进了危机倒计时', u'大事', 'EZduzziteh · Alarm'),
+    ('calm', u'危机解除', u'大事', 'Kenney · Interface Sounds'),
+]
+_tbl = re.search(r"const SAMPLES = \{\n(.*?)\n\};", load('src/ui/audio.js'), re.S).group(1)
+SAMPLES = {}
+for _line in _tbl.split('\n'):
+    _m = re.match(r"\s*'?([\w.]+)'?: \{ seq: (\[\[.*?\]\]), gain: ([\d.]+)", _line)
+    if _m:
+        SAMPLES[_m.group(1)] = {'seq': json.loads(_m.group(2).replace("'", '"')), 'gain': float(_m.group(3))}
+assert set(SAMPLES) == set(n[0] for n in SFX_NOTES), sorted(set(SAMPLES) ^ set(n[0] for n in SFX_NOTES))
+SFX_DATA = [{'name': n, 'zh': zh, 'group': g, 'src': src, 'seq': SAMPLES[n]['seq'], 'gain': SAMPLES[n]['gain'],
+             'files': sorted(set(h[0] for h in SAMPLES[n]['seq']))} for n, zh, g, src in SFX_NOTES]
+
+SFX_HTML = u"""
+<h2 id="sfx">第 0 步：先听一遍 AI 挑的音效</h2>
+<p>一共 19 个，点 <b>&#9654;</b> 听（就是游戏里的放法：有的连放几下，有的放慢了）。不满意的勾上“换一个”，想说原因就写一句，不写也行。最后点最下面的<b>复制</b>，回到对话里直接粘贴，AI 就会照着改，不用再写别的。</p>
+<p class="note">飞船入轨、任务失败、发出信号这三种没有换成录音，还是代码合成的，这里听不到。勾选和写的字会记在这个浏览器里，刷新不会丢。</p>
+<div id="sfx-list"></div>
+<div class="blk">
+  <div class="blk-head"><h3>其他想改的（可不写）</h3></div>
+  <textarea id="sfx-other" style="height:64px" placeholder="比如：音效整体太响 / 换时代的旋律想短一点"></textarea>
+</div>
+<div class="blk">
+  <div class="blk-head"><h3>给 AI 的话（自动生成）</h3><span><button class="sfx-reset" id="sfx-reset">清空勾选</button> <button class="copy" data-copy="sfx-msg">复制</button></span></div>
+  <textarea id="sfx-msg" readonly style="height:170px"></textarea>
+  <p class="note">复制后回到和 AI 的对话里粘贴、发送就行。</p>
+</div>
+<script>
+(() => {
+  const DATA = __SFX_DATA__;
+  const KEY = 'upliftIntern.sfxReview';
+  let st = { pick: {}, why: {}, other: '' };
+  try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 存不了就算了 */ }
+  const list = document.getElementById('sfx-list'), msg = document.getElementById('sfx-msg'), other = document.getElementById('sfx-other');
+  other.value = st.other || '';
+  const play = (d) => { for (const [file, t0, rate] of d.seq) setTimeout(() => { const a = new Audio('../assets/sfx/' + file + '.mp3'); a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, d.gain * 2.5); a.play(); }, t0 * 1000); };
+  function compose() {
+    const bad = DATA.filter((d) => st.pick[d.name]);
+    const extra = (st.other || '').trim();
+    const L = ['【音效反馈 · Uplift Intern】'];
+    if (!bad.length && !extra) {
+      L.push('AI 挑的 19 个音效我都听过了，全部保留，不用换。');
+    } else {
+      L.push('AI 挑的 19 个音效我听过了。请照下面的清单直接改，不用再问我。');
+      if (bad.length) {
+        L.push('', '要换的（' + bad.length + ' 个）：');
+        bad.forEach((d, i) => { const why = (st.why[d.name] || '').trim(); L.push((i + 1) + '. ' + d.name + '（' + d.zh + '；现在用的是 ' + d.files.join(' + ') + '，来自 ' + d.src + '）：' + (why || '没写理由，你自己判断，换一个更合适的')); });
+        L.push('', '其余 ' + (DATA.length - bad.length) + ' 个保留不动。');
+      } else {
+        L.push('', '19 个都保留，不用换。');
+      }
+      if (extra) L.push('', '其他要求：' + extra);
+      L.push('', '改完照常验证、提交、更新网页版、重新打包，再告诉我 itch 上要重做哪几步。');
+    }
+    msg.value = L.join('\\n');
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 存不了就算了 */ }
+  }
+  let group = '';
+  for (const d of DATA) {
+    if (d.group !== group) { group = d.group; const h = document.createElement('h3'); h.className = 'sfx-group'; h.textContent = group; list.appendChild(h); }
+    const row = document.createElement('div'); row.className = 'sfx-row'; row.dataset.name = d.name;
+    row.innerHTML = '<button class="sfx-play" title="试听">&#9654;</button><div class="sfx-what"><b></b><small></small></div><label class="sfx-swap"><input type="checkbox"> 换一个</label><input class="sfx-why" type="text" placeholder="理由（可不写），比如：太吵、太响、不像">';
+    row.querySelector('b').textContent = d.zh;
+    row.querySelector('small').textContent = d.name + ' · ' + d.src;
+    const box = row.querySelector('input[type=checkbox]'), why = row.querySelector('.sfx-why');
+    const show = () => { box.checked = !!st.pick[d.name]; why.value = st.why[d.name] || ''; why.style.display = box.checked ? '' : 'none'; row.classList.toggle('on', box.checked); };
+    row.querySelector('.sfx-play').addEventListener('click', () => play(d));
+    box.addEventListener('change', () => { st.pick[d.name] = box.checked; show(); if (box.checked) why.focus(); compose(); });
+    why.addEventListener('input', () => { st.why[d.name] = why.value; compose(); });
+    row._show = show; show();
+    list.appendChild(row);
+  }
+  other.addEventListener('input', () => { st.other = other.value; compose(); });
+  document.getElementById('sfx-reset').addEventListener('click', () => { st = { pick: {}, why: {}, other: '' }; other.value = ''; list.querySelectorAll('.sfx-row').forEach((r) => r._show()); compose(); });
+  compose();
+})();
+</script>
+""".replace('__SFX_DATA__', json.dumps(SFX_DATA, ensure_ascii=False))
+
 page = u'''<!DOCTYPE html>
 <html lang="zh">
 <head>
@@ -80,6 +179,14 @@ page = u'''<!DOCTYPE html>
   .note { color: #b9b2dc; font-size: 13.5px; } details { margin-top: 8px; } summary { cursor: pointer; color: #5fd4b8; } .zh { margin-top: 8px; color: #d9d2f0; }
   table { border-collapse: collapse; width: 100%%; } td, th { text-align: left; padding: 6px 10px; border-bottom: 1px solid #2f2960; vertical-align: top; } th { color: #b9b2dc; font-weight: 600; }
   .chg { background: #1d1942; border-radius: 8px; padding: 10px 14px; margin: 10px 0; } .chg .en { color: #f1ead8; margin: 6px 0 4px; } .chg .zh1 { color: #b9b2dc; margin: 0; }
+  .sfx-group { margin: 18px 0 6px; color: #b9b2dc; font-size: 14px; }
+  .sfx-row { display: grid; grid-template-columns: 44px minmax(190px, 1.1fr) 92px 1.4fr; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 8px; border: 1px solid transparent; }
+  .sfx-row:nth-of-type(odd) { background: #1d1942; } .sfx-row.on { border-color: #ff8a5c; background: #3a2230; }
+  .sfx-play { width: 38px; height: 34px; border: 0; border-radius: 8px; background: #5fd4b8; color: #12102b; font-size: 15px; cursor: pointer; } .sfx-play:active { background: #3fae93; }
+  .sfx-what b { display: block; font-weight: 600; } .sfx-what small { color: #9a93c4; font-size: 12px; }
+  .sfx-swap { cursor: pointer; white-space: nowrap; user-select: none; } .sfx-swap input { width: 17px; height: 17px; vertical-align: -3px; accent-color: #ff8a5c; }
+  .sfx-why { width: 100%%; box-sizing: border-box; background: #100e26; color: #f1ead8; border: 1px solid #5a4a80; border-radius: 6px; padding: 6px 9px; font: 14px 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+  .sfx-reset { background: transparent; color: #b9b2dc; border: 1px solid #3a3270; border-radius: 6px; padding: 6px 12px; font: 13px 'Segoe UI', sans-serif; cursor: pointer; }
   .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .shots figure { margin: 0; } .shots img { width: 100%%; display: block; border-radius: 4px; } .shots figcaption { font-size: 12px; color: #b9b2dc; }
 </style>
 </head>
@@ -88,8 +195,9 @@ page = u'''<!DOCTYPE html>
 <h1>更新 itch 页面和参赛作品要用的东西</h1>
 <p class="lead">这个页面只在你的电脑上，是 AI 整理的。英文是要贴上去的原文；中文对照只给你看。截止时间：本地 12 月 14 日 04:00，之后进入投票期，不能再换文件。</p>
 <p class="warn"><b>12 月 13 日晚第三次更新（音效换成了 CC0 录音）：要做第 1 步（换包）、第 2 步（换正文）和第 4 步里的 Art 一栏。</b>图片和 Tools 一栏没有变，你上一次已经换好了。变的只有"Sound effects"那一段，中文对照在第 4 步下面。</p>
-<p class="lead">下面的英文里每一句“我”都是替你写的，哪句不属实就告诉 AI 改。</p>
+<p class="lead">建议先做第 0 步（听音效），定下来之后再去 itch 上更新，免得传两次。下面的英文里每一句“我”都是替你写的，哪句不属实就告诉 AI 改。</p>
 
+%(sfx)s
 <h2>第 1 步：换上传包</h2>
 <ol>
   <li>打开游戏的编辑页（Dashboard → Uplift Intern → Edit game）。</li>
@@ -148,6 +256,7 @@ document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', ()
 </body>
 </html>
 ''' % dict(
+    sfx=SFX_HTML,
     body=block('body', u'页面正文（HTML，整块粘贴）', desc.strip(), u'这是 HTML 源码，要在 HTML 模式下粘贴。'),
     changes=changes_html,
     tag=block('tag', u'Short description or tagline（没有变，放在这里备用）', TAG, zh=u'把礼物投到一颗小星球上，看那里的人把每一件都理解错。'),
