@@ -66,6 +66,10 @@ body {
   cursor: grabbing;
 }
 
+.planet-canvas.on-label:not(.dragging) {
+  cursor: pointer;
+}
+
 .console {
   position: relative;
   z-index: 1;
@@ -1180,6 +1184,16 @@ body.dragging-item * {
 .vlabel.far {
   font-weight: 700;
   background: rgba(24, 20, 56, 0.5);
+}
+
+.vlabel.pick {
+  opacity: 1 !important;
+  color: var(--space-1);
+  background: var(--ink);
+}
+
+.vlabel.pick .vl-tag {
+  color: var(--space-1);
 }
 
 .vlabel.hover {

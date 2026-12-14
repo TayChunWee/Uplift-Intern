@@ -30,7 +30,7 @@
   "debug.restartSeed": "用这个种子重开",
   "debug.traits": "村落人种（隐藏）",
   "debug.rng": "随机状态",
-  "stage.dragHint": "拖动旋转 · 滚轮缩放",
+  "stage.dragHint": "拖动旋转 · 滚轮缩放 · 点村名转过去",
   "stage.zoomIn": "放大",
   "stage.zoomOut": "缩小",
   "panel.cargoHint": "拖到星球上，松手即投",

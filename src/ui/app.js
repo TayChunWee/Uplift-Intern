@@ -135,6 +135,8 @@ export function mountUI(root, { seed, debug }) {
   const planet = createPlanet(
     { canvas: els.canvas, sky: $('sky'), stage: $('stage'), yearEl: $('yearlabel'), labelsEl: $('vlabels') },
     {
+      // 点村名牌转过去：菜单开着、手里拿着工具或物品时不算（那时点一下是在用工具）
+      canJump: () => !ui.menu && !ui.armed,
       onPick: (hit) => {
         if (ui.menu || !ui.armed || !hit || state.phase !== 'play') return;
         if (ui.armed.kind === 'gather') gatherAt(hit.p);

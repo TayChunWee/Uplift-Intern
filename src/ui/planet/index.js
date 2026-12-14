@@ -41,7 +41,7 @@ const ONE = [1, 1, 1];
 const U = 1 / PLANET_R;
 const SHADOW = C('#1a1440', 0.2);
 
-export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick }) {
+export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick, canJump }) {
   const renderer = createRenderer(canvas);
   const sctx = sky.getContext('2d');
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -106,6 +106,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   let shipFree = true;
   let tint = ONE; // 整个画面的染色（日食变暗、闪电发白）
   let labelNodes = [];
+  let labelHover = -1; // 鼠标正停在哪个村名牌上
+  let mouseAt = null; // 鼠标在画布上的位置（不在画布上是 null）
   let pulse = null; // 神迹演出时天空的颜色 { color, k }
   let press = null; // 用来区分"点一下"和"拖动"
   const perf = { update: 0, sky: 0, build: 0, draw: 0, frames: 0 }; // 调试用：各阶段耗时（毫秒，滑动平均）
@@ -486,11 +488,36 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     return [cx + (vx / len) * (rs + 16), cy - (vy / len) * (rs + 16) + 10];
   }
 
+  /**
+   * 屏幕上的这一点落在哪个村名牌上（没有就是 -1）。名牌本身不接收鼠标事件，
+   * 点击、拖动、滚轮仍然都先到星球的画布上，所以在名牌上按住拖动照样能转星球、滚轮照样能缩放。
+   */
+  function labelAt(x, y) {
+    if (arriving > 0) return -1;
+    for (let i = 0; i < labelNodes.length; i++) {
+      const node = labelNodes[i];
+      if (!node.at) continue;
+      const w = node.el.offsetWidth, h = node.el.offsetHeight;
+      if (Math.abs(x - node.at[0]) <= w / 2 + 4 && y >= node.at[1] - h - 4 && y <= node.at[1] + 4) return i;
+    }
+    return -1;
+  }
+
+  /** 鼠标停在哪个名牌上：那个名牌亮起来，鼠标变成手指。手里拿着工具或物品时（canJump 说不行）不算 */
+  function setLabelHover(i) {
+    if (i >= 0 && canJump && !canJump()) i = -1;
+    if (i === labelHover) return;
+    labelHover = i;
+    canvas.classList.toggle('on-label', i >= 0);
+  }
+
   function updateLabels() {
     labelNodes.forEach((node, i) => {
       const v = world.villages[i];
+      node.at = null;
       if (!node.on || !v) {
         node.el.style.opacity = '0';
+        node.el.classList.remove('pick');
         return;
       }
       // 村名一直显示（作者 2026-12-14 要求，好辨认方向）：看得见的村子名牌贴在村子上方；
@@ -503,6 +530,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
       }
       if (!at) {
         node.el.style.opacity = '0';
+        node.el.classList.remove('pick');
         return;
       }
       const box = view.rect;
@@ -512,11 +540,15 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
         if (Math.hypot(x - at[0], y - at[1]) > 36) far = true;
         at = [x, y];
       }
+      node.at = at;
       node.el.style.opacity = far ? '0.6' : '1';
       node.el.classList.toggle('far', far);
+      node.el.classList.toggle('pick', i === labelHover);
       node.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px) translate(-50%, -100%)`;
       node.el.classList.toggle('hover', hover?.village === i);
     });
+    // 每帧重算一次：星球在转，名牌会从不动的鼠标底下移开（或移过来）
+    setLabelHover(mouseAt && !pointers.size ? labelAt(mouseAt[0], mouseAt[1]) : -1);
     for (const pp of pops) {
       const at = project(pp.p, R + 9 + pp.t * 4);
       if (!at) {
@@ -1252,6 +1284,13 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
     spinVel = [clamp(dy * k * v, -6, 6) * 0.6 + spinVel[0] * 0.4, clamp(dx * k * v, -6, 6) * 0.6 + spinVel[1] * 0.4];
   });
 
+  canvas.addEventListener('pointermove', (ev) => {
+    mouseAt = [ev.clientX, ev.clientY];
+  });
+  canvas.addEventListener('pointerleave', () => {
+    mouseAt = null;
+  });
+
   const endPointer = (ev) => {
     const p = pointers.get(ev.pointerId);
     pointers.delete(ev.pointerId);
@@ -1262,7 +1301,12 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick 
   };
   canvas.addEventListener('pointerup', (ev) => {
     // 没拖动就松手 = 点了一下星球
-    if (press && !press.moved && performance.now() - press.t < 500) onPick?.(pick(ev.clientX, ev.clientY));
+    if (press && !press.moved && performance.now() - press.t < 500) {
+      // 点在村名牌上 = 沿最短的路把那个村转到面前（作者 2026-12-15 要求）；手里拿着工具或物品时照旧算点在星球上
+      const li = labelAt(ev.clientX, ev.clientY);
+      if (li >= 0 && world.villages[li] && (!canJump || canJump())) focusOn(world.villages[li].c);
+      else onPick?.(pick(ev.clientX, ev.clientY));
+    }
     press = null;
   });
   canvas.addEventListener('pointerup', endPointer);

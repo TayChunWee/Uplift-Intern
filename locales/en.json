@@ -30,7 +30,7 @@
   "debug.restartSeed": "Restart with seed",
   "debug.traits": "Village peoples (hidden)",
   "debug.rng": "RNG state",
-  "stage.dragHint": "Drag to spin · scroll to zoom",
+  "stage.dragHint": "Drag to spin · scroll to zoom · click a name to go there",
   "stage.zoomIn": "Zoom in",
   "stage.zoomOut": "Zoom out",
   "panel.cargoHint": "drag onto the planet, release to drop",
