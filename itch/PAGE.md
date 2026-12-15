@@ -194,6 +194,8 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 ## 7. itch 上还欠的更新（最后一次性做，作者 2026-12-12 决定）
 
+> **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
+>
 > **2026-12-15：投票期间做的改动，itch 上还没有（也不该有）**：村名可以点、点了转过去。只在 Git 里；itch、网页版、`uplift-intern-web.zip` 都还是 12/14 03:50 那一版。**投票结束（本地 12/21 04:00）之后要做：发布网页版、重新打包、作者重新上传。** 在那之前不要重新生成压缩包，免得误传。
 >
 > **2026-12-14 04:12：发了一篇 devlog**（文字帖，上英下中，草稿在 `devlog-final-build.md`），地址 https://taychunwee.itch.io/uplift-intern/devlog/1859359/the-final-jam-build-what-changed-since-my-first-upload 。帖子底下自动挂上的文件行作者后来摘掉了（04:29 AI 复查：帖子里没有文件栏，游戏文件没受影响）。没有上传新文件。

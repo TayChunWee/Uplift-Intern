@@ -78,7 +78,7 @@ Use `tools/serve.py` rather than `python -m http.server`: it tells the browser n
 
 ## How it is built
 
-Plain HTML, CSS and JavaScript as ES modules. No engine, no framework, no third-party libraries, no bundler. About 14,600 lines.
+Plain HTML, CSS and JavaScript as ES modules. No engine, no framework, no third-party libraries, no bundler. About 15,000 lines.
 
 - **A WebGL renderer written by hand.** The planet is true 3D. Every model (villagers, animals, trees, rocks, buildings, all 24 items) is low-poly geometry generated in code; there are no model or texture files.
 - **A deterministic engine.** The simulation advances in fixed steps and takes all its randomness from one seeded generator kept in the game state, so a seed replays a run exactly. The engine never touches the DOM, which is how the balance was tested: bots played hundreds of seeded runs to compare strategies.
