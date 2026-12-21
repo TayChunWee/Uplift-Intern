@@ -9,6 +9,14 @@
 </p>
 
 <p align="center">
+  <a href="https://itch.io/jam/honest-ai-jam/results"><img src="https://img.shields.io/badge/Honest%20AI%20Jam-3rd%20place%20overall-ffd166?style=for-the-badge" alt="Honest AI Jam: 3rd place overall"></a>
+</p>
+
+<p align="center">
+  <b>3rd place overall</b> in the <a href="https://itch.io/jam/honest-ai-jam/results">Honest AI Jam</a>, out of 74 entries.
+</p>
+
+<p align="center">
   <a href="https://taychunwee.itch.io/uplift-intern"><b>Play in the browser on itch.io</b></a>
   &nbsp;·&nbsp;
   <a href="https://itch.io/jam/honest-ai-jam/rate/5581483">Honest AI Jam entry</a>
@@ -27,6 +35,20 @@ They will get it wrong. That is normal. Probably.
 </p>
 
 Made for the [Honest AI Jam](https://itch.io/jam/honest-ai-jam) (theme: *We Come in Peace (Probably)*), a jam where you build a game with AI and then tell the truth about how. This repository is the whole record: the game, the design document, and a log of who did what, including where the AI got it wrong.
+
+## Jam result
+
+Uplift Intern placed **3rd overall out of 74 entries** in the [Honest AI Jam](https://itch.io/jam/honest-ai-jam) (December 2026). Entries were rated by the other participants on four criteria.
+
+| Criterion | Rank | Score |
+|---|---|---|
+| **Overall** | **#3** | 4.40 |
+| Theme | #2 | 4.60 |
+| Honesty | #4 | 4.60 |
+| Direction | #4 | 4.20 |
+| Fun | #6 | 4.20 |
+
+Ranked from 5 ratings. Sources: the [results page](https://itch.io/jam/honest-ai-jam/results) and the [entry page](https://itch.io/jam/honest-ai-jam/rate/5581483).
 
 ## The game
 
@@ -170,7 +192,7 @@ The full record is in the repository:
 ## Status
 
 - The build on itch.io is the one uploaded before the jam deadline (13 December 2026, 20:00 CET). In this repository it is the tag [`jam-build`](https://github.com/TayChunWee/Uplift-Intern/tree/jam-build).
-- `main` has moved on since then. Voting runs until 20 December 2026, and nothing new goes up on itch.io while it does.
+- Voting ended on 20 December 2026. `main` has moved on since the jam build (the village name tags are now clickable); that change is not on itch.io yet.
 - Known gaps: no touch support, and progress is not saved between sessions.
 
 ## Licence

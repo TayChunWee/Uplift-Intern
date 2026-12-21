@@ -9,6 +9,14 @@
 </p>
 
 <p align="center">
+  <a href="https://itch.io/jam/honest-ai-jam/results"><img src="https://img.shields.io/badge/Honest%20AI%20Jam-3rd%20place%20overall-ffd166?style=for-the-badge" alt="Honest AI Jam：总分第三名"></a>
+</p>
+
+<p align="center">
+  <a href="https://itch.io/jam/honest-ai-jam/results">Honest AI Jam</a> <b>总分第三名</b>，共 74 件参赛作品。
+</p>
+
+<p align="center">
   <a href="https://taychunwee.itch.io/uplift-intern"><b>在 itch.io 上用浏览器玩</b></a>
   &nbsp;·&nbsp;
   <a href="https://itch.io/jam/honest-ai-jam/rate/5581483">Honest AI Jam 参赛页</a>
@@ -27,6 +35,20 @@
 </p>
 
 这是 [Honest AI Jam](https://itch.io/jam/honest-ai-jam) 的参赛作品（主题：*We Come in Peace (Probably)*）。这个比赛要求用 AI 做游戏，然后如实说明是怎么做的。这个仓库就是完整的记录：游戏本体、设计文档，以及一份"谁做了什么"的日志，AI 出过的错也在里面。
+
+## 比赛结果
+
+《银河援助局实习生》在 [Honest AI Jam](https://itch.io/jam/honest-ai-jam)（2026 年 12 月）的 **74 件参赛作品里拿到总分第三名**。作品由其他参赛者按四项打分。
+
+| 评分项 | 名次 | 得分 |
+|---|---|---|
+| **总分（Overall）** | **第 3** | 4.40 |
+| 主题（Theme） | 第 2 | 4.60 |
+| 诚实（Honesty） | 第 4 | 4.60 |
+| 方向（Direction） | 第 4 | 4.20 |
+| 好玩（Fun） | 第 6 | 4.20 |
+
+以上排名来自 5 份评分。出处：[结果页](https://itch.io/jam/honest-ai-jam/results)和[参赛页](https://itch.io/jam/honest-ai-jam/rate/5581483)。
 
 ## 游戏
 
@@ -170,7 +192,7 @@ yd 的 [Short alarm](https://opengameart.org/content/short-alarm)。
 ## 现在的状态
 
 - itch.io 上的版本是比赛截止（2026 年 12 月 13 日 20:00 CET）之前上传的那一版，在这个仓库里是 [`jam-build`](https://github.com/TayChunWee/Uplift-Intern/tree/jam-build) 这个标签。
-- `main` 分支在那之后还在往前走。投票到 2026 年 12 月 20 日，这期间不会往 itch.io 上传新版本。
+- 投票已在 2026 年 12 月 20 日结束。`main` 分支在比赛版本之后又有改动（村名可以点了），这个改动还没有上到 itch.io。
 - 已知的缺口：不支持触摸屏；游戏进度不会保存。
 
 ## 许可
