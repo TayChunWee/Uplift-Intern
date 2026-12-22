@@ -196,6 +196,8 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
 >
+> **2026-12-22（晚）：页面说明加了中文和日文的游戏介绍**（作者指出"玩家可能看到全是英文就划走了"）。最上面、作者的 "Playtest…" 一段后面有两行引导语（中文一句、日文一句），英文的 Controls 后面是"中文介绍"和"日本語の紹介"两整段（介绍、玩法、操作），再往下才是 Honest AI Jam 和 Logbook。中日文是 AI 照英文说明写的，用词和游戏里一致；日文没有请母语者看过，日文那一段里照实写了。本地 `itch/description.html` 已同步。在编辑器里用脚本插标题时，颜色要连同 `data-redactor-span`、`data-redactor-style-cache` 两个属性一起加，不然编辑器一同步就把颜色去掉。
+>
 > **2026-12-22：itch 上现在不欠东西。** 作者上传了带日文的新包（upload id 21753776，AI 核对：91 个文件里 90 个逐字节一致，`index.html` 只多了 itch 自己插的一行脚本；在 itch 的页面上切到日本語正常）。AI 在作者的 Chrome 里做了三件事：页面说明原地改了两处（语言那一句加上日本語；"Theme" 一行后面加了一段名次和赛后改动），Metadata 的 Languages 加了 Japanese，发了 devlog（`itch/devlog-japanese.md`）。**线上的说明最上面有一段 "Playtest…" 是作者自己在 itch 上加的，本地 `itch/description.html` 里没有：以后改页面说明只在线上原地改，不要拿本地文件整段覆盖。** AI 的失误：加 Languages 时下拉列表没收起就去点保存，误选了 "Aymara"，保存前发现并去掉了。
 >
 > **2026-12-21：投票结束，itch 上现在欠一次上传。**（12/22 已传，见上一条。） 作者说"更新并打包"后，网页版已更新到"村名可以点"这一版，`uplift-intern-web.zip` 已重新生成（90 个文件，和仓库里的游戏文件逐个一致）。**作者要做的**：在 itch 的 Edit game 页把旧的 `uplift-intern-web.zip` 删掉、传上新的，勾上 "This file will be played in the browser"，保存。页面文字、截图不用动。传完告诉 AI 核对。
