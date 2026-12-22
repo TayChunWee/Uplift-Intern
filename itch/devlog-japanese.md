@@ -1,6 +1,8 @@
 # Devlog 草稿：第三名，以及日文版
 
-状态：**草稿，还没发**。要等 itch 上的游戏文件换成带日文的新包之后再发，不然帖子里说的东西页面上还没有。
+状态：**已发**（2026-12-22，AI 在作者的 Chrome 里发的，作者先上传了新包）。
+地址：https://taychunwee.itch.io/uplift-intern/devlog/1893848/3rd-place-in-the-honest-ai-jam-and-a-japanese-version
+类型 Major update，没有附游戏文件，正文和下面一字不差。页面说明的两处、Languages 加 Japanese 也在同一天改好了。
 
 发的时候：Post type 选 Major update 或 Announcement；**不要附游戏文件**（上次表单自动挂上了，作者后来手动摘掉）。
 

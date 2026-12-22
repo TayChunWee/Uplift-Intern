@@ -196,7 +196,9 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
 >
-> **2026-12-21：投票结束，itch 上现在欠一次上传。** 作者说"更新并打包"后，网页版已更新到"村名可以点"这一版，`uplift-intern-web.zip` 已重新生成（90 个文件，和仓库里的游戏文件逐个一致）。**作者要做的**：在 itch 的 Edit game 页把旧的 `uplift-intern-web.zip` 删掉、传上新的，勾上 "This file will be played in the browser"，保存。页面文字、截图不用动。传完告诉 AI 核对。
+> **2026-12-22：itch 上现在不欠东西。** 作者上传了带日文的新包（upload id 21753776，AI 核对：91 个文件里 90 个逐字节一致，`index.html` 只多了 itch 自己插的一行脚本；在 itch 的页面上切到日本語正常）。AI 在作者的 Chrome 里做了三件事：页面说明原地改了两处（语言那一句加上日本語；"Theme" 一行后面加了一段名次和赛后改动），Metadata 的 Languages 加了 Japanese，发了 devlog（`itch/devlog-japanese.md`）。**线上的说明最上面有一段 "Playtest…" 是作者自己在 itch 上加的，本地 `itch/description.html` 里没有：以后改页面说明只在线上原地改，不要拿本地文件整段覆盖。** AI 的失误：加 Languages 时下拉列表没收起就去点保存，误选了 "Aymara"，保存前发现并去掉了。
+>
+> **2026-12-21：投票结束，itch 上现在欠一次上传。**（12/22 已传，见上一条。） 作者说"更新并打包"后，网页版已更新到"村名可以点"这一版，`uplift-intern-web.zip` 已重新生成（90 个文件，和仓库里的游戏文件逐个一致）。**作者要做的**：在 itch 的 Edit game 页把旧的 `uplift-intern-web.zip` 删掉、传上新的，勾上 "This file will be played in the browser"，保存。页面文字、截图不用动。传完告诉 AI 核对。
 >
 > **2026-12-15：投票期间做的改动，itch 上还没有（也不该有）**：村名可以点、点了转过去。只在 Git 里；itch、网页版、`uplift-intern-web.zip` 都还是 12/14 03:50 那一版。**投票结束（本地 12/21 04:00）之后要做：发布网页版、重新打包、作者重新上传。** 在那之前不要重新生成压缩包，免得误传。
 >
