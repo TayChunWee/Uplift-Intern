@@ -1,5 +1,19 @@
-// 中英双语。UI 字符串在 locales/*.json；内容数据里的文本是 { en, zh }，用 tx() 取。
-const LANGS = ['en', 'zh'];
+// 英文、中文、日文三种语言（日文 2026-12-22 作者要求加）。
+// UI 字符串在 locales/*.json；内容数据里的文本是 { en, zh, ja }，用 tx() 取。
+// 某种语言缺了哪一条，就退回英文，不会显示成空白。
+const LANGS = ['en', 'zh', 'ja'];
+// 写进 <html lang> 的值：浏览器靠它给汉字挑字形（同一个汉字，中文和日文的写法不一样），CSS 的 :lang() 也看它
+const DOC_LANG = { en: 'en', zh: 'zh-CN', ja: 'ja' };
+// 数字的千位分隔等格式
+const NUM_LOCALE = { en: 'en-US', zh: 'zh-CN', ja: 'ja-JP' };
+
+/** 第一次打开时按浏览器的语言猜一个：中文、日文各认自己的，其余都用英文 */
+function guessLang() {
+  const nav = (navigator.language || 'en').toLowerCase();
+  if (nav.startsWith('zh')) return 'zh';
+  if (nav.startsWith('ja')) return 'ja';
+  return 'en';
+}
 const STORAGE_KEY = 'upliftIntern.lang';
 const dict = {};
 let lang = 'en';
@@ -11,7 +25,7 @@ export async function initI18n() {
   } catch {
     /* itch 的 iframe 里 localStorage 可能被禁用 */
   }
-  lang = LANGS.includes(saved) ? saved : (navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  lang = LANGS.includes(saved) ? saved : guessLang();
   await Promise.all(
     LANGS.map(async (l) => {
       const res = await fetch(`locales/${l}.json`);
@@ -22,7 +36,7 @@ export async function initI18n() {
 }
 
 function applyDocLang() {
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.documentElement.lang = DOC_LANG[lang];
 }
 
 export const getLang = () => lang;
@@ -38,7 +52,10 @@ export function setLang(l) {
   applyDocLang();
 }
 
-/** 取内容数据里的双语文本 */
+/** 列举几样东西时中间用什么隔开：英文是逗号加空格，中文和日文是顿号 */
+export const listSep = () => (lang === 'en' ? ', ' : '、');
+
+/** 取内容数据里的多语言文本 */
 export function tx(obj) {
   if (obj == null) return '';
   if (typeof obj === 'string') return obj;
@@ -47,12 +64,12 @@ export function tx(obj) {
 
 function fmt(v) {
   if (v == null) return '';
-  if (typeof v === 'number') return v.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US');
+  if (typeof v === 'number') return v.toLocaleString(NUM_LOCALE[lang]);
   if (typeof v === 'object') return tx(v);
   return String(v);
 }
 
-/** 取 UI 字符串，支持 {name} 占位符；占位符的值可以是数字、字符串或 {en,zh} */
+/** 取 UI 字符串，支持 {name} 占位符；占位符的值可以是数字、字符串或 {en,zh,ja} */
 export function t(key, vars = {}) {
   const s = dict[lang]?.[key] ?? dict.en?.[key];
   if (s == null) return `[${key}]`;

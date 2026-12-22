@@ -8,7 +8,7 @@ import { INTERPS } from '../../data/interpretations.js';
 import { MIRACLE_BY_ID } from '../../data/miracles.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID } from '../../data/samples.js';
-import { getLang, t, tx } from '../i18n.js';
+import { listSep, t, tx } from '../i18n.js';
 import { esc, deltaChips } from './dom.js';
 import { icon } from './icons.js';
 import { isPhoneEntry } from './phone.js';
@@ -68,7 +68,7 @@ function entryView(e, s) {
 
 /** 连续的几次采集合成一行：各种样本一共采了多少、数值一共变了多少；点开看最后一次的那句话 */
 function gatherView(g, s) {
-  const sep = getLang() === 'zh' ? '、' : ', ';
+  const sep = listSep();
   const list = Object.entries(g.counts)
     .map(([k, n]) => `${tx(SAMPLE_BY_ID[k].short)} ×${n}`)
     .join(sep);

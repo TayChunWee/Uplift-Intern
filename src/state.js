@@ -34,7 +34,7 @@ function makeVillages(seed) {
   const villages = bodies.map((body, id) => {
     const a = prefixes.splice(Math.floor(next(rs) * prefixes.length), 1)[0];
     const b = NAME_SUFFIX[Math.floor(next(rs) * NAME_SUFFIX.length)];
-    return { id, body, founded: VILLAGE_FOUNDED[id], scans: 0, name: { en: a.en + b.en, zh: a.zh + b.zh } };
+    return { id, body, founded: VILLAGE_FOUNDED[id], scans: 0, name: { en: a.en + b.en, zh: a.zh + b.zh, ja: a.ja + b.ja } };
   });
   return { villages, bias };
 }

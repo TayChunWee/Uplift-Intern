@@ -2,10 +2,10 @@
 export const INTERP_IDS = ['tool', 'toy', 'weapon', 'relic'];
 
 export const INTERPS = {
-  tool: { name: { en: 'Tool', zh: '工具' }, perPower: { tech: 15 }, flat: { contentment: 3 } },
-  toy: { name: { en: 'Toy', zh: '玩具' }, perPower: { contentment: 8 }, flat: { tech: 3 } },
-  weapon: { name: { en: 'Weapon', zh: '武器' }, perPower: { aggression: 8 }, flat: { tech: 5, contentment: -2 } },
-  relic: { name: { en: 'Relic', zh: '神物' }, perPower: { faith: 10 }, flat: { contentment: 3 } },
+  tool: { name: { en: 'Tool', zh: '工具', ja: '道具' }, perPower: { tech: 15 }, flat: { contentment: 3 } },
+  toy: { name: { en: 'Toy', zh: '玩具', ja: 'おもちゃ' }, perPower: { contentment: 8 }, flat: { tech: 3 } },
+  weapon: { name: { en: 'Weapon', zh: '武器', ja: '武器' }, perPower: { aggression: 8 }, flat: { tech: 5, contentment: -2 } },
+  relic: { name: { en: 'Relic', zh: '神物', ja: '神器' }, perPower: { faith: 10 }, flat: { contentment: 3 } },
 };
 
 // 第一步：超前度 gap = item.tier − era → 基础权重（取第一个 gap <= maxGap 的行）

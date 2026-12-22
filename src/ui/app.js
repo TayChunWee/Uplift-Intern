@@ -16,7 +16,7 @@ import { INTERPS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { BODY_TYPES } from '../../data/villages.js';
-import { getLang, setLang, t, tx } from '../i18n.js';
+import { getLang, setLang, listSep, t, tx } from '../i18n.js';
 import { applyStaticI18n, statLabel } from './dom.js';
 import { renderTopbar, refreshTopbar, renderStats, refreshStats, popStats } from './hud.js';
 import { renderFeed, appendFeed } from './chronicle.js';
@@ -958,7 +958,7 @@ export function mountUI(root, { seed, debug }) {
         } else {
           const need = Object.entries(missingFor(state, id))
             .map(([k, n]) => `${tx(SAMPLE_BY_ID[k].short)} ×${n}`)
-            .join(getLang() === 'zh' ? '、' : ', ');
+            .join(listSep());
           toast(t('toast.unlockNo', { need }), 3200);
           audio.play('refuse');
         }

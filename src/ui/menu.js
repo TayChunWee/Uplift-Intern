@@ -9,6 +9,7 @@ import { creditsHtml } from './credits.js';
 const LANGS = [
   ['en', 'English'],
   ['zh', '中文'],
+  ['ja', '日本語'],
 ];
 const VOLUMES = ['master', 'sfx', 'music', 'voice'];
 

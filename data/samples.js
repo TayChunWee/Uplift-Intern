@@ -4,20 +4,20 @@
 export const SAMPLES = [
   {
     id: 'flora',
-    name: { en: 'Plant samples', zh: '植物样本' },
-    short: { en: 'Plant', zh: '植物' },
+    name: { en: 'Plant samples', zh: '植物样本', ja: '植物サンプル' },
+    short: { en: 'Plant', zh: '植物', ja: '植物' },
     local: { contentment: -4 }, // 在村落附近采集时，对整个星球数值的影响
   },
   {
     id: 'fauna',
-    name: { en: 'Animal samples', zh: '动物样本' },
-    short: { en: 'Animal', zh: '动物' },
+    name: { en: 'Animal samples', zh: '动物样本', ja: '動物サンプル' },
+    short: { en: 'Animal', zh: '动物', ja: '動物' },
     local: { faith: 4, contentment: -1 },
   },
   {
     id: 'mineral',
-    name: { en: 'Mineral samples', zh: '矿物样本' },
-    short: { en: 'Mineral', zh: '矿物' },
+    name: { en: 'Mineral samples', zh: '矿物样本', ja: '鉱物サンプル' },
+    short: { en: 'Mineral', zh: '矿物', ja: '鉱物' },
     local: { faith: -3, aggression: 2 }, // 看见天上的船也要自己动手挖石头，敬畏就少了一点
   },
 ];

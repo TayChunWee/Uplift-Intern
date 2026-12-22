@@ -25,7 +25,10 @@ const VOICE_SECONDS = {
 };
 
 const clip = (i) => `assets/story/s${i + 1}.mp4`;
-const voice = (lang, i) => `assets/story/vo_${lang}_${i + 1}.mp3`;
+// 旁白只录了中文和英文。日文版念英文的录音、配日文字幕（作者 2026-12-22 决定："入场动画语音一样用英文的，加日文字幕"）
+const VOICE_LANG = { ja: 'en' };
+const voiceLang = (lang) => VOICE_LANG[lang] ?? lang;
+const voice = (lang, i) => `assets/story/vo_${voiceLang(lang)}_${i + 1}.mp3`;
 const still = (i) => `assets/story/s${i + 1}.jpg`; // 视频的第一帧，视频还没加载出来时先显示它
 
 const INK = '#fff4dc';
@@ -235,16 +238,16 @@ function scene5() {
 
 const SCENES = [scene1, scene2, scene3, scene4, scene5];
 
-/** 没有旁白时一句话大概要读多久：中文按字数，英文按词数 */
+/** 没有旁白时一句话大概要读多久：中文、日文按字数（汉字和假名），英文按词数 */
 function readSeconds(text) {
   const words = text.trim().split(/\s+/).length;
-  const cjk = (text.match(/[\u3400-\u9fff]/g) || []).length;
+  const cjk = (text.match(/[\u3040-\u30ff\u3400-\u9fff]/g) || []).length;
   return cjk > 0 ? cjk / 5.5 + 2 : words / 2.7 + 2;
 }
 
 /** 时间线：每一段从第几秒开始、多长，一共多长。有旁白时每段的长度跟着旁白走 */
 export function storyPlan(lang = getLang()) {
-  const vo = VOICE_SECONDS[lang] ?? null;
+  const vo = VOICE_SECONDS[voiceLang(lang)] ?? null;
   const durs = [];
   for (let i = 0; i < STORY_STEPS; i++) {
     const need = vo ? LEAD + vo[i] + TAIL : readSeconds(t(`story.${i + 1}`));

@@ -1,7 +1,7 @@
 // 全局常量（GDD §2、§3）。2026-12-06 起改成实时玩法：没有"过境"了，时间一直流动。
 // 数值大多仍按"每周期"来写：一个周期 = 旧版一次过境的量，这样旧的平衡数据可以沿用。
 export const CONFIG = {
-  title: { en: 'Uplift Intern', zh: '银河援助局实习生' },
+  title: { en: 'Uplift Intern', zh: '银河援助局实习生', ja: '銀河援助局インターン' },
   tps: 10, // 引擎每秒走几步。固定步长，同一个种子 + 同样的操作时刻 = 同样的结果
   cycle: 50, // 一个周期有多少秒
   genSeconds: 2.5, // 界面上的"一代人"是多少秒
@@ -32,8 +32,8 @@ export const CONFIG = {
 
 // 科技增长修正（GDD §3.3）。条件区间为闭区间。
 export const TECH_MODS = [
-  { stat: 'contentment', min: 30, max: 70, delta: 10, label: { en: 'stable society', zh: '社会稳定' } },
-  { stat: 'contentment', min: 81, delta: -15, label: { en: 'too comfortable', zh: '太安逸' } },
-  { stat: 'contentment', max: 19, delta: -10, label: { en: 'social chaos', zh: '社会混乱' } },
-  { stat: 'aggression', min: 71, delta: 5, label: { en: 'war drives invention', zh: '战争推动科技' } },
+  { stat: 'contentment', min: 30, max: 70, delta: 10, label: { en: 'stable society', zh: '社会稳定', ja: '安定した社会' } },
+  { stat: 'contentment', min: 81, delta: -15, label: { en: 'too comfortable', zh: '太安逸', ja: '快適すぎる' } },
+  { stat: 'contentment', max: 19, delta: -10, label: { en: 'social chaos', zh: '社会混乱', ja: '社会の混乱' } },
+  { stat: 'aggression', min: 71, delta: 5, label: { en: 'war drives invention', zh: '战争推动科技', ja: '戦争が発明を進める' } },
 ];

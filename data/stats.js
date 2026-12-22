@@ -3,19 +3,19 @@ export const STATS = [
   {
     id: 'contentment',
     init: 50,
-    name: { en: 'Contentment', zh: '满足' },
+    name: { en: 'Contentment', zh: '满足', ja: '満足' },
     drift: { toward: 50, amount: 5 },
   },
   {
     id: 'faith',
     init: 30,
-    name: { en: 'Faith', zh: '信仰' },
+    name: { en: 'Faith', zh: '信仰', ja: '信仰' },
     drift: { delta: -5 },
   },
   {
     id: 'aggression',
     init: 40,
-    name: { en: 'Aggression', zh: '好斗' },
+    name: { en: 'Aggression', zh: '好斗', ja: '闘争心' },
     drift: { delta: 2, minEra: 3 },
   },
 ];

@@ -11,50 +11,55 @@ export const COMBOS = [
     id: 'cooking',
     when: { items: ['ember', 'pot'], allInterp: 'tool' },
     deltas: { contentment: 10, tech: 15 },
-    name: { en: 'The Cooking Revolution', zh: '烹饪革命' },
+    name: { en: 'The Cooking Revolution', zh: '烹饪革命', ja: '料理革命' },
     text: {
       en: 'Someone put the hollow stone on the sky-ember. Food is now soft, hot, and discussed at length.',
       zh: '有人把空心石头架在了天火上。食物从此又软又热，还成了大家最爱聊的话题。',
+      ja: '誰かが空ろな石を天の火にかけた。食べ物は柔らかく、熱くなり、延々と語られるようになった。',
     },
   },
   {
     id: 'cart',
     when: { items: ['wheel', 'rope'], allInterp: 'tool' },
     deltas: { tech: 20 },
-    name: { en: 'The First Cart', zh: '第一辆车' },
+    name: { en: 'The First Cart', zh: '第一辆车', ja: '最初の荷車' },
     text: {
       en: 'Round stone, sky-vine, a plank, a reluctant ox. Things can now be somewhere else by evening.',
       zh: '圆石，天藤，一块木板，一头不情愿的牛。东西现在可以在天黑前到达别的地方了。',
+      ja: '丸石、天のつる、板が一枚、気乗りしない牛が一頭。物は、日暮れまでに別の場所へ行けるようになった。',
     },
   },
   {
     id: 'library',
     when: { items: ['alphabet', 'press'], allInterp: 'tool' },
     deltas: { tech: 25, aggression: -10 },
-    name: { en: 'The Great Library', zh: '大图书馆' },
+    name: { en: 'The Great Library', zh: '大图书馆', ja: '大図書館' },
     text: {
       en: 'Marks plus the copying machine: a building full of arguments nobody has to shout.',
       zh: '记号加上抄写机器：一座装满争论的大房子，而且谁也不用喊。',
+      ja: 'しるしと写しの機械が合わさった。誰も怒鳴らなくていい議論で、建物がひとつ埋まった。',
     },
   },
   {
     id: 'star_church',
     when: { items: ['telescope'], allInterp: 'relic', minStat: { faith: 61 } },
     deltas: { faith: 15 },
-    name: { en: 'Church of the Long Eye', zh: '观星教会' },
+    name: { en: 'Church of the Long Eye', zh: '观星教会', ja: '長い目の教会' },
     text: {
       en: 'They have started looking for you, nightly, in shifts, with a rota.',
       zh: '他们开始找你了。每天晚上，轮班，还排了值日表。',
+      ja: '彼らはあなたを探し始めた。毎晩、交代制で、当番表まで作って。',
     },
   },
   {
     id: 'arms_race',
     when: { items: ['gunpowder'], minInterpCount: { interp: 'weapon', n: 2 } },
     deltas: { aggression: 20 },
-    name: { en: 'Arms Race', zh: '军备竞赛' },
+    name: { en: 'Arms Race', zh: '军备竞赛', ja: '軍拡競争' },
     text: {
       en: 'Thunder-dust met everything else they already hit each other with. Budgets have been approved.',
       zh: '雷尘遇上了他们原本就用来互殴的一切。预算批下来了。',
+      ja: '雷の粉が、もともと殴り合いに使っていたあらゆる物と出会った。予算は承認された。',
     },
   },
   {
@@ -62,10 +67,11 @@ export const COMBOS = [
     when: { items: ['duck', 'microwave'], allInterp: 'relic' },
     deltas: { contentment: -15 },
     randomSign: { faith: 12 },
-    name: { en: 'The Duck–Oven Schism', zh: '鸭神与烤箱之争' },
+    name: { en: 'The Duck–Oven Schism', zh: '鸭神与烤箱之争', ja: 'アヒルとレンジの大分裂' },
     text: {
       en: 'The Yellow One floats. The Box of Waiting hums. Only one can be the true god. Families are not speaking.',
       zh: '黄神会浮，等待之箱会嗡嗡响。真神只能有一个。很多家庭已经不说话了。',
+      ja: '黄色きお方は浮かぶ。待ちの箱はうなる。真の神はどちらかひとつ。口をきかなくなった家族もいる。',
     },
   },
   {
@@ -73,10 +79,11 @@ export const COMBOS = [
     when: { items: ['radio', 'smartphone'], allRediscovered: true },
     deltas: {},
     setEra: 8,
-    name: { en: 'Early Contact', zh: '提前接触' },
+    name: { en: 'Early Contact', zh: '提前接触', ja: '早すぎた接触' },
     text: {
       en: 'They opened both. They compared the insides. Then, very carefully, they built a third one and switched it on.',
       zh: '他们把两样东西都拆开，对比了里面的构造，然后小心翼翼地造出第三台，按下了开关。',
+      ja: '彼らは両方を開けた。中身を見比べた。それから、とても慎重に三つ目を組み立て、スイッチを入れた。',
     },
   },
 ];

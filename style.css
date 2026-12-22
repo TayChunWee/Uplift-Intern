@@ -20,6 +20,18 @@
     -apple-system, sans-serif;
 }
 
+/* 日文：换成日文字体。上面那串里的微软雅黑也有假名，但那是中文字体，汉字的写法和日本的不一样 */
+:root:lang(ja) {
+  --font: 'Segoe UI', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+    'Noto Sans CJK JP', system-ui, -apple-system, sans-serif;
+}
+
+/* 日文换行：尽量在词和词之间断开，不把一个词从中间劈开（"たぶ／ん"）。浏览器不认识这一条时照旧逐字换行 */
+:root:lang(ja) body {
+  word-break: auto-phrase;
+  line-break: strict;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -2246,7 +2258,8 @@ body.dragging-item * {
   text-shadow: 0 5px 0 var(--coral), 0 10px 22px rgba(0, 0, 0, 0.45);
 }
 
-.title-name:lang(zh-CN) {
+.title-name:lang(zh-CN),
+.title-name:lang(ja) {
   font-size: clamp(38px, 4.8vw, 66px);
   line-height: 1.15;
 }
