@@ -884,11 +884,11 @@ AI 加了两种基础形状：**圆角方块**（四条竖棱是圆的，顶边�
   /src  main.js · state.js · resolve.js（结算） · interpret.js · events.js · ui/*.js · i18n.js · rng.js
         ui/planet/ index.js（场景和镜头） · sim.js（球面上的村落和居民行为） · fauna.js（动物） · fx.js（神迹和观察的演出） · models.js（3D 模型） · glkit.js（WebGL 和数学工具）
   /data items.js · traits.js · figures.js · miracles.js · events.js · combos.js · endings.js · samples.js（采集和解锁配方）
-  /locales en.json · zh.json   （UI 字符串）
+  /locales en.json · zh.json · ja.json   （UI 字符串）
   /tools sim.js               （Node 无界面批量模拟）
          serve.py             （本地预览服务器，禁用缓存）
   ```
-- **双语**：内容数据里的文本字段统一写成 `{ en: "...", zh: "..." }`；UI 字符串放在 locales 里。默认语言跟随 `navigator.language`，可以随时切换，存进 localStorage。
+- **双语**（2026-12-22 作者要求加了日文，现在是三种）：内容数据里的文本字段统一写成 `{ en: "...", zh: "...", ja: "..." }`；UI 字符串放在 locales 里。日文版的开场故事放英文旁白、配日文字幕（作者决定）。默认语言跟随 `navigator.language`，可以随时切换，存进 localStorage。
 - **种子随机**：每局用一个种子（比如 mulberry32），结算界面显示种子。方便复现 bug，也方便玩家分享。
 - **调试模式** `?debug=1`：显示隐藏性格和解读概率，可以直接编辑数值、自动打一个周期或打到结局。控制台里 `ui.run(秒数)` 可以把游戏直接往前推。
 - （2026-12-11 已砍掉，见第 2.3 节；平衡改用浏览器控制台里的自动对局）**平衡模拟** `node tools/sim.js`：用几种策略（随机、全投高科技、只用神迹、平衡）各跑 1000 局，统计结局分布。目标是随机策略的成功率低于 15%，平衡策略在 50–70%。

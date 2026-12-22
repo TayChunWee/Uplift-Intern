@@ -82,7 +82,7 @@ Ranked from 5 ratings. Sources: the [results page](https://itch.io/jam/honest-ai
 | `1` / `2` | Normal speed / double speed |
 | Hover over anything in the cargo bay | Details |
 
-Desktop browsers with a mouse. English and 简体中文; language and volume are under Settings.
+Desktop browsers with a mouse. English, 简体中文 and 日本語; language and volume are under Settings.
 
 ## Run it locally
 
@@ -105,7 +105,7 @@ Plain HTML, CSS and JavaScript as ES modules. No engine, no framework, no third-
 - **A WebGL renderer written by hand.** The planet is true 3D. Every model (villagers, animals, trees, rocks, buildings, all 24 items) is low-poly geometry generated in code; there are no model or texture files.
 - **A deterministic engine.** The simulation advances in fixed steps and takes all its randomness from one seeded generator kept in the game state, so a seed replays a run exactly. The engine never touches the DOM, which is how the balance was tested: bots played hundreds of seeded runs to compare strategies.
 - **The picture never decides anything.** The planet layer only reads the game state. What you see is a performance of what the engine already resolved.
-- **Two languages throughout.** Every piece of content is written as `{ en, zh }`.
+- **Three languages throughout.** Every piece of content is written as `{ en, zh, ja }`.
 - **Sound that survives a missing file.** Most effects are short recordings, but each one has a synthesized stand-in written in WebAudio, and the music falls back to a generated drone.
 
 ```
@@ -114,7 +114,7 @@ src/                    the engine: state, resolution, interpretation, seeded RN
 src/ui/                 the interface: main loop, HUD, cargo bay, phone, opening film, credits, audio
 src/ui/planet/          the WebGL renderer, the procedural models, the villagers' behaviour
 data/                   content: items, interpretations, combos, endings, eras, credits
-locales/                interface strings, English and Chinese
+locales/                interface strings: English, Chinese, Japanese
 assets/                 the only media files: opening film and narration, 7 music tracks, 19 sound effects
 tools/                  local server, itch.io packaging, the audio and video pipelines
 itch/                   everything on the itch.io page, and the scripts that captured it
@@ -129,7 +129,7 @@ This is an Honest AI Jam entry, so here it is plainly. The author is **ovob**; t
 | Direction, design decisions, play-testing | ovob | Set the design, played every build, said what was wrong, decided what to change and what to cut |
 | Code | Claude | All of it. The author did not write or edit any code |
 | 3D models, icons, interface | Claude | All written as code. The author chose the direction; Claude designed the shapes |
-| In-game text | Claude drafted, ovob chose and corrected | English and Chinese |
+| In-game text | Claude drafted, ovob chose and corrected | English and Chinese. Japanese was added after the jam: translated by Claude, not yet checked by a native speaker |
 | Opening film | Seedance 2.0 (AI video) | Asked for by the author after rejecting Claude's code-drawn version. Claude wrote the prompts, using real screenshots as reference |
 | Narration | Seed Audio 1.5 (AI voice) | Claude wrote the lines; the author picked the two voices by ear |
 | Music | Seven human composers | Existing CC0 tracks, picked by ear by the author |
@@ -191,8 +191,8 @@ The full record is in the repository:
 
 ## Status
 
-- The build on itch.io is the one uploaded before the jam deadline (13 December 2026, 20:00 CET). In this repository it is the tag [`jam-build`](https://github.com/TayChunWee/Uplift-Intern/tree/jam-build).
-- Voting ended on 20 December 2026. `main` has moved on since the jam build (the village name tags are now clickable); that change is not on itch.io yet.
+- The build judged in the jam is the one uploaded before the deadline (13 December 2026, 20:00 CET). In this repository it is the tag [`jam-build`](https://github.com/TayChunWee/Uplift-Intern/tree/jam-build).
+- Voting ended on 20 December 2026. `main` has moved on since the jam build (the village name tags are clickable, and there is a Japanese translation); itch.io has had that newer build since 22 December 2026.
 - Known gaps: no touch support, and progress is not saved between sessions.
 
 ## Licence
