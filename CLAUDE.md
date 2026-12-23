@@ -20,10 +20,10 @@
 - 引擎代码（`src/state.js`、`src/resolve.js`、`src/interpret.js`、`src/rng.js`）不能碰 DOM，也不能依赖 i18n，要保证以后能在 Node 里跑 `tools/sim.js`。
 - 所有随机数都走 `src/rng.js`，并且使用存放在 state 里的种子状态，这样同一个种子可以完整复现。
 - 不要用 emoji 做图标。
-- 本地预览：双击项目根目录的 `play.bat`（或带调试面板的 `play-debug.bat`）；也可以运行 `python tools/serve.py`，然后打开 `http://localhost:8123/?debug=1`。不要用 `python -m http.server`，浏览器会缓存旧文件。
+- 本地预览：双击项目根目录的 `play.bat`（或带调试面板的 `play-debug.bat`）；也可以运行 `python tools/serve.py`，然后打开 `http://127.0.0.1:8123/?debug=1`（写 `localhost` 在这台机器上会先试 IPv6，每个请求慢约两秒）。不要用 `python -m http.server`，浏览器会缓存旧文件。
 - 作者平时用网页版试玩（Claude Artifact，slug `e0d58451-de68-45cc-b469-b64bc72e9c8f`）。这个页面在 2026-12-05 被设成了**公开链接**，**作者 2026-12-11 决定：以后每一轮改动做完并验证后，直接更新到网页版，不用再问**（投票期间除外，见下面的规则）。发布用 `publish_files`（先用 `get_artifact` 取当前版本号和分享状态，用 `list_files` 比对后只传改过的文件，发布后再核对一遍校验值）。只发布 `index.html`、`style.css`、`src/`、`data/`、`locales/`、`assets/`，不要发布文档。托管页面传不进地址参数，调试面板用地址末尾的 `#debug` 打开。
 - 设计以 GDD 第 5.1 节为准：物品要投到具体的村落；每个村落有一种隐藏的人种，长相随时代显现。界面和文案里不能直接说出"长相 = 性格"。
-- 平衡用的自动对局可以在浏览器控制台里直接 `import('/src/state.js')`、`import('/src/autoplay.js')` 来跑（机器上没有 Node）。`autoPlayToEnd(state, rng, 'careful')` 是会看数值的打法，`'random'` 是乱按。
+- 平衡用的自动对局可以在浏览器控制台里直接 `import('/src/state.js')`、`import('/src/autoplay.js')` 来跑；这台机器装了 Node，引擎模块也可以直接在 Node 里 import 跑批量对局。`autoPlayToEnd(state, rng, 'careful')` 是会看数值的打法，`'random'` 是乱按。改规则之后要和基准比：200 个种子里 `careful` 失败约 72–74 局、评 S 约 48–51 局，`random` 全部失败（2026-12-24 的数字）。
 - 视觉方向（GDD 第 11.1、11.2 节）：小星球是主角，扁平卡通配色，界面是浮在四周的半透明圆角小块。不要做回"深色面板 + 等宽字体"的控制台风格，作者认为那样 AI 味太重。
 - 星球是真 3D（GDD 第 11.2 节）：手写 WebGL，低多边形模型全部由代码生成，不引入 three.js 之类的第三方库。可以任意方向拖动旋转、滚轮缩放。星空背景仍是 Canvas 2D。
 - 星球表现层在 `src/ui/planet/`（`glkit.js` 渲染和数学工具、`sim.js` 球面上的村落和居民行为、`fauna.js` 动物、`fx.js` 神迹和观察的演出、`models.js` 建筑 / 物品 / 居民模型、`index.js` 场景和镜头），只读取游戏状态，不能影响结算。
@@ -68,6 +68,7 @@
 - 作者 2026-12-12："乱玩容易失败本来就是应该的，不应该做成随随便便都能通关"。调平衡时不要把"随手乱按的人更容易失败"当成要消除的副作用，也不要为此把规则调软。
 - 上司进危机区时说的话在 `vrell.crisis.{数值}.{low|high}`，警告区的在 `vrell.warn.…`，两套不要写成同一句（以前危机时把警告原样又说了一遍）。写上司的台词时记住：这是实习生第一次独立任务，上司在援助局总部，不在飞船上。
 - 失败时的英文语音用浏览器自带的朗读（`audio.speak`），句子在 `data/excuses.js`，第 1 句是作者的原话。结局前的信号回应在 `review.js` 的 `renderSignal`。
+- 2026-12-23～24 赛后排查的规则和界面改动写在 GDD 第 11.18 节（作者的话："全部都给我修了"，具体做法是 AI 定的）：评 S 要送过至少 `CONFIG.sBreadth`（8）种礼物；第一局的物品、神迹和开局简报分批出现（`ui.firstGame`，`cargo.js` 的 `.later` / `.folded`，`app.js` 的 `INTRO_FIRST`），引导的第一件是火种；台词由 `src/ui/lines.js` 按时代和次数挑，加物品时 `items.js` 里的 `lines` / `more` / `early` / `again` 都要看一遍；三条情绪数值的涨跌用中性色，只有科技用红绿，不要改回去。
 - 作者 2026-12-11 决定：一局约十分钟不缩短，新手容易失败也不放宽。不要再提议改这两点，除非作者问起。
 - 滚轮缩放以鼠标为中心（GDD 第 11.9 节，作者 2026-12-12 要求）：鼠标指着的那一点在缩放过程中留在鼠标底下（`index.js` 的 `holdZoomAnchor`）。不要改回对着画面中心缩放。星球半径是 160（`sim.js` 的 `PLANET_R`），在控制台里用 `project(p, 高度)` 时别填错。
 - 时间流速只有暂停、1×、2× 三档（作者 2026-12-12 决定去掉 3×），快捷键是空格、1、2（作者要求"不要只依靠鼠标点击"）。不要加回 3×。

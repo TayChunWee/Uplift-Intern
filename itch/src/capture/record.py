@@ -1,23 +1,17 @@
 import time, json, math, base64, sys
 from shotlib import *
 
-ITEM = sys.argv[1] if len(sys.argv) > 1 else 'duck'
-CLIP = (335, 56, 640, 400)
+# usage: python record.py [item ...]   (writes gif/f000.png ... ; the first item that will be misread is dropped)
+CLIP = (335, 56, 640, 500)  # tall enough for the ground camera, bottom right
+CAM = (700, 360)              # right of and below this is where the ground camera opens: do not drop there
 c = start('PZSG-3RB4', 1320, 760, 1)
-autostep(c, 4)
+VI, ITEM = pick_reading(c, sys.argv[1:] or ['compass', 'telescope', 'clock', 'flute', 'duck'])
 s = st(c); print('era', s['era'], 'sec', s['sec'], 'energy', round(s['energy'], 2))
 time.sleep(2.5)
 key(c, 'Space', ' ', 32)
-# drop on the village that has been given the least, so the favouritism warning does not show
-c.call('Runtime.evaluate', expression="(async () => { window.__S = await import('/src/state.js'); return 1; })()", awaitPromise=True)
-counts = json.loads(c.ev("JSON.stringify((s => { const n = window.__S.giftCounts(s); return s.villages.map((v, i) => window.__S.isVillageFounded(s, i) ? n[i] : null); })(window.ui.state()))"))
-VI = min((i for i, n in enumerate(counts) if n is not None), key=lambda i: counts[i])
-print('gifts', counts, 'village', VI)
 print('aim', aim(c, VI, 655, 290, 2.3))
 key(c, 'Digit1', '1', 49)
-for ITEM in sys.argv[1:] or ['duck']:
-    t = tile(c, ITEM)
-    if 'off' not in t[2] and 'locked' not in t[2] and t[3]: break
+t = tile(c, ITEM)
 print(ITEM, t)
 assert 'off' not in t[2] and 'locked' not in t[2] and t[3], t
 p = proj(c, VI)
@@ -30,6 +24,8 @@ for rad in (70, 100, 45, 130):
         a = k * math.pi / 5 + 0.3
         x, y = p[0] + rad * math.cos(a), p[1] + 30 + rad * math.sin(a) * 0.7
         if not (CLIP[0] + 60 < x < CLIP[0] + CLIP[2] - 60 and CLIP[1] + 170 < y < CLIP[1] + CLIP[3] - 40):
+            continue
+        if x > CAM[0] and y > CAM[1]:
             continue
         c.mouse('mouseMoved', x, y, 'left', 1)
         time.sleep(0.2)

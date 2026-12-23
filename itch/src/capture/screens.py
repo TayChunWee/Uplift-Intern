@@ -1,12 +1,14 @@
 # Retakes the itch page screenshots from the running game (real captures, English UI, 1920x1080).
 # Needs the local server on 8123 and a headless Chrome on 9333 (see cdp.py).
 # usage: python screens.py <out dir> [which ...]     which: title story briefing play town review halted
+# The 'play' shots wait for a moment when one of ITEMS (env, comma separated) will be misread; see pick_reading.
 import sys, os, json, time, math
 from shotlib import *
 
 OUT = sys.argv[1]
 WHICH = sys.argv[2:] or ['title', 'story', 'briefing', 'play', 'town', 'review', 'halted']
-SEED = 'PZSG-3RB4'
+SEED = os.environ.get('SEED') or 'PZSG-3RB4'
+ITEMS = (os.environ.get('ITEMS') or 'compass,telescope,clock,flute,duck').split(',')
 os.makedirs(OUT, exist_ok=True)
 c = CDP()
 c.size(1440, 810, 4 / 3)
@@ -63,18 +65,12 @@ if 'briefing' in WHICH:
 
 if 'play' in WHICH:
     fresh(); into_game()
-    autostep(c, 4)
+    vi, item = pick_reading(c, ITEMS)
     time.sleep(2.5)
     key(c, 'Space', ' ', 32)
-    # the village that has been given the least, so the drop is an ordinary one
-    counts = json.loads(c.ev("JSON.stringify((s => { const n = window.__S.giftCounts(s); return s.villages.map((v, i) => window.__S.isVillageFounded(s, i) ? (Array.isArray(n) ? n[i] : n[v.id] ?? n[i]) : null); })(window.game))"))
-    vi = min((i for i, n in enumerate(counts) if n is not None), key=lambda i: counts[i])
-    print('  gifts', counts, 'village', vi)
     print('  aim', aim(c, vi, 640, 400, 2.3))
     key(c, 'Digit1', '1', 49)
-    for item in ('duck', 'compass', 'flute', 'wheel', 'pot', 'rope', 'ember'):
-        t = tile(c, item)
-        if t and 'off' not in t[2] and 'locked' not in t[2] and t[3]: break
+    t = tile(c, item)
     print('  item', item, t)
     p = proj(c, vi)
     c.mouse('mouseMoved', t[0], t[1]); c.mouse('mousePressed', t[0], t[1], 'left', 1, 1)

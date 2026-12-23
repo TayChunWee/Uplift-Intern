@@ -5,7 +5,7 @@ PORT = 9333
 
 
 class CDP:
-    def __init__(self, port=PORT, match='localhost:8123'):
+    def __init__(self, port=PORT, match='127.0.0.1:8123'):
         tabs = json.load(urllib.request.urlopen('http://127.0.0.1:%d/json' % port))
         pages = [t for t in tabs if t.get('type') == 'page']
         page = next((t for t in pages if match in t.get('url', '')), pages[0])

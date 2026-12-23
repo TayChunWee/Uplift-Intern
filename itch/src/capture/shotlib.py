@@ -1,7 +1,7 @@
 import time, json
 from cdp import CDP
 
-URL = 'http://localhost:8123/?debug=1&seed=%s'
+URL = 'http://127.0.0.1:8123/?debug=1&seed=%s'
 HIDE = ".tb-debug, .debug, .debug-panel, [class^=debug] { display: none !important; }"
 
 def start(seed='PZSG-3RB4', w=1440, h=810, scale=4/3):
@@ -69,3 +69,30 @@ def tile(c, id):
 
 def blocked(c):
     return c.ev("document.body.innerText.includes(\"Can't drop here\")")
+
+def readings(c):
+    """What each village would make of each item that can be dropped now: [[village, item, reading, gifts so far]].
+    Drops them on a copy of the state, so the running game is not touched."""
+    c.call('Runtime.evaluate', expression="(async () => { window.__S = await import('/src/state.js'); window.__E = await import('/src/resolve.js'); window.__I = (await import('/data/items.js')).ITEMS; return 1; })()", awaitPromise=True)
+    return json.loads(c.ev("""JSON.stringify((g => { const out = [], n = window.__S.giftCounts(g);
+        for (const v of window.__S.foundedVillages(g)) for (const it of window.__I) {
+          if (!window.__S.canDropItem(g, it.id)) continue;
+          const k = structuredClone(g); window.__S.dropItem(k, it.id, v.id);
+          for (let i = 0; i < 25; i++) window.__E.stepGame(k);
+          const m = k.log.slice(g.log.length).map(e => JSON.stringify(e).match(/"(tool|toy|weapon|relic)"/)).find(Boolean);
+          out.push([v.id, it.id, m && m[1], n[v.id]]);
+        } return out; })(window.ui.state()))"""))
+
+def pick_reading(c, items, want=('relic', 'toy', 'weapon'), max_steps=8):
+    """Steps the autoplayer until one of `items` would be read as one of `want` by a village that has not had many gifts."""
+    for _ in range(max_steps):
+        autostep(c, 1)
+        if st(c)['era'] < 2: continue
+        rows = readings(c)
+        least = min(r[3] for r in rows) if rows else 0
+        ok = [r for r in rows if r[1] in items and r[2] in want and r[3] <= least + 1]
+        if ok:
+            r = min(ok, key=lambda r: (want.index(r[2]), items.index(r[1])))
+            print('  reading', r, 'era', st(c)['era'], 'energy', round(st(c)['energy'], 1))
+            return r[0], r[1]
+    raise SystemExit('no such reading for this seed')

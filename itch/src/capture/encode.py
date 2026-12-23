@@ -4,11 +4,12 @@ OUT = sys.argv[1]
 skip = int(sys.argv[2]) if len(sys.argv) > 2 else 1
 meta = json.load(open('gif/times.json'))
 import urllib.request
-urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9333/json/new?http://localhost:8123/itch/src/gif-encoder.html', method='PUT')).read()
+urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9333/json/new?http://127.0.0.1:8123/itch/src/gif-encoder.html', method='PUT')).read()
 time.sleep(1.5)
 c = CDP(match='gif-encoder')
 c.size(980, 620, 1)
-idx = list(range(0, meta['n'], skip))
+# optional third argument: stop after this many frames (e.g. just before the ground camera closes)
+idx = list(range(0, min(meta['n'], int(sys.argv[3]) if len(sys.argv) > 3 else meta['n']), skip))
 t0 = time.time()
 for k, i in enumerate(idx):
     b64 = base64.b64encode(open('gif/f%03d.png' % i, 'rb').read()).decode()

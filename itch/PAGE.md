@@ -14,10 +14,10 @@
 | `banner.png`（1920×600） | Edit theme 里的 Banner，页面最上面代替标题文字。如果 itch 显示得太大，换 `banner-960.png` |
 | `background.png`（1920×1080） | Edit theme 里的 Background，星空底图，设成平铺 |
 | `embed-bg.png`（1280×720） | Edit theme 里的 Embed BG：点 Run game 之前游戏框里显示的画面（开局画面压暗） |
-| `screenshot-1-misread.png` … `screenshot-5-review.png`、`screenshot-7-story.png` | Screenshots，按编号顺序上传（2026-12-13 全部按最终界面重拍，脚本是 `src/capture/screens.py`） |
+| `screenshot-1-misread.png` … `screenshot-5-review.png`、`screenshot-7-story.png` | Screenshots（2026-12-24 除开场故事外全部按新界面重拍，脚本是 `src/capture/screens.py`；itch 上放五张，顺序是 3、7、1、4、5） |
 | `screenshot-6-halted.png`、`screenshot-8-title.png` | 备用：任务中止（F 级）、主页面。想多放就加上 |
 | `update.html` | **更新 itch 页面和参赛作品时照着做的那一页**：每一步做什么、贴什么，文字带"复制"按钮和中文对照。由 `python itch/src/build_update.py` 从 `description.html` 和 `SUBMISSION_LOGBOOK.md` 生成，同时生成 `preview.html` |
-| `drop.gif`（640×400，约 0.8 MB，10 秒循环） | 动图：把指南针投到村子旁边，被当成圣物。放在正文最上面（怎么放见第 2 节） |
+| `drop.gif`（640×500，约 0.7 MB，2026-12-24 重录，带地面镜头） | 动图：把指南针投到村子旁边，被当成圣物。放在正文最上面（怎么放见第 2 节） |
 | `description.html` | 页面正文。在 Description 编辑框里点 `<>`（HTML 模式）整段粘贴 |
 | `preview.html` | 本地预览：双击打开，看横幅、配色、正文、截图放在一起的样子。**它是仿的，不是 itch 本身** |
 | `src/` | 封面、横幅、背景的源文件（HTML），想改字或构图改这里再重新截图。`src/gif-encoder.html` 是 AI 写的动图编码器，`src/capture/` 是截图和录动图用的脚本（要先开本地服务器和一个不显示窗口的 Chrome，路径按自己的机器改） |
@@ -196,7 +196,9 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
 >
-> **2026-12-24：itch 上现在欠一次上传。** 赛后全面排查的修改（提交 `bb0177d`）已发布到网页版（版本 `1798041338-cf7f`，和本地逐个一致），`uplift-intern-web.zip` 已重新生成（96 个文件）。**要作者做的**：在 itch 的 Edit game 页传上新的 `uplift-intern-web.zip`，勾上 "This file will be played in the browser"，保存；旧文件先别删，新版在页面上能玩了再删。传完告诉 AI 核对。页面文字和截图这次没有改。
+> **2026-12-24 02:35：新包作者已传到 itch**（upload id 21816903，AI 核对：96 个文件里 95 个逐字节一致，`index.html` 只多了 itch 自己插的一行脚本）。截图、动图、嵌入背景已在本地重做，devlog 草稿在 `devlog-review-pass.md`；换到 itch 上的进度见 LOGBOOK 同一天的条目。
+>
+> **2026-12-24：itch 上现在欠一次上传。**（已传，见上一条。） 赛后全面排查的修改（提交 `bb0177d`）已发布到网页版（版本 `1798041338-cf7f`，和本地逐个一致），`uplift-intern-web.zip` 已重新生成（96 个文件）。**要作者做的**：在 itch 的 Edit game 页传上新的 `uplift-intern-web.zip`，勾上 "This file will be played in the browser"，保存；旧文件先别删，新版在页面上能玩了再删。传完告诉 AI 核对。页面文字和截图这次没有改。
 >
 > **2026-12-22（晚）：页面说明加了中文和日文的游戏介绍**（作者指出"玩家可能看到全是英文就划走了"）。最上面、作者的 "Playtest…" 一段后面有两行引导语（中文一句、日文一句），英文的 Controls 后面是"中文介绍"和"日本語の紹介"两整段（介绍、玩法、操作），再往下才是 Honest AI Jam 和 Logbook。中日文是 AI 照英文说明写的，用词和游戏里一致；日文没有请母语者看过，日文那一段里照实写了。本地 `itch/description.html` 已同步。在编辑器里用脚本插标题时，颜色要连同 `data-redactor-span`、`data-redactor-style-cache` 两个属性一起加，不然编辑器一同步就把颜色去掉。
 >
