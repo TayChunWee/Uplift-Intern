@@ -703,6 +703,8 @@ void main() {
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true });
   if (!gl) return null;
+  let loc; // 着色器里各个变量的位置
+  const made = []; // makeBuffer 建过的缓冲区：显卡上下文恢复后要一个个重建
 
   const compile = (type, src) => {
     const sh = gl.createShader(type);
@@ -711,34 +713,62 @@ export function createRenderer(canvas) {
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
     return sh;
   };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  gl.useProgram(prog);
+  /** 编译着色器、设好固定状态。开场调一次，显卡上下文恢复后再调一次 */
+  function setup() {
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
 
-  const loc = {
-    aPos: gl.getAttribLocation(prog, 'aPos'),
-    aNor: gl.getAttribLocation(prog, 'aNor'),
-    aCol: gl.getAttribLocation(prog, 'aCol'),
-    uProj: gl.getUniformLocation(prog, 'uProj'),
-    uRot: gl.getUniformLocation(prog, 'uRot'),
-    uShift: gl.getUniformLocation(prog, 'uShift'),
-    uOff: gl.getUniformLocation(prog, 'uOff'),
-    uLight: gl.getUniformLocation(prog, 'uLight'),
-    uTint: gl.getUniformLocation(prog, 'uTint'),
-  };
-  gl.enableVertexAttribArray(loc.aPos);
-  gl.enableVertexAttribArray(loc.aNor);
-  gl.enableVertexAttribArray(loc.aCol);
-  gl.enable(gl.DEPTH_TEST);
-  gl.depthFunc(gl.LEQUAL);
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.clearColor(0, 0, 0, 0);
+    loc = {
+      aPos: gl.getAttribLocation(prog, 'aPos'),
+      aNor: gl.getAttribLocation(prog, 'aNor'),
+      aCol: gl.getAttribLocation(prog, 'aCol'),
+      uProj: gl.getUniformLocation(prog, 'uProj'),
+      uRot: gl.getUniformLocation(prog, 'uRot'),
+      uShift: gl.getUniformLocation(prog, 'uShift'),
+      uOff: gl.getUniformLocation(prog, 'uOff'),
+      uLight: gl.getUniformLocation(prog, 'uLight'),
+      uTint: gl.getUniformLocation(prog, 'uTint'),
+    };
+    gl.enableVertexAttribArray(loc.aPos);
+    gl.enableVertexAttribArray(loc.aNor);
+    gl.enableVertexAttribArray(loc.aCol);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(0, 0, 0, 0);
+  }
+  try {
+    setup();
+  } catch (err) {
+    // 有 WebGL 但着色器建不起来：按"没有 WebGL"处理，界面上给一句说明
+    console.error(err);
+    return null;
+  }
 
   function makeBuffer() {
-    return { buf: gl.createBuffer(), count: 0, cap: 0 };
+    const b = { buf: gl.createBuffer(), count: 0, cap: 0 };
+    made.push(b);
+    return b;
+  }
+
+  /** 上下文丢失后所有显存里的东西都没了：重建着色器和空缓冲区，数据由调用方重新 upload */
+  function restore() {
+    setup();
+    for (const b of made) {
+      b.buf = gl.createBuffer();
+      b.count = 0;
+      b.cap = 0;
+    }
+  }
+
+  /** 只改缓冲区里的一小段：data 写到第 first 个顶点起的位置 */
+  function patch(b, data, first) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, first * 40, data);
   }
 
   /** 把网格数据传到显存。dynamic = 每帧都会变的网格 */
@@ -764,9 +794,19 @@ export function createRenderer(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, b.count);
   }
 
-  function begin(w, h, { proj, rot, shift, off, light, tint = [1, 1, 1] }) {
+  /** clear：给了颜色就只清左下角 w×h 这一块（画中画用），否则把整张画布清成透明 */
+  function begin(w, h, { proj, rot, shift, off, light, tint = [1, 1, 1], clear = null }) {
     gl.viewport(0, 0, w, h);
+    if (clear) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, 0, w, h);
+      gl.clearColor(clear[0], clear[1], clear[2], 1);
+    }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (clear) {
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clearColor(0, 0, 0, 0);
+    }
     gl.uniformMatrix4fv(loc.uProj, false, proj);
     gl.uniformMatrix3fv(loc.uRot, false, rot);
     gl.uniform3f(loc.uShift, shift[0], shift[1], shift[2]);
@@ -786,5 +826,5 @@ export function createRenderer(canvas) {
     }
   }
 
-  return { gl, makeBuffer, upload, draw, begin, transparent };
+  return { gl, makeBuffer, upload, patch, restore, draw, begin, transparent };
 }

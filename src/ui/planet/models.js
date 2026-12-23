@@ -34,15 +34,71 @@ const KX = {
 function door(b, x, z, w = 0.7, h = 2.2, col = K.woodD) {
   b.at(x, 0.2, z, () => b.egg(w, h, 0.22, col));
 }
-/** 朝前或朝后的圆窗，带一圈浅色窗框 */
-function win(b, x, y, z, r = 0.6, col = K.skyBlue, lit = false) {
-  const out = z >= 0 ? 0.08 : -0.08;
-  b.at(x, y, z, () => b.egg(r * 1.25, r * 1.25, 0.1, KX.frame));
-  b.at(x, y, z + out, () => b.egg(r, r, 0.12, col, 0, lit));
+/** 圆角矩形的一圈点 [x, y]，每个角三个点 */
+function roundRect(w, h, r) {
+  const pts = [];
+  for (let q = 0; q < 4; q++) {
+    const cx = (q === 0 || q === 3 ? 1 : -1) * (w / 2 - r);
+    const cy = (q < 2 ? 1 : -1) * (h / 2 - r);
+    for (let s = 0; s <= 2; s++) {
+      const a = (q + s / 2) * (PI / 2);
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  }
+  return pts;
 }
-/** 朝左或朝右的圆窗 */
+/**
+ * 一扇窗：调用时坐标系原点在墙面上、+z 朝外。玻璃是一片贴着墙的圆角薄片，窗框比它凸出一截，
+ * 所以看上去玻璃是略凹进去的。back：窗框外侧往墙里伸多深（墙是弧面时用来盖住缝），0 = 不画外侧。
+ */
+function pane(b, w, h, col, lit, back = 0.2) {
+  const t = 0.17; // 窗框宽
+  const glass = 0.03;
+  const front = 0.2;
+  const r = Math.min(w, h) * 0.3;
+  const inner = roundRect(w, h, r);
+  const outer = roundRect(w + t * 2, h + t * 2, r + t);
+  const n = inner.length;
+  b._ensure(n * 21);
+  const P = (x, y, z) => [b._wx(x, y, z), b._wy(x, y, z), b._wz(x, y, z)];
+  // ref 是法线要背离的那个点（见 Mesh._tri）
+  const tri = (p, q, s, ref, c, unlit = false) =>
+    b._tri(p[0], p[1], p[2], q[0], q[1], q[2], s[0], s[1], s[2], ref[0], ref[1], ref[2], c, unlit);
+  const behind = P(0, 0, -6);
+  const mid = P(0, 0, (front + glass) / 2);
+  const middle = P(0, 0, glass);
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = inner[i], [bx, by] = inner[(i + 1) % n];
+    const [cx, cy] = outer[i], [dx, dy] = outer[(i + 1) % n];
+    tri(middle, P(ax, ay, glass), P(bx, by, glass), behind, col, lit);
+    // 窗框正面
+    tri(P(ax, ay, front), P(cx, cy, front), P(dx, dy, front), behind, KX.frame);
+    tri(P(ax, ay, front), P(dx, dy, front), P(bx, by, front), behind, KX.frame);
+    // 内侧壁：法线朝窗心，所以参照点取在外面
+    const away = P((ax + bx) * 2, (ay + by) * 2, (front + glass) / 2);
+    tri(P(ax, ay, glass), P(bx, by, glass), P(bx, by, front), away, KX.frame);
+    tri(P(ax, ay, glass), P(bx, by, front), P(ax, ay, front), away, KX.frame);
+    if (back) {
+      tri(P(cx, cy, front), P(dx, dy, front), P(dx, dy, -back), mid, KX.frame);
+      tri(P(cx, cy, front), P(dx, dy, -back), P(cx, cy, -back), mid, KX.frame);
+    }
+  }
+}
+/** 在墙面 (x, y, z) 上开一扇朝 turn 方向的窗（绕 y 轴：0 朝前，PI 朝后，±PI/2 朝两侧） */
+function windowAt(b, x, y, z, turn, w, h, col, lit, back) {
+  b.push();
+  b.translate(x, y, z);
+  b.rotY(turn);
+  pane(b, w, h, col, lit, back);
+  b.pop();
+}
+/** 朝前或朝后的窗 */
+function win(b, x, y, z, r = 0.6, col = K.skyBlue, lit = false) {
+  windowAt(b, x, y, z, z >= 0 ? 0 : PI, r * 1.8, r * 2.1, col, lit);
+}
+/** 朝左或朝右的窗 */
 function winSide(b, x, y, z, r = 0.6, col = K.skyBlue, lit = false) {
-  b.at(x, y, z, () => b.egg(0.12, r, r, col, 0, lit));
+  windowAt(b, x, y, z, x >= 0 ? PI / 2 : -PI / 2, r * 1.8, r * 2.1, col, lit);
 }
 /** 烟囱：一根圆管加一圈帽檐 */
 function chimney(b, x, y0, y1, z, r = 0.55, col = K.stone, capCol = K.stoneD) {
@@ -94,7 +150,7 @@ const BUILD = {
     coneRoof(b, 2.9, 4.5, 3.8, v < 0.5 ? K.thatch : K.straw, v < 0.5 ? KX.thatchD : KX.strawL);
     b.at(0, 6.7, 0, () => b.egg(0.45, 0.45, 0.45, K.woodD));
     door(b, 0, 3.25, 0.75, 2.2);
-    winSide(b, 3.35, 1.7, 0.2, 0.5, K.dark);
+    winSide(b, 3.42, 1.7, 0.2, 0.5, K.dark);
     // 门口的陶罐
     b.at(1.9, 0, 3.4, () => b.lathe([[0.35, 0.2], [0.6, 0.7], [0.4, 1.2], [0.5, 1.4]], 7, K.brick));
   },
@@ -122,11 +178,12 @@ const BUILD = {
     for (let y = 2.9; y + 1.2 < h; y += 2.4, row++) {
       for (const x of [-1.4, 1.4]) {
         const lit = (Math.floor(v * 97) + row * 3 + (x > 0 ? 1 : 0)) % 3 !== 0;
-        b.at(x, y, 2.7, () => b.egg(0.62, 0.78, 0.14, lit ? K.lit : K.skyBlue, 0, lit));
-        b.at(x, y, -2.7, () => b.egg(0.62, 0.78, 0.14, lit ? K.skyBlue : K.lit, 0, !lit));
+        // 楼房窗户多，窗框外侧壁省掉（墙是平的，看不出来）
+        windowAt(b, x, y, 2.7, 0, 0.96, 1.24, lit ? K.lit : K.skyBlue, lit, 0);
+        windowAt(b, x, y, -2.7, PI, 0.96, 1.24, lit ? K.skyBlue : K.lit, !lit, 0);
       }
-      winSide(b, 2.8, y, 0, 0.72);
-      winSide(b, -2.8, y, 0, 0.72);
+      windowAt(b, 2.8, y, 0, PI / 2, 1.1, 1.24, K.skyBlue, false, 0);
+      windowAt(b, -2.8, y, 0, -PI / 2, 1.1, 1.24, K.skyBlue, false, 0);
     }
     door(b, 0, 2.7, 0.75, 2.3);
     b.at(0, 2.55, 2.95, () => b.egg(1.5, 0.3, 0.6, pickV(ROOFS, (v * 5.1) % 1))); // 门上的雨棚
@@ -211,7 +268,7 @@ const BUILD = {
     b.lathe([[2.35, 0], [2.0, 4.5], [1.65, 8.8], [1.8, 9.1]], 10, [K.cream, K.cream, K.cream, K.tan], false);
     b.lathe([[2.05, 8.95], [1.75, 10.2], [0.95, 11.1], [0, 11.4]], 10, K.red, false);
     door(b, 0, 2.3, 0.7, 2.2, K.wood);
-    win(b, 0, 5.2, 2.0, 0.42, K.dark);
+    win(b, 0, 5.2, 1.9, 0.42, K.dark);
     b.tube(0, 8.05, 1.2, 0, 7.95, 2.25, 0.32, 0.26, 7, K.woodD);
   },
 
@@ -1062,11 +1119,6 @@ export function buildArtifact(b, art) {
     b.at(3.1, 3.5, 0, () => b.box(1.6, 1, 0.1, INTERP_COLORS[art.interp], 0.6));
     if (art.rediscovered) b.at(2.3, 5, 0, () => b.egg(0.42, 0.42, 0.42, K.gold, 0, true));
   }
-}
-
-export function buildParachute(b) {
-  b.lathe([[2.95, 5.2], [2.8, 6.1], [2.0, 7.0], [1.0, 7.5], [0, 7.65]], 10, [K.coral, K.cream, K.coral, K.cream, K.coral], false);
-  for (const [x, z] of [[2.1, 0], [-2.1, 0], [0, 2.1], [0, -2.1]]) b.tube(x, 5.4, z, 0, 2.6, 0, 0.04, 0.04, 4, K.cream);
 }
 
 // ───── 飞船 ─────

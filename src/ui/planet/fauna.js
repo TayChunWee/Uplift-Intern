@@ -162,7 +162,7 @@ export function scareProwlers(world) {
   }
 }
 
-/** 猛兽在不在（刚被赶走的那两次过境里不在） */
+/** 猛兽在不在（刚被赶走的那一阵里不在）。index.js 每秒查一次，时间一到就叫回来 */
 export function setProwlers(world, present) {
   const f = world.fauna;
   if (!f || present !== f.prowlersAway) return;
@@ -170,6 +170,7 @@ export function setProwlers(world, present) {
   for (const a of f.animals) {
     if (a.kind !== 'prowler') continue;
     if (present) {
+      if (a.backAt) continue; // 被采集带走的那只按自己的时间回来
       a.gone = false;
       a.goneAt = 0;
       a.fleeFrom = null;
@@ -201,7 +202,7 @@ export function stepFauna(world, dt) {
     // 被采集光束带走的，过一阵会有新的补上来
     if (a.backAt && f.time > a.backAt) {
       a.backAt = 0;
-      a.gone = false;
+      a.gone = a.kind === 'prowler' && f.prowlersAway; // 驱赶期间补上来的猛兽也先不露面
       a.state = 'idle';
       a.fleeFrom = null;
       a.p = spotNear(f.rng, a.home, next(f.rng) * a.range);

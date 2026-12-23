@@ -40,6 +40,11 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
 
+class Server(ThreadingHTTPServer):
+    # 页面一打开就同时要几十个文件；标准库默认只让 5 个排队，电脑一忙就被拒绝，页面整个空白
+    request_queue_size = 128
+
+
 def already_running(port):
     """端口上是否已经有服务在监听。
     Windows 上重复绑定同一个端口不会报错，所以不能靠绑定失败来判断，要先连一下试试。"""
@@ -63,7 +68,8 @@ def main():
     debug = "--debug" in args
     ports = [a for a in args if a.isdigit()]
     port = int(ports[0]) if ports else 8123
-    url = f"http://localhost:{port}/" + ("?debug=1" if debug else "")
+    # 直接用 127.0.0.1：Windows 上访问 localhost 会先试 IPv6，每个请求都要多等一下
+    url = f"http://{HOST}:{port}/" + ("?debug=1" if debug else "")
 
     if already_running(port):
         print(f"Uplift Intern is already running: {url}")
@@ -72,7 +78,7 @@ def main():
         return 0
 
     handler = partial(NoCacheHandler, directory=ROOT)
-    with ThreadingHTTPServer((HOST, port), handler) as httpd:
+    with Server((HOST, port), handler) as httpd:
         print(f"Uplift Intern: {url}")
         print("Keep this window open while you play. Close it to stop the game server.")
         if want_open:

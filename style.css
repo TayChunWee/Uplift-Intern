@@ -161,10 +161,6 @@ body {
   font-weight: 800;
 }
 
-.tb-era {
-  font-weight: 700;
-}
-
 .tb-years {
   color: var(--dim);
 }
@@ -185,11 +181,6 @@ body {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-}
-
-.tb-num {
-  color: var(--sun);
-  font-weight: 700;
 }
 
 .tb-seed {
@@ -359,13 +350,8 @@ body {
   pointer-events: none;
 }
 
-/* 过境动画期间：操作区变暗 */
-.console.busy .col.right,
-.console.busy .statsbar {
-  opacity: 0.45;
-  transition: opacity 0.2s;
-}
 
+/* 过境动画期间：操作区变暗 */
 /* ───── 过境报告 ───── */
 .chronicle {
   flex: 1;
@@ -561,17 +547,6 @@ body {
   cursor: not-allowed;
 }
 
-.tile.queued {
-  border-color: var(--sun);
-  background: rgba(255, 209, 102, 0.12);
-}
-
-.tile-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .tier {
   font-size: 11px;
   color: var(--space-1);
@@ -649,35 +624,6 @@ body {
 
 .prob.relic {
   background: var(--relic);
-}
-
-.queue {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: 13px;
-}
-
-.queue li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-}
-
-.queue .q-name {
-  font-weight: 800;
-}
-
-.queue .q-target {
-  flex: 1;
-  color: var(--dim);
-  font-size: 12px;
-}
-
-.queue .empty {
-  color: var(--dim);
-  font-size: 12px;
 }
 
 /* ───── 星球下方的数值条 ───── */
@@ -1081,17 +1027,6 @@ body {
 
 .card.detail p {
   margin: 4px 0;
-}
-
-.detail-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-}
-
-.detail-head b {
-  flex: 1;
 }
 
 .detail-power {
@@ -1729,7 +1664,7 @@ body.dragging-item * {
 }
 
 /* 引导讲到哪一步，就给对应的格子加一圈会呼吸的边 */
-[data-coach='drop'] .tile[data-kind='item'][data-id='rope'],
+[data-coach='drop'] .tile[data-kind='item'][data-id='ember'],
 [data-coach='gather'] .tile.gather,
 [data-coach='unlock'] .tile.can,
 [data-coach='stats'] .tile.miracle {
@@ -1751,7 +1686,7 @@ body.dragging-item * {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-coach='drop'] .tile[data-kind='item'][data-id='rope'],
+  [data-coach='drop'] .tile[data-kind='item'][data-id='ember'],
   [data-coach='gather'] .tile.gather,
   [data-coach='unlock'] .tile.can,
   [data-coach='stats'] .tile.miracle,
@@ -1825,7 +1760,7 @@ body.dragging-item * {
   position: absolute;
   left: 3px;
   top: 3px;
-  font-size: 9px;
+  font-size: 10px;
   padding: 0 4px;
 }
 
@@ -1847,7 +1782,7 @@ body.dragging-item * {
 .tile.icon-tile .need {
   min-width: 13px;
   height: 13px;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .tile.icon-tile.locked .tile-ico {
@@ -3548,4 +3483,357 @@ body.dragging-item * {
   margin: 16vh 0 0;
   font-size: clamp(20px, 2.2vw, 32px);
   font-weight: 800;
+}
+
+/* ───── 2026-12-23 全面排查后的修正 ───── */
+
+/* 数值涨跌：三条情绪数值不分好坏，用中性色加箭头；科技才分红绿 */
+.chip.rise,
+.chip.fall,
+.stat-pop.rise,
+.stat-pop.fall {
+  color: var(--ink);
+}
+.chip.rise::after,
+.stat-pop.rise::after {
+  content: ' \2197';
+  color: var(--dim);
+}
+.chip.fall::after,
+.stat-pop.fall::after {
+  content: ' \2198';
+  color: var(--dim);
+}
+
+/* 物品名字放得下两行，不再截断（仍是每行 4 个） */
+.tile.icon-tile .tile-name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 2.5em;
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+:root:lang(en) .tile.icon-tile .tile-name {
+  overflow-wrap: normal;
+  font-size: 10px;
+  letter-spacing: -0.02em;
+}
+.tile.mini .tile-name {
+  white-space: normal;
+  line-height: 1.2;
+  font-size: 13px;
+}
+
+/* 第一局分批展开 */
+.tile.icon-tile.later {
+  display: none;
+}
+.more-items,
+.miracle-fold {
+  font: inherit;
+  font-size: 12px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  color: var(--dim);
+  background: transparent;
+  border: 1px dashed rgba(255, 244, 220, 0.25);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.more-items:hover,
+.miracle-fold:hover {
+  color: var(--ink);
+}
+.more-items[hidden] {
+  display: none;
+}
+.miracle-fold {
+  display: none;
+  margin: 0 0 8px;
+}
+.kit.folded .miracle-fold {
+  display: block;
+}
+.kit.folded .miracle-grid {
+  display: none;
+}
+
+/* 概率：四行小条，百分比总看得见 */
+.probs {
+  display: grid;
+  gap: 2px;
+  border-radius: 0;
+  overflow: visible;
+  font-size: 11px;
+}
+.prob,
+.prob.tool,
+.prob.toy,
+.prob.weapon,
+.prob.relic {
+  display: grid;
+  grid-template-columns: 4.6em 1fr 2.8em;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}
+.prob-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 244, 220, 0.1);
+  overflow: hidden;
+}
+.prob-bar i {
+  display: block;
+  height: 100%;
+}
+.prob.tool i {
+  background: var(--tool);
+}
+.prob.toy i {
+  background: var(--toy);
+}
+.prob.weapon i {
+  background: var(--weapon);
+}
+.prob.relic i {
+  background: var(--relic);
+}
+.prob b {
+  text-align: right;
+}
+
+/* 观察清楚的村子：拖着物品悬在上面时多一行概率 */
+.drag-ghost {
+  white-space: pre;
+  text-align: center;
+  line-height: 1.45;
+}
+
+/* 一局结束后顶栏的"审查"是个按钮 */
+.tb-years {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.tb-years:disabled {
+  cursor: default;
+  color: var(--dim);
+}
+.tb-years:not(:disabled) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 手改网址填很长的种子时，不把设置按钮挤出去 */
+.tb-seed-val {
+  display: inline-block;
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* 危机时通知条每秒刷新，里面的东西不接鼠标事件，点击才不会丢 */
+.phone-bar > * {
+  pointer-events: none;
+}
+
+/* 嵌在网页里时，面板滚到头不要带动整个网页 */
+html,
+body,
+.col .grow,
+.chronicle,
+.ph-list,
+.overlay {
+  overscroll-behavior: contain;
+}
+
+/* 矮窗口里弹层可以滚动，按钮不会跑到屏幕外 */
+.overlay.open {
+  overflow: auto;
+  padding: 10px 0;
+  place-items: safe center;
+}
+
+/* 评估表：原因、上司的话、本局最离谱的误解 */
+.review-card .vrell-says {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.vrell-says span {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.65;
+}
+.why-not {
+  margin: 0 0 10px;
+  padding: 7px 10px 7px 26px;
+  font-size: 12px;
+  background: rgba(43, 37, 64, 0.08);
+  border-radius: 8px;
+}
+.strangest {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.strangest-ico {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.strangest p {
+  margin: 2px 0 0;
+  opacity: 0.85;
+}
+.review-kv dd small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+/* 结局演出时卡片靠下放，星球上的画面看得见 */
+.overlay.open:has(.signal-card) {
+  place-items: end center;
+  background: linear-gradient(to bottom, rgba(12, 10, 32, 0) 35%, rgba(12, 10, 32, 0.78) 100%);
+}
+.signal-card {
+  margin-bottom: 16px;
+}
+
+/* 灰字底下透出绿色地面时也看得清 */
+.card {
+  --dim: #c4bfe2;
+}
+
+/* 窄窗口：左右两栏和底部数值条收窄，科技条不再被盖住 */
+@media (max-width: 1140px) {
+  .console {
+    min-width: 800px;
+  }
+  .grid {
+    grid-template-columns: 250px minmax(0, 1fr) 270px;
+    gap: 8px;
+  }
+  .statsbar {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px 14px;
+  }
+}
+
+/* 加载中和加载失败时的那一句 */
+.boot {
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 20px;
+  text-align: center;
+}
+.boot button {
+  justify-self: center;
+}
+
+/* ───── 地面镜头（揭晓时的画中画）和没有 WebGL 时的说明 ───── */
+.groundcam {
+  position: absolute;
+  right: 8px;
+  bottom: 112px;
+  width: clamp(180px, 30%, 264px);
+  aspect-ratio: 4 / 3;
+  border: 3px solid rgba(255, 244, 220, 0.95);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #292457;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transition: opacity 0.35s;
+  pointer-events: none;
+  z-index: 1;
+}
+.groundcam[hidden] {
+  display: none;
+}
+.groundcam.on {
+  opacity: 1;
+}
+.groundcam-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.groundcam-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink);
+  background: rgba(24, 20, 56, 0.75);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.groundcam-tag {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--space-1);
+  background: var(--ink);
+}
+.groundcam-tag:empty {
+  display: none;
+}
+.groundcam-tag.tool {
+  background: var(--tool);
+}
+.groundcam-tag.toy {
+  background: var(--toy);
+}
+.groundcam-tag.weapon {
+  background: var(--weapon);
+}
+.groundcam-tag.relic {
+  background: var(--relic);
+}
+.no-webgl {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: min(88%, 440px);
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
 }

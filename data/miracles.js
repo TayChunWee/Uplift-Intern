@@ -1,6 +1,7 @@
 // 神迹（GDD §7）。效果是确定的，不经过解读判定，但会抬高信仰。
 // 神迹定为这 5 个。"治愈瘟疫"和"托梦"依赖的随机事件和名人已在 2026-12-11 砍掉（GDD 第 2.3 节）。
 // "天雷"原设计会移除一位名人，名人已砍掉，这里只保留数值效果。文案为 AI 草稿。
+// early：时代 0–2 放神迹时代替 line（那时还没有水井、田地和军队）。
 export const MIRACLES = [
   {
     id: 'rain',
@@ -13,13 +14,18 @@ export const MIRACLES = [
       zh: '井干的那一天，雨就来了。关于天空的老歌添了新词。',
       ja: '井戸が涸れたまさにその日、雨が来た。空をうたう古い歌に、新しい節が加わった。',
     },
+    early: {
+      en: 'Rain came the very day the stream ran dry. The old songs about the sky have new verses.',
+      zh: '溪水见底的那一天，雨就来了。关于天空的老歌添了新词。',
+      ja: '沢が涸れたまさにその日、雨が来た。空をうたう古い歌に、新しい節が加わった。',
+    },
   },
   {
     id: 'beasts',
     cost: 2,
     effects: { aggression: -8, faith: 6 },
     name: { en: 'Scare Beasts', zh: '驱赶野兽', ja: '獣払い' },
-    desc: { en: 'A loud noise only predators can hear.', zh: '一种只有猛兽听得见的巨响。', ja: '捕食者にしか聞こえない大きな音。' },
+    desc: { en: 'A loud noise only predators can hear.', zh: '一种只有猛兽听得见的巨响。', ja: '猛獣にだけ聞こえる大音響。' },
     line: {
       en: 'The wolves left in one night and did not come back. The spears now mostly hold up laundry.',
       zh: '狼群一夜之间走光了，再没回来。长矛现在主要用来晾衣服。',
@@ -35,7 +41,12 @@ export const MIRACLES = [
     line: {
       en: 'The fields gave three harvests in one season. Nobody has invented anything since. Why would they.',
       zh: '田里一季收了三茬。从那以后没人发明过任何东西。何必呢。',
-      ja: '畑はひと季節に三度の収穫をくれた。それ以来、誰も何も発明していない。する理由がない。',
+      ja: '畑はひと季節に三度も実った。それ以来、誰も何も発明していない。する理由がない。',
+    },
+    early: {
+      en: 'Every bush bore fruit three times in one season. Nobody has invented anything since. Why would they.',
+      zh: '漫山的果子一季熟了三茬。从那以后没人发明过任何东西。何必呢。',
+      ja: '野の実がひと季節に三度も熟れた。それ以来、誰も何も発明していない。する理由がない。',
     },
   },
   {
@@ -59,7 +70,12 @@ export const MIRACLES = [
     line: {
       en: 'The sun went out at noon. Both armies dropped their weapons and held hands until it came back.',
       zh: '正午时分太阳熄灭了。两支军队都扔下武器，手拉着手等它回来。',
-      ja: '正午に太陽が消えた。両軍とも武器を落とし、太陽が戻るまで手を取り合っていた。',
+      ja: '正午に太陽が消えた。両軍は武器を取り落とし、太陽が戻るまで手を握り合っていた。',
+    },
+    early: {
+      en: 'The sun went out at noon. Both war bands dropped their spears and held hands until it came back.',
+      zh: '正午时分太阳熄灭了。两拨正要开打的人扔下长矛，手拉着手等它回来。',
+      ja: '正午に太陽が消えた。にらみ合っていた二つの群れは槍を取り落とし、太陽が戻るまで手を握り合っていた。',
     },
   },
 ];

@@ -83,18 +83,29 @@ export function pickFinalEnding(state) {
 export function gradeOf(state) {
   const ending = ENDING_BY_ID[state.ending];
   if (!ending) return '';
-  if (state.rollbackUsed && ending.grade === 'S') return CONFIG.rollbackGradeCap;
+  if (ending.grade !== 'S') return ending.grade;
+  if (state.rollbackUsed) return CONFIG.rollbackGradeCap;
+  // 只靠开局那几样反复投也能把数值稳住，所以最高评级另外要求援助过足够多种东西
+  if (breadthOf(state) < CONFIG.sBreadth) return 'A';
   return ending.grade;
 }
+
+/** 援助范围：这一局一共送到地面过几种不同的礼物 */
+export const breadthOf = (state) => new Set(state.artifacts.map((a) => a.itemId)).size;
 
 // ───── 到点生效的事 ─────
 function settle(state, p) {
   if (p.type === 'item') {
     const item = ITEM_BY_ID[p.itemId];
     const interp = rollInterpretation(state, item, p.village);
-    const deltas = applyDeltas(state, interpretationEffects(state, item, interp, p.village));
+    const want = interpretationEffects(state, item, interp, p.village);
+    // 上一件礼物刚被当成武器，这一件又是：大家厌战，满足额外下降
+    const weary = interp === 'weapon' && state.artifacts.at(-1)?.interp === 'weapon';
+    if (weary) want.contentment = (want.contentment ?? 0) - CONFIG.warWeary;
+    const deltas = applyDeltas(state, want);
     state.artifacts.push({ itemId: item.id, interp, tick: state.tick, era: state.era, village: p.village, dropId: p.dropId });
-    pushLog(state, { kind: 'item', itemId: item.id, interp, village: p.village, dropId: p.dropId, index: state.artifacts.length - 1, deltas });
+    pushLog(state, { kind: 'item', itemId: item.id, interp, era: state.era, village: p.village, dropId: p.dropId, index: state.artifacts.length - 1, deltas });
+    if (weary) pushLog(state, { kind: 'weary', village: p.village });
     // 偏心：这个村已经比别人多收了好几件，别的村看在眼里
     const envy = envyOf(state, p.village);
     Object.assign(state.gifts, giftCounts(state));
@@ -105,8 +116,11 @@ function settle(state, p) {
       state.envySeen = true;
     }
   } else if (p.type === 'miracle') {
-    const deltas = applyDeltas(state, MIRACLE_BY_ID[p.id].effects);
-    pushLog(state, { kind: 'miracle', id: p.id, deltas });
+    const miracle = MIRACLE_BY_ID[p.id];
+    const deltas = applyDeltas(state, miracle.effects);
+    const mood = CONFIG.moods[p.id];
+    if (mood) state.mood = { interp: mood.interp, mult: mood.mult, until: state.tick + ticksOf(CONFIG.moodSeconds) };
+    pushLog(state, { kind: 'miracle', id: p.id, era: state.era, deltas });
   }
 }
 
@@ -144,10 +158,12 @@ function advanceEras(state) {
 
 // ───── 组合反应（GDD §4.5）─────
 function comboReady(state, when) {
-  const found = (when.items ?? []).map((id) => state.artifacts.find((a) => a.itemId === id));
-  if (found.some((a) => !a)) return false;
-  if (when.allInterp && !found.every((a) => a.interp === when.allInterp)) return false;
-  if (when.allRediscovered && !found.every((a) => a.rediscovered)) return false;
+  // 同一件物品可能投过好几次：只要其中任意一件符合要求就算数，不能只看最早那一件
+  const fits = (id) => (a) =>
+    a.itemId === id && (!when.allInterp || a.interp === when.allInterp) && (!when.allRediscovered || a.rediscovered);
+  if (!(when.items ?? []).every((id) => state.artifacts.some(fits(id)))) return false;
+  if (when.anyInterp && !state.artifacts.some((a) => when.items.includes(a.itemId) && a.interp === when.anyInterp)) return false;
+  if (when.minEra != null && state.era < when.minEra) return false;
   for (const [k, v] of Object.entries(when.minStat ?? {})) if (state.stats[k] < v) return false;
   if (when.minInterpCount) {
     const n = state.artifacts.filter((a) => a.interp === when.minInterpCount.interp).length;

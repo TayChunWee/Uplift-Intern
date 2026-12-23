@@ -18,6 +18,7 @@ const DUCK = 0.4; // 旁白在念的时候配乐降到平时的这么多
 // ───── 配乐文件：哪个场景放哪一首（作者 2026-12-13 选定） ─────
 export const TRACKS = ['title', 'story', 'calm', 'crisis', 'credits', 'win', 'lose'];
 const TRACK_URL = (name) => `./assets/music/${name}.mp3`;
+const RETRY_MS = 15000; // 一首配乐下载失败后，隔多久再试
 const FILE_MUSIC = 0.5; // 曲子都压到了差不多的响度（约 -20 LUFS），这是"背景声 100%"时的音量
 const KEEP_PLACE = new Set(['calm', 'crisis']); // 这两首来回切的时候接着上次的地方放，别的每次从头
 const ALSO_LOAD = { calm: ['crisis'] }; // 放到这一首时，把可能马上要用的那首也先加载
@@ -391,13 +392,14 @@ export function createAudio() {
     el.preload = 'auto';
     el.loop = true;
     el.volume = 0;
+    const tr = { el, level: 0, broken: false, retryAt: 0 };
     el.addEventListener('error', () => {
-      // 文件没带上或者放不了：退回合成的铺底，游戏照常
-      musicBroken = true;
-      if (ctx) synthBus.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
+      // 这一首放不了（文件没带上，或网络抖了一下）：只记这一首，过一会儿再试
+      tr.broken = true;
+      tr.retryAt = performance.now() + RETRY_MS;
     });
     el.src = TRACK_URL(name);
-    return (tracks[name] = { el, level: 0 });
+    return (tracks[name] = tr);
   }
 
   const musicLoud = () => (muted ? 0 : clamp01(FILE_MUSIC * vol.music * vol.master));
@@ -406,8 +408,21 @@ export function createAudio() {
     if (away) return;
     duckLevel += Math.max(-STEP / 0.3, Math.min(STEP / 0.8, (ducked ? DUCK : 1) - duckLevel));
     const loud = musicLoud();
+    // 只有现在该放的这一首放不出来时，才用合成的铺底顶上
+    const broken = !!tracks[want]?.broken;
+    if (broken !== musicBroken) {
+      musicBroken = broken;
+      if (ctx) synthBus.gain.setTargetAtTime(broken ? 1 : 0, ctx.currentTime, 0.5);
+    }
     for (const name of Object.keys(tracks)) {
       const tr = tracks[name];
+      if (tr.broken) {
+        if (performance.now() >= tr.retryAt && name === want) {
+          tr.broken = false;
+          tr.el.load();
+        }
+        continue;
+      }
       const on = name === want && unlocked && loud > 0;
       tr.level = on ? Math.min(1, tr.level + STEP / FADE_IN) : Math.max(0, tr.level - STEP / FADE_OUT);
       tr.el.volume = clamp01(tr.level * tr.level * loud * duckLevel); // 平方：听起来更接近匀速的淡入淡出

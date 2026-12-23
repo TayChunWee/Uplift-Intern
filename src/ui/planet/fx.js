@@ -1,6 +1,6 @@
 // 神迹的演出（GDD §7）：全部画在星球上，纯表现，不影响结算。
 // 每个神迹：time 时长（秒）、color 天空泛出的颜色、omen 居民的反应、draw(c, k) 画在星球上的东西（k = 0–1 的进度）、
-// tint(k) 整个画面的染色、glow(k) 天空泛光的强度、sky(ctx, k, geo) 画在星空层上的东西。
+// tint(k) 整个画面的染色、glow(k) 天空泛光的强度、front(ctx, k, geo) 画在星球前面那层 2D 画布上的东西。
 // c = { dyn, alpha, facing, time, world, center, e1, e2 }，center 是演出的中心（星球表面上的方向）。
 import { TAU, C, clamp, cross, anyPerp } from './glkit.js';
 import { PLANET_R, VILLAGE_RADIUS, polar, activeVillages } from './sim.js';
@@ -35,7 +35,9 @@ function cloud(b, col, colD) {
 }
 
 const STRIKES = [0.34, 0.5, 0.64]; // 天雷：三道闪电各在什么进度落下
-const striking = (k) => STRIKES.some((s) => k >= s && k < s + 0.055);
+// 系统开了"减少动态效果"时天雷不闪：画面不忽然变亮，落点没有光球，闪电出现后留到云散而不是一闪就没
+const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const striking = (k) => !calm?.matches && STRIKES.some((s) => k >= s && k < s + 0.055);
 
 export const MIRACLE_FX = {
   // 降雨：一片云聚过来，下一阵雨，居民跳舞
@@ -158,7 +160,7 @@ export const MIRACLE_FX = {
         if (d < 0) return;
         const tx = (hash(i, 1) - 0.5) * 12;
         const tz = (hash(i, 2) - 0.5) * 12;
-        if (d < 0.055) {
+        if (calm?.matches ? k < 0.86 : d < 0.055) {
           frame(c.dyn, c.center, c.e1, R, 1);
           let px = tx, py = 0, pz = tz;
           for (let j = 1; j <= 6; j++) {
@@ -169,8 +171,10 @@ export const MIRACLE_FX = {
             py = j * 5.6;
             pz = nz;
           }
-          frame(c.alpha, c.center, c.e1, R, 1);
-          c.alpha.at(tx, 1.5, tz, () => c.alpha.ball(6, C('#fff7c2', 0.5), 0, true));
+          if (!calm?.matches) {
+            frame(c.alpha, c.center, c.e1, R, 1);
+            c.alpha.at(tx, 1.5, tz, () => c.alpha.ball(6, C('#fff7c2', 0.5), 0, true));
+          }
         }
         frame(c.alpha, c.center, c.e1, R + 0.3, 1);
         c.alpha.at(tx, 0, tz, () => c.alpha.disc(2.8, 8, C('#1a1440', 0.55 * fade), true));
@@ -190,10 +194,12 @@ export const MIRACLE_FX = {
       const d = smooth(0.12, 0.42, k) * (1 - smooth(0.62, 0.92, k));
       return [1 - 0.72 * d, 1 - 0.68 * d, 1 - 0.42 * d];
     },
-    sky(ctx, k, geo) {
-      // 太阳在舞台左上角；飞船（从正下方看是个圆盘）从左边滑过来把它挡住，再滑走
-      const x = geo.left + Math.max(56, geo.width * 0.13);
-      const y = geo.top + Math.max(56, geo.height * 0.13);
+    front(ctx, k, geo) {
+      // 太阳在舞台中上偏左（正中是镜头对着的村子和它的名牌，别盖住）；飞船（从正下方看是个圆盘）从左边滑过来把它挡住，再滑走。
+      // 画在星球画布上面的那一层：星球比舞台大，画在星空层会整个躲到星球后面。
+      // 高度要避开上面的神迹名字（舞台高度 13% 处）
+      const x = geo.left + geo.width * 0.31;
+      const y = geo.top + Math.max(128, geo.height * 0.29);
       const show = smooth(0, 0.1, k) * (1 - smooth(0.92, 1, k));
       const off = k < 0.5 ? -(1 - smooth(0.12, 0.42, k)) * 110 : smooth(0.62, 0.92, k) * 110;
       const covered = 1 - Math.min(1, Math.abs(off) / 50);

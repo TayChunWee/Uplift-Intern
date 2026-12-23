@@ -8,7 +8,7 @@ import { zoneOf, generationOf } from '../state.js';
 import { crisisLeft, computeDrift } from '../resolve.js';
 import { FAIL_ENDINGS } from '../../data/endings.js';
 import { t, tx } from '../i18n.js';
-import { esc, fmtDelta } from './dom.js';
+import { esc, fmtDelta, deltaClass } from './dom.js';
 import { icon } from './icons.js';
 
 /** 只在内容变了的时候才写 DOM */
@@ -44,7 +44,7 @@ export function renderTopbar(el, s, { debug }) {
       <div class="brand">${esc(tx(CONFIG.title))}</div>
       <div class="tb-status">
         <span class="tb-pass" data-ref="era"></span>
-        <span class="tb-years" data-ref="gen"></span>
+        <button class="tb-years" data-ref="gen" data-action="open-result" disabled></button>
       </div>
       <div class="tb-speed" role="group" aria-label="${esc(t('hud.speed'))}">${speeds}</div>
     </div>
@@ -54,7 +54,7 @@ export function renderTopbar(el, s, { debug }) {
         <span class="tb-label">${esc(t('hud.energy'))}</span>
         ${pipRow(CONFIG.energyMax)}
       </div>
-      <div class="tb-seed"><span class="tb-label">${esc(t('hud.seed'))}</span>${esc(s.seed)}</div>
+      <div class="tb-seed" title="${esc(s.seed)}"><span class="tb-label">${esc(t('hud.seed'))}</span><span class="tb-seed-val">${esc(s.seed)}</span></div>
       ${debug ? `<button class="tb-debug" data-action="debug-toggle">${esc(t('hud.debug'))}</button>` : ''}
       <button class="btn small tb-settings" data-action="open-settings" title="${esc(t('hud.settingsTip'))}">${icon('misc', 'gear')}<span>${esc(t('hud.settings'))}</span></button>
     </div>
@@ -72,8 +72,14 @@ export function refreshTopbar(el, s, ui) {
   if (!r) return;
   setText(r.era, tx(ERAS[s.era].name));
   setText(r.gen, s.phase === 'play' ? t('hud.gen', { n: generationOf(s) }) : t('hud.review'));
+  // 一局结束后这里变成按钮：再打开评估表
+  if (r.gen.disabled !== (s.phase === 'play')) r.gen.disabled = s.phase === 'play';
   fillPips(r.pips, s.energy);
-  for (const b of r.speeds) b.classList.toggle('on', Number(b.dataset.speed) === ui.speed);
+  for (const b of r.speeds) {
+    const on = Number(b.dataset.speed) === ui.speed;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
 }
 
 export function renderStats(el, s) {
@@ -93,7 +99,7 @@ export function renderStats(el, s) {
         </div>`;
   const bars = STATS.map(
     (def) => `
-      <div class="stat" data-stat="${def.id}" tabindex="0">
+      <div class="stat" data-stat="${def.id}" tabindex="0" role="meter" aria-label="${esc(tx(def.name))}" aria-valuemin="0" aria-valuemax="100">
         <div class="stat-head"><span class="stat-name">${esc(tx(def.name))}</span><span class="stat-alarm"></span><span class="stat-val"></span></div>
         <div class="stat-track">
           <span class="zone crisis" style="left:0;width:${ZONES.crisisLow}%"></span>
@@ -155,7 +161,7 @@ export function popStats(el, deltas) {
     if (!r || Math.round(Math.abs(v)) < 1) continue;
     const at = parseFloat(k === 'tech' ? r.fill.style.width : r.marker.style.left);
     const pop = document.createElement('span');
-    pop.className = `stat-pop ${v > 0 ? 'up' : 'down'}`;
+    pop.className = `stat-pop ${deltaClass(k, v)}`;
     pop.textContent = fmtDelta(v);
     pop.style.left = `${Math.max(7, Math.min(93, Number.isFinite(at) ? at : 50))}%`;
     const wait = r.node.querySelectorAll('.stat-pop').length * 0.22;
@@ -189,7 +195,9 @@ export function refreshStats(el, s) {
       r.node.classList.add(zone);
       r.node._zone = zone;
     }
-    setText(r.val, String(Math.round(v)));
+    const shown = String(Math.round(v));
+    if (r.node.getAttribute('aria-valuenow') !== shown) r.node.setAttribute('aria-valuenow', shown);
+    setText(r.val, shown);
     const left = v.toFixed(1) + '%';
     if (r.marker._l !== left) {
       r.marker._l = left;
@@ -212,7 +220,9 @@ export function refreshStats(el, s) {
   const r = refs.tech;
   const pct = Math.min(100, (s.tech / CONFIG.techPerEra) * 100);
   const nextEra = s.era < MAX_ERA ? tx(ERAS[s.era + 1].name) : '';
-  setText(r.val, `${Math.floor(pct)}%${nextEra ? ` → ${nextEra}` : ''}`);
+  // 信号已经发出去了，后面没有可以走的时代，不再写"0% → 太空时代"
+  const sent = s.phase !== 'play' && s.era >= CONFIG.signalEra;
+  setText(r.val, sent ? t('stat.sent') : `${Math.floor(pct)}%${nextEra ? ` → ${nextEra}` : ''}`);
   const w = pct.toFixed(1) + '%';
   if (r.fill._w !== w) {
     r.fill._w = w;

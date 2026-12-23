@@ -10,12 +10,15 @@ export const fmtDelta = (n) => (n > 0 ? '+' : '−') + Math.round(Math.abs(n));
 
 export const statLabel = (id) => (id === 'tech' ? t('stat.tech') : tx(STAT_BY_ID[id].name));
 
+// 三条情绪数值太高太低都不好，所以涨跌不分好坏（中性色加箭头）；只有科技是越多越好
+export const deltaClass = (stat, v) => (stat === 'tech' ? (v > 0 ? 'up' : 'down') : v > 0 ? 'rise' : 'fall');
+
 /** 数值变化小标签：满足 +3  科技 +30 */
 export function deltaChips(deltas) {
   if (!deltas) return '';
   return Object.entries(deltas)
     .filter(([, v]) => Math.round(Math.abs(v)) > 0)
-    .map(([k, v]) => `<span class="chip ${v > 0 ? 'up' : 'down'}">${esc(statLabel(k))} ${fmtDelta(v)}</span>`)
+    .map(([k, v]) => `<span class="chip ${deltaClass(k, v)}">${esc(statLabel(k))} ${fmtDelta(v)}</span>`)
     .join('');
 }
 

@@ -10,8 +10,11 @@
 import glob
 import io
 import json
+import os
 import re
 import sys
+
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # 在哪个目录运行都行
 
 LANGS = ['en', 'zh', 'ja']
 problems = []

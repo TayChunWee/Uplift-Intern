@@ -13,6 +13,9 @@ try {
   mountUI(document.getElementById('app'), { seed, debug });
 } catch (err) {
   console.error(err);
+  // 双击打开文件和下载失败是两回事，不要混着说
   document.getElementById('app').textContent =
-    'Failed to start. If you opened index.html directly, run a local server instead. / 启动失败。如果你是直接双击 index.html 打开的，请改用本地服务器。';
+    location.protocol === 'file:'
+      ? 'Failed to start. Run a local server instead of opening index.html directly. / 启动失败。不要直接双击 index.html，请用本地服务器打开。'
+      : 'Failed to start. Please reload the page. / 启动失败，请刷新页面重试。 / 起動に失敗しました。再読み込みしてください。';
 }

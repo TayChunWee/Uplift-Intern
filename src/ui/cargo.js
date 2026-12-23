@@ -1,11 +1,14 @@
 // 右栏：投放仓（物品 / 神迹 / 工具）和样本仓。每个格子是一个图标加名字，详细信息在鼠标停上去时弹出的小提示里。
 // renderCargo 搭结构；refreshCargo 每帧只改格子的状态（能不能用、冷却进度、样本数量），不重建按钮。
 import { CONFIG } from '../../data/config.js';
+// 第一局先收起超过当前时代这么多级的物品，免得一上来就是几十个按钮
+const FIRST_GAME_AHEAD = 3;
 import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
 import { MIRACLES, MIRACLE_BY_ID } from '../../data/miracles.js';
 import { OBSERVE_COST } from '../../data/villages.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { SAMPLES, SAMPLE_BY_ID } from '../../data/samples.js';
+import { REDISCOVERY } from '../../data/combos.js';
 import { canDropItem, canCastMiracle, canUnlock, isUnlocked, recipeOf, cooldownLeft, canGather } from '../state.js';
 import { interpretProbabilities, obsoleteMult } from '../interpret.js';
 import { t, tx } from '../i18n.js';
@@ -24,7 +27,9 @@ function probBars(s, item) {
   const p = interpretProbabilities(s, item, null);
   return `<div class="probs">${INTERP_IDS.map(
     (id) =>
-      `<span class="prob ${id}" style="flex:${Math.max(p[id], 0.001)}">${esc(tx(INTERPS[id].name))} ${Math.round(p[id] * 100)}%</span>`
+      `<span class="prob ${id}"><span class="prob-name">${esc(tx(INTERPS[id].name))}</span><span class="prob-bar"><i style="width:${Math.round(
+        p[id] * 100
+      )}%"></i></span><b>${Math.round(p[id] * 100)}%</b></span>`
   ).join('')}</div>`;
 }
 
@@ -70,15 +75,20 @@ export function renderCargo(el, s, ui) {
     (k) => `<span class="sample ${k.id}" title="${esc(tx(k.name))}"><i></i>${esc(tx(k.short))} <b data-sample="${k.id}">0</b></span>`
   ).join('');
 
+  // 解锁、换时代会重建整栏：记住物品列表滚到了哪里，不然刚解锁的那件就看不见了
+  const scrolled = [el.querySelector('.card.cargo'), el.querySelector('.tiles.icons')].map((n) => n?.scrollTop ?? 0);
+
   // 神迹、工具和样本单独放一块，不跟着物品列表滚动：救急的时候要一眼找得到
   el.innerHTML = `
     <section class="card grow cargo">
       <h2>${esc(t('panel.cargo'))}<span class="h-hint">${esc(t('panel.cargoHint'))}</span></h2>
       <div class="tiles icons">${items}</div>
+      <button class="more-items" data-action="show-all">${esc(t('panel.more'))}</button>
     </section>
     <section class="card kit">
       <h3>${esc(t('panel.miracles'))}</h3>
-      <div class="tiles grid2">${miracles}</div>
+      <button class="miracle-fold" data-action="show-all">${esc(t('panel.miraclesLater'))}</button>
+      <div class="tiles grid2 miracle-grid">${miracles}</div>
       <h3>${esc(t('panel.tools'))}</h3>
       <div class="tiles grid2">${tools}</div>
       <div class="sample-row" title="${esc(t('panel.samplesHint'))}"><span class="tb-label">${esc(t('panel.samples'))}</span>${samples}</div>
@@ -90,8 +100,13 @@ export function renderCargo(el, s, ui) {
     gather: el.querySelector('.tile.gather'),
     beam: [...el.querySelectorAll('.tile.gather .pip')],
     samples: [...el.querySelectorAll('[data-sample]')],
+    kit: el.querySelector('.card.kit'),
+    more: el.querySelector('.more-items'),
   };
   refreshCargo(el, s, ui);
+  [el.querySelector('.card.cargo'), el.querySelector('.tiles.icons')].forEach((n, i) => {
+    if (n && scrolled[i]) n.scrollTop = scrolled[i];
+  });
 }
 
 function setTile(node, { off, armed = false, cd = 0, can = false }) {
@@ -102,6 +117,7 @@ function setTile(node, { off, armed = false, cd = 0, can = false }) {
   node.classList.toggle('armed', armed);
   node.classList.toggle('can', can);
   node.setAttribute('aria-disabled', off ? 'true' : 'false');
+  node.setAttribute('aria-pressed', armed ? 'true' : 'false');
   node.querySelector('.cd')?.style.setProperty('--cd', cd.toFixed(2));
 }
 
@@ -110,8 +126,13 @@ export function refreshCargo(el, s, ui) {
   if (!r) return;
   const playing = s.phase === 'play';
   const armed = ui.armed;
+  const fold = ui.firstGame && !ui.showAll;
+  let hidden = 0;
   for (const node of r.items) {
     const id = node.dataset.id;
+    const later = fold && !isUnlocked(s, id) && ITEM_BY_ID[id].tier > s.era + FIRST_GAME_AHEAD;
+    if (later) hidden++;
+    node.classList.toggle('later', later);
     if (!isUnlocked(s, id)) {
       const can = canUnlock(s, id);
       setTile(node, { off: !can, can });
@@ -129,6 +150,8 @@ export function refreshCargo(el, s, ui) {
   }
   setTile(r.observe, { off: !playing || s.energy < OBSERVE_COST, armed: armed?.kind === 'observe' });
   setTile(r.gather, { off: !canGather(s), armed: armed?.kind === 'gather' });
+  r.more.hidden = hidden === 0;
+  r.kit.classList.toggle('folded', !!ui.firstGame && !ui.kitOpen);
   fillPips(r.beam, s.beam);
   for (const node of r.samples) setText(node, String(s.samples[node.dataset.sample]));
 }
@@ -162,6 +185,7 @@ export function renderTip(el, s, focus) {
       <p>${esc(tx(item.desc))}</p>
       ${needs}
       ${probBars(s, item)}
+      ${item.tier - s.era >= REDISCOVERY.minGap ? `<p class="tip-note">${esc(t('detail.future'))}</p>` : ''}
       ${obsoleteMult(s, item) < 1 ? `<p class="tip-note warn">${esc(t('detail.obsolete', { pct: Math.round(obsoleteMult(s, item) * 100) }))}</p>` : ''}
       ${!locked && cd > 0 ? `<p class="tip-note">${esc(t('toast.cooldown', { s: cd }))}</p>` : ''}`;
   } else if (focus?.kind === 'miracle' && MIRACLE_BY_ID[focus.id]) {
@@ -171,6 +195,7 @@ export function renderTip(el, s, focus) {
       <div class="tip-head"><span class="tip-ico">${icon('miracle', m.id)}</span><b>${esc(tx(m.name))}</b>${costPips(m.cost)}</div>
       <p>${esc(tx(m.desc))}</p>
       <div>${deltaChips(m.effects)}</div>
+      ${CONFIG.moods[m.id] ? `<p class="tip-note">${esc(t(`miracle.mood.${m.id}`, { s: CONFIG.moodSeconds }))}</p>` : ''}
       ${cd > 0 ? `<p class="tip-note">${esc(t('toast.cooldown', { s: cd }))}</p>` : ''}`;
   } else if (focus?.kind === 'observe') {
     html = `

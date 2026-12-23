@@ -68,6 +68,7 @@ export function createGame(seed) {
     crisis: {}, // { [statId]: { side:'low'|'high', since } } 从第几步起停在危机区
     warned: {}, // { [statId]: 上次发出"警告"提醒是第几步 }
     combos: [], // 已触发的组合 id
+    mood: null, // { interp, mult, until } 神迹留下的心情（见 CONFIG.moods）
     beastsUntil: 0, // 猛兽被赶走到第几步（只影响画面）
     rollbackUsed: false,
     failed: false,
@@ -258,18 +259,21 @@ export function applyDeltas(state, deltas) {
 /** 每个周期开始时调用：记下这一刻的完整状态，只留最近两份 */
 export function saveCheckpoint(state) {
   const { checkpoints, ...rest } = state;
-  state.checkpoints = [...checkpoints.slice(-1), JSON.stringify(rest)];
+  state.checkpoints = [...checkpoints, JSON.stringify(rest)].slice(-CONFIG.checkpointKeep);
 }
 
 export const canRollback = (state) => state.failed && !state.rollbackUsed && state.checkpoints.length > 0;
 
 /**
- * 特批回退：回到两份存档里较早的那一份（出事前 1–2 个周期，那时数值还没进危机区），全局只能用一次。
+ * 特批回退：全局只能用一次。从最新那份之外的存档里，挑最近一份“没有任何数值在危机区”的回去；
+ * 危机要停满一个周期多才会失败，紧挨着的那份常常已经在危机里。实在没有就回最早那份。
  * 随机序列会被打乱，所以同样的操作不一定得到同样的结果。
  */
 export function rollback(state) {
   if (!canRollback(state)) return false;
-  const text = state.checkpoints[0];
+  const older = state.checkpoints.length > 1 ? state.checkpoints.slice(0, -1) : state.checkpoints;
+  const calm = (json) => Object.keys(JSON.parse(json).crisis).length === 0;
+  const text = [...older].reverse().find(calm) ?? older[0];
   const saved = JSON.parse(text);
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, saved);

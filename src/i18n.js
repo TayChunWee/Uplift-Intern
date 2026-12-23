@@ -26,13 +26,17 @@ export async function initI18n() {
     /* itch 的 iframe 里 localStorage 可能被禁用 */
   }
   lang = LANGS.includes(saved) ? saved : guessLang();
-  await Promise.all(
-    LANGS.map(async (l) => {
-      const res = await fetch(`locales/${l}.json`);
-      dict[l] = await res.json();
-    })
-  );
+  // 只有英文（缺字时的兜底）是必须的；别的语言下载失败不该让游戏起不来
+  await load('en');
+  if (lang !== 'en') await load(lang).catch((err) => console.error(err));
+  for (const l of LANGS) if (!dict[l]) load(l).catch((err) => console.error(err));
   applyDocLang();
+}
+
+async function load(l) {
+  const res = await fetch(`locales/${l}.json`);
+  if (!res.ok) throw new Error(`locales/${l}.json: HTTP ${res.status}`);
+  dict[l] = await res.json();
 }
 
 function applyDocLang() {

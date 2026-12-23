@@ -23,7 +23,10 @@ def collect():
     for d in DIRS:
         for base, _dirs, names in os.walk(os.path.join(ROOT, d)):
             for n in sorted(names):
-                if os.path.splitext(n)[1] in KEEP:
+                if os.path.splitext(n)[1] not in KEEP:
+                    # 以后加了新类型的素材，这里会提醒，免得包里悄悄少文件
+                    print("skipped (unknown type):", os.path.relpath(os.path.join(base, n), ROOT))
+                else:
                     full = os.path.join(base, n)
                     paths.append(os.path.relpath(full, ROOT).replace(os.sep, "/"))
     return sorted(paths)

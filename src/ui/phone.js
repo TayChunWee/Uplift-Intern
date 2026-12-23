@@ -66,9 +66,11 @@ export function renderPhoneBar(el, m) {
   el.className = `phone-bar${m.alert ? ' alert' : ''}${m.unread ? ' unread' : ''}${m.open ? ' open' : ''}`;
   el.title = t('phone.tip');
   const last = m.alert && m.alertText ? esc(m.alertText) : m.typing ? DOTS : esc(m.last ? partText(m.last) : t('phone.none'));
-  el.innerHTML = `${AVATAR}<span class="pb-text"><b>${esc(t('phone.name'))}</b><span class="pb-last">${last}</span></span>${
+  const html = `${AVATAR}<span class="pb-text"><b>${esc(t('phone.name'))}</b><span class="pb-last">${last}</span></span>${
     m.unread ? `<span class="pb-badge">${m.unread > 9 ? '9+' : m.unread}</span>` : ''
   }`;
+  // 内容没变就不重建：危机时这里每秒刷新一次，重建正好夹在按下和松开之间会吃掉点击
+  if (el._html !== html) el.innerHTML = el._html = html;
 }
 
 function bubble(p, i, parts) {

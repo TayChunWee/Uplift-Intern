@@ -4,7 +4,10 @@ import { icon } from './icons.js';
 import {
   createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
   gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf, envyOf,
+  foundedVillages, isVillageRevealed,
 } from '../state.js';
+import { interpretProbabilities } from '../interpret.js';
+import { itemLine } from './lines.js';
 import { stepGame, crisisLeft } from '../resolve.js';
 import { autoRun, autoPlayToEnd, makeStrategyRng } from '../autoplay.js';
 import { randomSeedString } from '../rng.js';
@@ -12,7 +15,7 @@ import { CONFIG } from '../../data/config.js';
 import { ERAS } from '../../data/eras.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { MIRACLE_BY_ID } from '../../data/miracles.js';
-import { INTERPS } from '../../data/interpretations.js';
+import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { BODY_TYPES } from '../../data/villages.js';
@@ -26,7 +29,7 @@ import { renderReview, renderSignal } from './review.js';
 import { EXCUSES } from '../../data/excuses.js';
 import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
-import { storyPlan, updateStory, holdStory } from './story.js';
+import { storyPlan, updateStory, holdStory, storyReady } from './story.js';
 import { CREDITS_SECONDS, updateCredits } from './credits.js';
 import { isPhoneEntry, partsOf, renderPhoneBar, renderPhone } from './phone.js';
 import { createPlanet } from './planet/index.js';
@@ -41,7 +44,7 @@ const COACH = ['drop', 'reveal', 'gather', 'unlock', 'stats'];
 
 const LAYOUT = `
   <canvas id="sky" class="sky-canvas"></canvas>
-  <canvas id="planet" class="planet-canvas"></canvas>
+  <canvas id="planet" class="planet-canvas" role="img" data-i18n-label="stage.canvasLabel"></canvas>
   <div id="vlabels" class="vlabels"></div>
   <div class="console">
     <header class="topbar" id="topbar"></header>
@@ -55,11 +58,11 @@ const LAYOUT = `
       </section>
       <section class="col center">
         <div class="stage" id="stage">
-          <div class="toast" id="toast"></div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
           <div class="year-label" id="yearlabel"></div>
           <div class="pause-badge" id="pausebadge" data-i18n="stage.paused"></div>
           <div class="coach" id="coach"></div>
-          <div class="quote-pop" id="quote"></div>
+          <div class="quote-pop" id="quote" aria-live="polite"></div>
           <div class="stage-tools">
             <span class="stage-hint" id="stagehint"></span>
             <button class="btn round" data-action="zoom-out" data-i18n-label="stage.zoomOut">−</button>
@@ -126,6 +129,9 @@ export function mountUI(root, { seed, debug }) {
   let fails = 0; // 这次打开页面以来失败了几次（决定说哪一句）
   let drag = null; // 正在进行的拖拽
   let suppressClick = false;
+  let kbdVillage = null; // 键盘操作时现在指着哪个村
+  let mutedTile = null; // 刚点过的神迹格子：鼠标不移开就不再弹提示挡着画面
+  let tickErrors = 0;
   let toastTimer = null;
   let seen = 0; // state.log 里已经显示到第几条
   let acc = 0; // 还没凑够一步的时间
@@ -147,6 +153,18 @@ export function mountUI(root, { seed, debug }) {
     }
   );
 
+  // 第一局不把所有东西一次摆出来：高级物品先收着、神迹区先收起、后几条简报晚一点发
+  const INTRO_FIRST = new Set([1, 2, 4, 5]);
+  const introIndex = (key) => Number(/^phone\.intro\.(\d+)$/.exec(key)?.[1] ?? 0);
+
+  /** 开着菜单或结局弹层时，底下的界面不能被键盘和鼠标碰到 */
+  function syncModal() {
+    const menu = !!ui.menu;
+    const covered = menu || els.overlay.classList.contains('open');
+    for (const node of [els.topbar, root.querySelector('.grid')]) if (node.inert !== covered) node.inert = covered;
+    if (els.overlay.inert !== menu) els.overlay.inert = menu;
+  }
+
   /** 搭结构。只在开局、换语言、换时代、解锁、结局这类时候调用；平时每帧走 refresh() */
   function render() {
     renderTopbar(els.topbar, state, { debug });
@@ -167,6 +185,9 @@ export function mountUI(root, { seed, debug }) {
 
   /** 每帧：只更新会变的数字、进度和格子状态 */
   function refresh() {
+    syncModal();
+    // 有数值离开安全区，说明该让玩家看到神迹了
+    if (ui.firstGame && !ui.kitOpen && (state.era > 0 || Object.values(state.stats).some((v) => zoneOf(v) !== 'safe'))) ui.kitOpen = true;
     refreshTopbar(els.topbar, state, ui);
     refreshStats(els.stats, state);
     refreshCargo(els.cargo, state, ui);
@@ -228,22 +249,30 @@ export function mountUI(root, { seed, debug }) {
 
   /** 照着 state.log 重建手机里的消息。instant：全部直接显示（回退、调试之后）；否则排队一条条来（开局） */
   function phoneLoad(instant) {
+    phone.later = [];
     phone.parts = [];
     phone.queue = [];
     phone.unread = 0;
     phone.open = false;
     phone.auto = false;
-    for (const e of state.log) for (const part of partsOf(e)) (instant ? phone.parts : phone.queue).push(part);
+    for (const e of state.log) {
+      for (const part of partsOf(e)) {
+        const n = introIndex(part.key);
+        if (!instant && ui.firstGame && n && !INTRO_FIRST.has(n)) phone.later.push(part);
+        else (instant ? phone.parts : phone.queue).push(part);
+      }
+    }
     phone.clock = phone.queue[0]?.wait ?? 0;
     drawPhone();
   }
 
-  function phoneEnqueue(e) {
-    const parts = partsOf(e);
+  function phoneQueue(parts) {
     if (!parts.length) return;
     if (!phone.queue.length) phone.clock = parts[0].wait;
     phone.queue.push(...parts);
   }
+
+  const phoneEnqueue = (e) => phoneQueue(partsOf(e));
 
   /** 每帧：到时间了就让下一条消息出现。主页面开着、入场动画还没完的时候先不发 */
   function phoneTick(dt) {
@@ -303,13 +332,17 @@ export function mountUI(root, { seed, debug }) {
     els.stats.dataset.coach = step ?? '';
     if (!step) return;
     els.coach.innerHTML = `<span class="coach-step">${coach + 1}/${COACH.length}</span><span class="coach-text"></span><button class="coach-skip" data-action="coach-skip"></button>`;
-    els.coach.querySelector('.coach-text').textContent = t(`coach.${step}`, { item: ITEM_BY_ID.rope.name });
+    els.coach.querySelector('.coach-text').textContent = t(`coach.${step}`, { item: ITEM_BY_ID.ember.name });
     els.coach.querySelector('.coach-skip').textContent = t('coach.skip');
   }
 
   function coachSet(i) {
     coach = i;
     coachClock = 0;
+    // 讲到采集那一步（或整个跳过）时，把留下的几条简报发出去
+    if (i >= COACH.indexOf('gather') && phone.later?.length) {
+      phoneQueue(phone.later.splice(0));
+    }
     if (coach >= COACH.length) {
       coach = -1;
       try {
@@ -335,26 +368,36 @@ export function mountUI(root, { seed, debug }) {
     else if (step === 'stats' && coachClock > 20) coachDone('stats');
   }
 
+  /** 已经观察清楚的村子：这件东西在那里会被看成什么的概率。没摸清的村返回空串 */
+  function villageOdds(itemId, village) {
+    if (village < 0 || !isVillageRevealed(state, village)) return '';
+    const p = interpretProbabilities(state, ITEM_BY_ID[itemId], village);
+    return INTERP_IDS.map((id) => `${tx(INTERPS[id].name)} ${Math.round(p[id] * 100)}%`).join(' · ');
+  }
+
   // "先点物品、再点村落"的投法：鼠标停在已经领先太多的村落上时，鼠标旁边出现和拖拽时一样的橙色提醒
   let armTip = null;
   function armedHover(x, y) {
     const a = ui.armed;
     let warn = false;
+    let odds = '';
     if (a?.kind === 'item' && !drag && !ui.menu && state.phase === 'play' && document.elementFromPoint(x, y) === els.canvas) {
       const hit = planet.pick(x, y);
       warn = !!hit && hit.ok && envyOf(state, hit.village) > 0;
+      if (hit?.ok) odds = villageOdds(a.id, hit.village);
     }
-    if (!warn) {
+    if (!warn && !odds) {
       armTip?.remove();
       armTip = null;
       return;
     }
     if (!armTip) {
       armTip = document.createElement('div');
-      armTip.className = 'drag-ghost warn';
       document.body.appendChild(armTip);
     }
-    const text = t('drop.envy', { name: ITEM_BY_ID[a.id].name });
+    armTip.className = `drag-ghost${warn ? ' warn' : ''}`;
+    const name = warn ? t('drop.envy', { name: ITEM_BY_ID[a.id].name }) : tx(ITEM_BY_ID[a.id].name);
+    const text = odds ? `${name}\n${odds}` : name;
     if (armTip.textContent !== text) armTip.textContent = text;
     armTip.style.transform = `translate(${x}px, ${y}px) translate(-50%, -160%)`;
   }
@@ -411,10 +454,14 @@ export function mountUI(root, { seed, debug }) {
     planet.setAttract(inTitle());
     syncPlanetSpeed();
     drawPhone();
+    syncModal();
+    // 设置和确认框：键盘焦点挪进弹层
+    if (ui.menu === 'settings' || ui.menu === 'confirm') els.menu.querySelector('.btn.primary')?.focus({ preventScroll: true });
   }
 
   function openMenu(screen) {
     endDrag(false);
+    if (screen === 'title') stopEnding(); // 回主页面：没演完的结局和那句辩解不要在背后继续
     hideTip();
     ui.armed = null;
     if (screen === 'settings') ui.menuFrom = ui.menu === 'title' ? 'title' : 'game';
@@ -458,6 +505,7 @@ export function mountUI(root, { seed, debug }) {
 
   function startStory(then) {
     story.time = 0;
+    story.waited = 0;
     story.then = then;
     ui.menuFrom = 'title';
     ui.menu = 'story';
@@ -551,6 +599,10 @@ export function mountUI(root, { seed, debug }) {
     strategyRng = makeStrategyRng(state);
     reviewOpen = false;
     ui.armed = null;
+    ui.firstGame = !coachSeen();
+    ui.showAll = false;
+    ui.kitOpen = false;
+    kbdVillage = null;
     hideTip();
     stopEnding();
     crisisHold = 0;
@@ -657,6 +709,7 @@ export function mountUI(root, { seed, debug }) {
           audio.play(e.kind);
           planet.sync(state);
           planet.setSpeed(1);
+          if (e.kind === 'final') planet.finale?.(state.ending);
           structural = true;
           break;
       }
@@ -678,7 +731,7 @@ export function mountUI(root, { seed, debug }) {
     const stamp = els.quote.querySelector('.stamp');
     stamp.textContent = tx(INTERPS[e.interp].name);
     stamp.classList.add(e.interp);
-    els.quote.querySelector('p').textContent = tx(item.lines[e.interp]);
+    els.quote.querySelector('p').textContent = itemLine(state, e);
     els.quote.classList.add('on');
     quoteTimer = setTimeout(() => els.quote.classList.remove('on'), 6500);
   }
@@ -698,6 +751,7 @@ export function mountUI(root, { seed, debug }) {
   function endRun(kind) {
     stopEnding();
     hideTip();
+    endDrag(false);
     els.quote.classList.remove('on');
     if (kind === 'fail') {
       reviewOpen = true;
@@ -757,7 +811,9 @@ export function mountUI(root, { seed, debug }) {
     phoneTick(dt);
     // 开场故事：一条时间线往前走，播完自己结束
     if (ui.menu === 'story' && !away) {
-      story.time += dt;
+      // 网慢时先等第一段画面能播，最多等 3 秒，免得字幕和旁白自己先走了
+      if (story.time === 0 && story.waited < 3 && !storyReady(els.menu)) story.waited += dt;
+      else story.time += dt;
       if (story.time >= storyPlan().total) storyEnd();
       else updateStory(els.menu, story.time, audio);
     }
@@ -785,8 +841,14 @@ export function mountUI(root, { seed, debug }) {
   }
 
   function frame(now) {
-    tick(now);
+    // 先排下一帧：tick 里哪怕出了错，游戏也不能从此停住
     requestAnimationFrame(frame);
+    try {
+      tick(now);
+    } catch (err) {
+      console.error(err);
+      if (tickErrors++ === 0) toast(t('toast.error'), 9000);
+    }
   }
 
   /** 调试用：不等画面刷新，直接把游戏往前推若干秒 */
@@ -974,17 +1036,29 @@ export function mountUI(root, { seed, debug }) {
       }
       refresh();
     },
+    'show-all': () => {
+      ui.showAll = true;
+      ui.kitOpen = true;
+      render();
+      audio.play('tick');
+    },
     'tile-observe': () => {
+      if (state.phase !== 'play') return;
       ui.armed = ui.armed?.kind === 'observe' ? null : { kind: 'observe', id: 'observe' };
       audio.play('tick');
       refresh();
     },
     'tile-gather': () => {
+      if (state.phase !== 'play') return;
       ui.armed = ui.armed?.kind === 'gather' ? null : { kind: 'gather', id: 'gather' };
       audio.play('tick');
       refresh();
     },
-    'tile-miracle': (el) => cast(el.dataset.id),
+    'tile-miracle': (el) => {
+      cast(el.dataset.id);
+      mutedTile = el;
+      hideTip();
+    },
     'zoom-in': () => planet.zoomBy(1.35),
     'zoom-out': () => planet.zoomBy(1 / 1.35),
     'close-review': () => {
@@ -1008,6 +1082,15 @@ export function mountUI(root, { seed, debug }) {
       if (!rollback(state)) return;
       reviewOpen = false;
       resync();
+      // 回退批复是一条新消息：让手机响一声、记一条未读
+      phone.unread = 1;
+      audio.play('msg');
+      drawPhone();
+    },
+    'open-result': () => {
+      if (state.phase === 'play' || signalStage >= 0) return; // 回应还没演完
+      reviewOpen = true;
+      renderReview(els.overlay, state, { open: true, excuse });
     },
     'new-run': () => {
       newGame(randomSeedString());
@@ -1052,14 +1135,6 @@ export function mountUI(root, { seed, debug }) {
     actions[el.dataset.action]?.(el, ev);
   });
 
-  // 结局之后想回去看星球：点一下右上角的"审查"可以再打开
-  els.topbar.addEventListener('click', (ev) => {
-    if (state.phase === 'play' || !ev.target.closest('[data-ref="gen"]')) return;
-    if (signalStage >= 0) return; // 回应还没演完
-    reviewOpen = true;
-    renderReview(els.overlay, state, { open: true, excuse });
-  });
-
   // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速
   window.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
@@ -1069,7 +1144,11 @@ export function mountUI(root, { seed, debug }) {
       else if (ui.menu === 'credits') creditsEnd();
       else if (ui.menu === 'confirm') actions['confirm-no']();
       else if (ui.menu === 'settings') actions['close-settings']();
-      else if (!ui.menu && phone.open) setPhone(false);
+      else if (!ui.menu && ui.armed) {
+        ui.armed = null;
+        kbdVillage = null;
+        refresh();
+      } else if (!ui.menu && phone.open) setPhone(false);
       else if (!ui.menu) actions['open-settings']();
       return;
     }
@@ -1093,6 +1172,7 @@ export function mountUI(root, { seed, debug }) {
     }
     if (ui.menu) return;
     if (ev.target.closest?.('input, select, textarea')) return;
+    if (ui.armed && state.phase === 'play' && keyboardUse(ev)) return;
     // M：打开或收起手机
     if (ev.code === 'KeyM') {
       actions['phone-toggle']();
@@ -1108,6 +1188,30 @@ export function mountUI(root, { seed, debug }) {
     if (document.activeElement?.closest?.('button')) document.activeElement.blur();
     setSpeed(v);
   });
+
+  /**
+   * 不用鼠标：选中物品（或观察、采集）之后，Tab 在村落间切换，回车就用在那个村。返回 true = 这次按键已经用掉了
+   */
+  function keyboardUse(ev) {
+    const vs = foundedVillages(state);
+    if (ev.code === 'Tab') {
+      ev.preventDefault();
+      const at = vs.findIndex((v) => v.id === kbdVillage);
+      const next = vs[(at + (ev.shiftKey ? -1 : 1) + vs.length) % vs.length] ?? vs[0];
+      kbdVillage = next.id;
+      planet.focus?.(next.id);
+      toast(t('toast.kbdPick', { village: next.name }), 4000);
+      return true;
+    }
+    if ((ev.code !== 'Enter' && ev.code !== 'NumpadEnter') || kbdVillage == null) return false;
+    ev.preventDefault(); // 焦点还在格子上时，回车不要顺便把格子再点一次
+    const spot = planet.spotNear?.(kbdVillage);
+    if (ui.armed.kind === 'observe') useOn(ui.armed, kbdVillage, spot, false);
+    else if (!spot) toast(t('toast.blocked'), 2600);
+    else if (ui.armed.kind === 'gather') gatherAt(spot);
+    else useOn(ui.armed, kbdVillage, spot, false);
+    return true;
+  }
 
   // 设置里的音量条：拖的时候立刻生效，松手时响一声让玩家听听大小
   root.addEventListener('input', (ev) => {
@@ -1127,7 +1231,7 @@ export function mountUI(root, { seed, debug }) {
   // 鼠标停在投放仓的格子上：说明卡讲这个东西
   root.addEventListener('pointerover', (ev) => {
     const tile = ev.target.closest('.tile[data-kind]');
-    if (!tile || drag?.started || tipTile === tile) return;
+    if (!tile || drag?.started || tipTile === tile || tile === mutedTile) return;
     tipTile = tile;
     ui.detail = { kind: tile.dataset.kind, id: tile.dataset.id };
     updateTip();
@@ -1135,6 +1239,7 @@ export function mountUI(root, { seed, debug }) {
   root.addEventListener('pointerout', (ev) => {
     const tile = ev.target.closest('.tile[data-kind]');
     if (!tile || tile.contains(ev.relatedTarget)) return;
+    mutedTile = null;
     hideTip();
   });
 
@@ -1151,6 +1256,7 @@ export function mountUI(root, { seed, debug }) {
   function startDrag() {
     if (!drag || drag.started) return;
     drag.started = true;
+    drag.wasArmed = ui.armed; // 如果只是"按得久了一点"的点击，要能还原到按下之前
     ui.armed = null;
     hideTip();
     const ghost = document.createElement('div');
@@ -1214,6 +1320,8 @@ export function mountUI(root, { seed, debug }) {
       // 这个村已经比别人多收了好几件：照样能投，但提醒一句别的村会不满
       drag.envy = !!drag.hit && envyOf(state, hit.village) > 0;
       if (drag.envy) label = t('drop.envy', { name: label });
+      const odds = drag.hit ? villageOdds(drag.id, hit.village) : '';
+      if (odds) label += `\n${odds}`;
     } else {
       drag.hit = hit && hit.village >= 0 ? hit : null;
       drag.far = !!hit && !drag.hit;
@@ -1228,7 +1336,8 @@ export function mountUI(root, { seed, debug }) {
     document.body.classList.toggle('drop-no', no);
   }
 
-  function endDrag(apply) {
+  /** upOn：松手时鼠标底下的元素。还在原来那个格子上，就当成一次普通点击 */
+  function endDrag(apply, upOn = null) {
     if (!drag) return;
     clearTimeout(drag.timer);
     const d = drag;
@@ -1236,8 +1345,13 @@ export function mountUI(root, { seed, debug }) {
     if (!d.started) return;
     d.ghost.remove();
     document.body.classList.remove('dragging-item', 'drop-no');
-    suppressClick = true;
-    setTimeout(() => (suppressClick = false), 0);
+    const tile = upOn?.closest?.('[data-drag]');
+    const stillThere = !!tile && tile.dataset.drag === d.kind && tile.dataset.id === d.id;
+    if (stillThere) ui.armed = d.wasArmed; // 接着会收到浏览器的 click 事件，由它处理
+    else {
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false), 0);
+    }
     if (apply && d.hit) {
       if (d.kind === 'miracle') cast(d.id, d.hit.p);
       else if (d.kind === 'gather') gatherAt(d.hit.p);
@@ -1263,10 +1377,10 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('pointermove', (ev) => {
     armedHover(ev.clientX, ev.clientY);
     if (!drag) return;
-    if (!drag.started && Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 3) startDrag();
+    if (!drag.started && Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 6) startDrag();
     moveDrag(ev.clientX, ev.clientY);
   });
-  window.addEventListener('pointerup', () => endDrag(true));
+  window.addEventListener('pointerup', (ev) => endDrag(true, ev.target));
   window.addEventListener('pointercancel', () => endDrag(false));
   window.addEventListener('blur', () => endDrag(false));
 
@@ -1284,6 +1398,13 @@ export function mountUI(root, { seed, debug }) {
     reviewOpen = false;
     resync();
   });
+
+  // 显卡重置、电脑睡眠唤醒时星球画面会暂时没有：先把时间停住
+  els.canvas.addEventListener('planet-context-lost', () => {
+    setSpeed(0);
+    toast(t('toast.contextLost'), 9000);
+  });
+  els.canvas.addEventListener('planet-context-restored', () => toast(t('toast.contextBack'), 4000));
 
   newGame(seed);
   drawMenu();

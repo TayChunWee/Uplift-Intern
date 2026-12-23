@@ -12,6 +12,7 @@ import { listSep, t, tx } from '../i18n.js';
 import { esc, deltaChips } from './dom.js';
 import { icon } from './icons.js';
 import { isPhoneEntry } from './phone.js';
+import { itemLine, miracleLine, rediscoverLine } from './lines.js';
 
 /**
  * 一条日志怎么显示。
@@ -22,7 +23,7 @@ function entryView(e, s) {
   switch (e.kind) {
     case 'miracle': {
       const m = MIRACLE_BY_ID[e.id];
-      return { cls: 'miracle', ico: icon('miracle', e.id), row: esc(t('report.miracleHead', { name: m.name })), text: tx(m.line), meta: deltaChips(e.deltas) };
+      return { cls: 'miracle', ico: icon('miracle', e.id), row: esc(t('report.miracleHead', { name: m.name })), text: miracleLine(e), meta: deltaChips(e.deltas) };
     }
     case 'rediscover': {
       const item = ITEM_BY_ID[e.itemId];
@@ -30,7 +31,7 @@ function entryView(e, s) {
         cls: 'redis',
         ico: icon('item', e.itemId),
         row: esc(t('report.rediscoverHead', { item: item.name })),
-        text: t(`report.rediscover.${e.from}`, { gens: e.gens, item: item.name }),
+        text: rediscoverLine(e),
         meta: deltaChips(e.deltas),
       };
     }
@@ -45,7 +46,7 @@ function entryView(e, s) {
         cls: 'item',
         ico: icon('item', e.itemId),
         row: `<span class="entry-what">${esc(t('report.itemRow', { item: item.name, village }))}</span><span class="stamp ${e.interp}">${esc(tx(INTERPS[e.interp].name))}</span>`,
-        text: tx(item.lines[e.interp]),
+        text: itemLine(s, e),
         meta: deltaChips(e.deltas),
       };
     }
@@ -57,6 +58,8 @@ function entryView(e, s) {
         text: t('report.envyLine', { village: s.villages[e.village]?.name }),
         meta: deltaChips(e.deltas),
       };
+    case 'weary':
+      return { cls: 'sys', text: t('report.weary', { village: s.villages[e.village]?.name }) };
     case 'era':
       return { cls: 'era', text: t('report.eraUp', { era: ERAS[e.era].name }) };
     case 'village':

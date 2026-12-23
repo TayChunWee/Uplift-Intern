@@ -63,7 +63,8 @@ export const FINAL_ENDINGS = [
   {
     id: 'late_bloomers',
     grade: 'C',
-    when: { minEra: 5 },
+    // 门槛从 5 提到 6：什么都不做科技也会自己涨到第 6 时代前后，原来“还在钻木取火”根本走不到
+    when: { minEra: 6 },
     name: { en: 'Late Bloomers', zh: '大器晚成', ja: '大器晩成' },
     text: {
       en: 'Promising. Slow. The Council has scheduled a follow-up review in 3,000 years.',

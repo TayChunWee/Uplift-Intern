@@ -31,7 +31,7 @@ export const BODY_TYPES = {
     },
   },
   lanky: {
-    name: { en: 'Runners', zh: '疾行者', ja: '急ぎ足' },
+    name: { en: 'Runners', zh: '疾行者', ja: '韋駄天' },
     interp: { tool: 0.55, toy: 1.3, weapon: 1.2 },
     tech: -12,
     effect: { tech: 0.6, other: 1.3 }, // 想得少、做得多：科技收益打折，其他效果放大
@@ -43,7 +43,7 @@ export const BODY_TYPES = {
     reveal: {
       en: 'Runners. Quick to act, slow to understand. Whatever they decide a thing is, they do a great deal of it.',
       zh: '疾行者。动手快，明白得慢。不管他们认定一件东西是什么，都会拿它大干一场。',
-      ja: '急ぎ足。動くのは早く、わかるのは遅い。物を何だと決めたにせよ、それを盛大にやる。',
+      ja: '韋駄天。動くのは早く、わかるのは遅い。物を何だと決めたにせよ、それを盛大にやる。',
     },
   },
   burly: {

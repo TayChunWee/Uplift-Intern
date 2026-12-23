@@ -297,6 +297,12 @@ export function mountStory(el) {
   for (const v of el.querySelectorAll('.story-video')) v.addEventListener('error', () => v.remove());
 }
 
+/** 第一段视频能播了吗（放不出来、拿掉了也算可以开始） */
+export function storyReady(el) {
+  const v = el.querySelector('.story-layer[data-scene="0"] .story-video');
+  return !v || v.readyState >= 3;
+}
+
 /** 玩家切到别的应用或别的标签页时停住画面（on = true），回来再接着放。时间线由 app.js 停 */
 export function holdStory(el, on) {
   const root = el.querySelector('.story');

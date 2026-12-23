@@ -3,6 +3,8 @@
 //   items：这些物品都要作为文物存在
 //   allInterp：上面这些文物都要是这种解读（被重新发现的算工具）
 //   allRediscovered：上面这些文物都要被重新发现过
+//   anyInterp：上面这些文物里至少有一件是这种解读
+//   minEra：至少到了哪个时代
 //   minStat：数值下限
 //   minInterpCount：某种解读的文物至少有几件
 // 效果：deltas 数值变化；randomSign 随机取正负；setEra 直接跳到某个时代。文案为 AI 草稿。
@@ -10,12 +12,12 @@ export const COMBOS = [
   {
     id: 'cooking',
     when: { items: ['ember', 'pot'], allInterp: 'tool' },
-    deltas: { contentment: 10, tech: 15 },
+    deltas: { aggression: 6, tech: 15 },
     name: { en: 'The Cooking Revolution', zh: '烹饪革命', ja: '料理革命' },
     text: {
-      en: 'Someone put the hollow stone on the sky-ember. Food is now soft, hot, and discussed at length.',
-      zh: '有人把空心石头架在了天火上。食物从此又软又热，还成了大家最爱聊的话题。',
-      ja: '誰かが空ろな石を天の火にかけた。食べ物は柔らかく、熱くなり、延々と語られるようになった。',
+      en: 'Someone put the hollow stone on the sky-ember. Food is now soft, hot, and argued about at length.',
+      zh: '有人把空心石头架在了天火上。食物从此又软又热，至于谁家做得对，一直吵到现在。',
+      ja: '誰かが空ろな石を天の火にかけた。食べ物は柔らかく、熱くなり、どちらの味付けが正しいかで延々ともめるようになった。',
     },
   },
   {
@@ -32,7 +34,7 @@ export const COMBOS = [
   {
     id: 'library',
     when: { items: ['alphabet', 'press'], allInterp: 'tool' },
-    deltas: { tech: 25, aggression: -10 },
+    deltas: { tech: 25 },
     name: { en: 'The Great Library', zh: '大图书馆', ja: '大図書館' },
     text: {
       en: 'Marks plus the copying machine: a building full of arguments nobody has to shout.',
@@ -76,7 +78,9 @@ export const COMBOS = [
   },
   {
     id: 'early_contact',
-    when: { items: ['radio', 'smartphone'], allRediscovered: true },
+    // 原来要求两件都被重新发现：手机要到最后一个时代才可能被搞懂，这个组合等于不存在。
+    // 现在：两件都在地上、其中一件被当成工具（包括后来搞懂的），且至少到了火药时代前后
+    when: { items: ['radio', 'smartphone'], anyInterp: 'tool', minEra: 5 },
     deltas: {},
     setEra: 8,
     name: { en: 'Early Contact', zh: '提前接触', ja: '早すぎた接触' },

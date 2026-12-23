@@ -25,6 +25,8 @@ export function interpretWeights(state, item, village = null) {
   for (const m of STAT_WEIGHT_MODS) {
     if (state.stats[m.stat] >= m.min) w[m.interp] *= m.mult;
   }
+  // 4. 神迹刚过去：丰收之后爱玩，日食之后敬畏
+  if (state.mood && state.tick < state.mood.until) w[state.mood.interp] *= state.mood.mult;
   return w;
 }
 

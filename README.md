@@ -81,6 +81,7 @@ Ranked from 5 ratings. Sources: the [results page](https://itch.io/jam/honest-ai
 | `Space` | Pause or resume |
 | `1` / `2` | Normal speed / double speed |
 | Hover over anything in the cargo bay | Details |
+| Pick a gift (or a tool), press Tab to choose a village, then Enter | Use it without the mouse |
 
 Desktop browsers with a mouse. English, 简体中文 and 日本語; language and volume are under Settings.
 
@@ -103,7 +104,7 @@ Use `tools/serve.py` rather than `python -m http.server`: it tells the browser n
 Plain HTML, CSS and JavaScript as ES modules. No engine, no framework, no third-party libraries, no bundler. About 15,000 lines.
 
 - **A WebGL renderer written by hand.** The planet is true 3D. Every model (villagers, animals, trees, rocks, buildings, all 24 items) is low-poly geometry generated in code; there are no model or texture files.
-- **A deterministic engine.** The simulation advances in fixed steps and takes all its randomness from one seeded generator kept in the game state, so a seed replays a run exactly. The engine never touches the DOM, which is how the balance was tested: bots played hundreds of seeded runs to compare strategies.
+- **A deterministic engine.** The simulation advances in fixed steps and takes all its randomness from one seeded generator kept in the game state, so the same seed with the same moves at the same moments replays a run exactly. The engine never touches the DOM, which is how the balance was tested: bots played hundreds of seeded runs to compare strategies.
 - **The picture never decides anything.** The planet layer only reads the game state. What you see is a performance of what the engine already resolved.
 - **Three languages throughout.** Every piece of content is written as `{ en, zh, ja }`.
 - **Sound that survives a missing file.** Most effects are short recordings, but each one has a synthesized stand-in written in WebAudio, and the music falls back to a generated drone.
@@ -132,7 +133,7 @@ This is an Honest AI Jam entry, so here it is plainly. The author is **ovob**; t
 | In-game text | Claude drafted, ovob chose and corrected | English and Chinese. Japanese was added after the jam: translated by Claude, not yet checked by a native speaker |
 | Opening film | Seedance 2.0 (AI video) | Asked for by the author after rejecting Claude's code-drawn version. Claude wrote the prompts, using real screenshots as reference |
 | Narration | Seed Audio 1.5 (AI voice) | Claude wrote the lines; the author picked the two voices by ear |
-| Music | Seven human composers | Existing CC0 tracks, picked by ear by the author |
+| Music | Five human composers (seven tracks) | Existing CC0 tracks, picked by ear by the author |
 | Sound effects | CC0 recordings, chosen by Claude | Claude cannot hear: it chose by file names, measurements and spectrograms. The author listened and sent batches back over six rounds. Five sounds are synthesized by code |
 | itch.io page | Claude prepared, ovob reviewed | Every image is a real in-game capture |
 | This README | Claude | Drafted from the logbook |

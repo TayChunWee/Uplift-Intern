@@ -208,8 +208,9 @@ export function setEra(world, era, instant = false) {
       plot.pop = instant ? 1 : 0;
     }
   }
-  // 新盖起来的建筑可能压到地上的文物：把文物挪到旁边的空地
-  for (const art of world.artifacts ?? []) art.p = clearSpot(world, art.village, art.p, art);
+  // 新盖起来的建筑可能压到地上的文物：只挪被建筑压住的那几件，挪到旁边的空地。
+  // 树、石头或别的文物挨得近不算：村里东西多的时候那样会让文物每换一个时代就跳一次，玩家选的落点就丢了
+  for (const art of world.artifacts ?? []) if (underBuilding(art.village, art.p)) art.p = clearSpot(world, art.village, art.p, art);
   // 人口：随时代增长，按各村的住房数量分配
   const want = 48 + era * 24;
   const vs = activeVillages(world);
@@ -276,7 +277,6 @@ function ringPoint(world, center, dist) {
 }
 
 // ───── 文物 ─────
-/** 屏幕上指着 p：这算投给哪个村、东西实际会落在哪。离所有已建立的村落都太远就返回 null。 */
 /** 离 p 最近的、已经建立的村落（DROP_RANGE 以内）；没有就返回 null */
 export function villageNear(world, p) {
   let best = null;
@@ -291,6 +291,10 @@ export function villageNear(world, p) {
   return best;
 }
 
+const plotRadius = (plot) => (FOOTPRINT[plot.type] ?? 4) + 1;
+/** p 是不是压在村子里某座建筑的占地上 */
+const underBuilding = (v, p) => v.plots.some((plot) => plot.type && !WALKABLE.has(plot.type) && angleBetween(p, plot.p) < plotRadius(plot) * U);
+
 /**
  * 村子里放不了东西的地方：建筑、树和石头、已经在地上的文物。
  * 返回 [{ p, r }]，r 是长度单位。判定和画面上的红圈用的是同一份。
@@ -299,7 +303,7 @@ export function dropBlocks(world, v, skip = null) {
   const out = [];
   for (const plot of v.plots) {
     if (!plot.type || WALKABLE.has(plot.type)) continue;
-    out.push({ p: plot.p, r: (FOOTPRINT[plot.type] ?? 4) + 1 });
+    out.push({ p: plot.p, r: plotRadius(plot) });
   }
   for (const d of v.deco) if (!d.gone) out.push({ p: d.p, r: 2.4 * d.s });
   for (const art of world.artifacts) if (art !== skip && art.village === v) out.push({ p: art.p, r: 4 });
@@ -356,12 +360,16 @@ export function addPending(world, itemId, villageIndex, p) {
   return art;
 }
 
-/** 给新文物腾地方：全星球和每个村都有上限，最老的被岁月埋掉 */
+/**
+ * 给新文物腾地方：每个村和全星球都有上限，最老的（index 最小的）被岁月埋掉。
+ * 先看村里的、再看全星球的，这样结果和 syncArtifacts 里"从新到旧挑"完全一致。
+ */
 function makeRoom(world, v) {
-  const settled = world.artifacts.filter((a) => !a.pending);
-  if (settled.length >= MAX_ARTIFACTS) removeArtifact(world, settled[0]);
+  const oldest = (list) => list.reduce((a, b) => (b.index < a.index ? b : a));
   const mine = world.artifacts.filter((a) => !a.pending && a.village === v);
-  if (mine.length >= MAX_PER_VILLAGE) removeArtifact(world, mine[0]);
+  if (mine.length >= MAX_PER_VILLAGE) removeArtifact(world, oldest(mine));
+  const settled = world.artifacts.filter((a) => !a.pending);
+  if (settled.length >= MAX_ARTIFACTS) removeArtifact(world, oldest(settled));
 }
 
 /** 居民认定之后，把"刚投下的物品"转正成第 index 件文物（位置不变） */
@@ -376,6 +384,7 @@ export function settleArtifact(world, art, index) {
 export function placeArtifact(world, index, itemId, interp, villageIndex = 0, p = null) {
   const existing = world.artifacts.find((a) => a.index === index);
   if (existing) {
+    existing.itemId = itemId;
     existing.interp = interp;
     return existing;
   }
@@ -393,12 +402,51 @@ export function removeArtifact(world, art) {
 
 /** 让文物和结算后的 state.artifacts 对齐（保留已有落点） */
 export function syncArtifacts(world, stateArtifacts) {
-  for (const a of [...world.artifacts]) if (!a.pending && a.index >= stateArtifacts.length) removeArtifact(world, a);
-  const start = Math.max(0, stateArtifacts.length - MAX_ARTIFACTS);
-  for (let i = start; i < stateArtifacts.length; i++) {
+  // 先定下该留在地上的是哪几件（从新到旧挑，受每村和全星球上限的限制），再删掉多余的、补上缺的。
+  // 不能把所有文物挨个放一遍：被埋掉的旧文物会挤掉新的，新的又被补回来，整村的东西全换了位置
+  const keep = new Set();
+  const count = new Map();
+  for (let i = stateArtifacts.length - 1; i >= 0 && keep.size < MAX_ARTIFACTS; i--) {
+    const v = stateArtifacts[i].village ?? 0;
+    const n = count.get(v) ?? 0;
+    if (n >= MAX_PER_VILLAGE) continue;
+    count.set(v, n + 1);
+    keep.add(i);
+  }
+  for (const a of [...world.artifacts]) if (!a.pending && !keep.has(a.index)) removeArtifact(world, a);
+  for (let i = 0; i < stateArtifacts.length; i++) {
+    if (!keep.has(i)) continue;
     const a = stateArtifacts[i];
     placeArtifact(world, i, a.itemId, a.interp, a.village ?? 0).rediscovered = !!a.rediscovered;
   }
+}
+
+/**
+ * 给键盘投放用：村子附近现在能投东西的一个位置（判定和鼠标投放一样用 dropCheck），没有就返回 null。
+ * 不掷随机数：同样的局面总是给同一个点。
+ */
+export function openSpot(world, villageIndex) {
+  const v = world.villages[villageIndex];
+  if (!v || world.era < v.founded) return null;
+  const blocks = dropBlocks(world, v);
+  let best = null;
+  let bestScore = -Infinity;
+  for (const rho of [20, 24, 16, 30, 36, 12, 42, 48, 53, 8]) {
+    for (let k = 0; k < 24; k++) {
+      const p = polar(v.c, v.e1, v.e2, v.rot + (k / 24) * TAU, rho * U);
+      const chk = dropCheck(world, p);
+      if (!chk.ok || chk.village !== villageIndex) continue;
+      // 周围越空越好（超过 6 个单位就算够空了），同样空的话挑离内环近的
+      let gap = 6;
+      for (const b of blocks) gap = Math.min(gap, angleBetween(p, b.p) / U - b.r);
+      const score = gap - Math.abs(rho - 20) * 0.1;
+      if (score > bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+  }
+  return best;
 }
 
 // ───── 采集 ─────
@@ -674,10 +722,11 @@ export function stepWorld(world, dt) {
     if (omen && (r.seed * 7.31) % 1 < omen.share && (!omen.p || dot(r.p, omen.p) > omen.cos)) {
       // 神迹：停下手里的事，一起仰望 / 祈祷 / 跳舞
       r.state = 'act';
-      r.act = omen.act;
+      // alt：一部分人做另一个动作（结局里有人跪拜、有人举手）；face：大家朝着哪儿
+      r.act = omen.alt && (r.seed * 3.17) % 1 < omen.altShare ? omen.alt : omen.act;
       r.tool = null;
       r.until = r.t + 0.6;
-      if (omen.p) facing = tangentToward(r.p, omen.p);
+      if (omen.p || omen.face) facing = tangentToward(r.p, omen.p ?? omen.face);
     } else if (look && r.target?.kind !== 'artifact' && dot(r.p, look.p) > lookCos) {
       // 抬头看天上掉下来的东西
       r.state = 'act';
