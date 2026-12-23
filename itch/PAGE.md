@@ -196,7 +196,7 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
 >
-> **2026-12-24 02:35：新包作者已传到 itch**（upload id 21816903，AI 核对：96 个文件里 95 个逐字节一致，`index.html` 只多了 itch 自己插的一行脚本）。截图、动图、嵌入背景已在本地重做，devlog 草稿在 `devlog-review-pass.md`；换到 itch 上的进度见 LOGBOOK 同一天的条目。
+> **2026-12-24 02:35：新包作者已传到 itch**（upload id 21816903，AI 核对：96 个文件里 95 个逐字节一致，`index.html` 只多了 itch 自己插的一行脚本）。同一天 AI 在作者的 Chrome 里换了四张截图、正文动图、嵌入背景，在"赛后加了什么"后面补了一句，发了 devlog（`devlog-review-pass.md`）。**itch 上现在不欠东西。** 封面、横幅、开场故事那张截图没换。操作经验：itch 编辑页只有在 Chrome 露在最前面时才稳定响应；截图的增删即时生效，不用点 Save；往编辑器里写完内容要真的按一次键，隐藏字段才会同步。
 >
 > **2026-12-24：itch 上现在欠一次上传。**（已传，见上一条。） 赛后全面排查的修改（提交 `bb0177d`）已发布到网页版（版本 `1798041338-cf7f`，和本地逐个一致），`uplift-intern-web.zip` 已重新生成（96 个文件）。**要作者做的**：在 itch 的 Edit game 页传上新的 `uplift-intern-web.zip`，勾上 "This file will be played in the browser"，保存；旧文件先别删，新版在页面上能玩了再删。传完告诉 AI 核对。页面文字和截图这次没有改。
 >

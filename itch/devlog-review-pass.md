@@ -1,7 +1,8 @@
 # Devlog：赛后大检查这一版
 
-状态：草稿（2026-12-24 AI 起草，作者说"该发devlog就发"）。
-发的时候：Post type 选 Major update；**不要附游戏文件**；上半部分英文，下半部分中文。
+状态：**已发**（2026-12-24，AI 在作者的 Chrome 里发的，作者先上传了新包）。
+地址：https://taychunwee.itch.io/uplift-intern/devlog/1901144/57-fixes-a-gentler-first-mission-and-a-camera-on-the-ground
+类型 Major update，没有附游戏文件，配了四张新截图，正文和下面逐段一致。
 
 标题（英文）：`57 fixes, a gentler first mission, and a camera on the ground`
 
