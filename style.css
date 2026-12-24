@@ -3454,6 +3454,12 @@ body.dragging-item * {
 .entry.compact.shared.open .entry-gen {
   display: none; /* 展开后最后一行是台词，不和它抢位置 */
 }
+/* 给行尾的"第 N 代"留位置：放得下就在同一行，放不下这块空白自己换到下一行，不会叠在字上 */
+.entry.compact.shared:not(.open) .entry-envy::after {
+  content: '';
+  display: inline-block;
+  width: 58px;
+}
 /* 日志里的数值变化排紧一点：一条少占一两行，能多看见一条 */
 .entry.compact .entry-meta .chip {
   padding: 0 6px;
