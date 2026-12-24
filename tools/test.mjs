@@ -685,6 +685,25 @@ test('写给人看的整数不跨界：写着 90 就一定在倒计时，写着 
   }
 });
 
+test('上司的短评：每句都有文字，一局不重复；好斗开始自己涨的那个时代一定说明', async () => {
+  const { newBoss, bossNote } = await import('../src/ui/boss.js');
+  const starts = STATS.find((d) => d.id === 'aggression').drift.minEra;
+  const rule = `vrell.note.era.${starts}`;
+  let reached = 0;
+  for (let i = 0; i < 12; i++) {
+    const s = S.createGame(`BOSS-${i}`);
+    autoPlayToEnd(s, makeStrategyRng(s), 'careful');
+    const memo = newBoss();
+    const keys = s.log.map((e) => bossNote(e, memo)?.key).filter(Boolean);
+    assert.equal(new Set(keys).size, keys.length, '同一句说了两遍');
+    for (const k of keys) assert.ok(k in dict.en, k);
+    if (!s.log.some((e) => e.kind === 'era' && e.era === starts)) continue;
+    reached++;
+    assert.ok(keys.includes(rule), `BOSS-${i} 到了第 ${starts} 个时代，没说好斗会自己涨`);
+  }
+  assert.ok(reached >= 6, `只有 ${reached} 局走到那个时代`);
+});
+
 test('警告按原因说：礼物全给一个村时，好斗变黄的主要原因是别的村眼红；日志里记着领先几件', async () => {
   const { warnByKey } = await import('../src/ui/phone.js');
   let seen = 0;

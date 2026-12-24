@@ -7,7 +7,8 @@ const GAP = 32 * CONFIG.tps; // 两条短评至少隔这么久（引擎步数）
 const GAP_BIG = 9 * CONFIG.tps; // 重要的事可以跟得紧一点
 const HUSH = 14 * CONFIG.tps; // 刚发过警告或危机，先不说俏皮话
 const HABIT = 3; // 同一个村第几次把东西认成同一类时，上司看出了苗头
-const ERA_NOTES = new Set([2, 4, 5, 6, 7]);
+const ERA_NOTES = new Set([2, 3, 4, 5, 6, 7]);
+const RULES = new Set(['era.3']); // 说的是规则（从这个时代起好斗会自己涨），不是俏皮话：不管刚说过什么都要说
 
 export const newBoss = () => ({ last: -Infinity, alarm: -Infinity, said: new Set(), gifts: 0, kinds: new Set(), reads: {}, miracles: 0, samples: 0 });
 
@@ -51,8 +52,10 @@ export function bossNote(e, memo) {
   const r = react(e, memo);
   if (!r || memo.said.has(r[0])) return null;
   const [id, big] = r;
-  if (e.kind !== 'calm' && e.tick - memo.alarm < HUSH) return null;
-  if (e.tick - memo.last < (big ? GAP_BIG : GAP)) return null;
+  if (!RULES.has(id)) {
+    if (e.kind !== 'calm' && e.tick - memo.alarm < HUSH) return null;
+    if (e.tick - memo.last < (big ? GAP_BIG : GAP)) return null;
+  }
   memo.said.add(id);
   memo.last = e.tick;
   return { key: `vrell.note.${id}`, vars: { gens: e.gens } };
