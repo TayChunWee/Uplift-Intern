@@ -3732,6 +3732,7 @@ body.dragging-item * {
 .stat-pop {
   position: absolute;
   bottom: 2px;
+  margin-left: calc(var(--n, 0) * var(--dir, 1) * 58px); /* 同一条上第几个：往中间那一侧错开（hud.js 的 popStats） */
   z-index: 5;
   padding: 0 7px;
   border-radius: 999px;
@@ -5061,6 +5062,7 @@ body,
     left: auto !important;
     right: 8px;
     bottom: 12px;
+    margin: 0 calc(var(--n, 0) * 48px) 0 0; /* 窄窗口里从右往左排 */
     font-size: 12px;
   }
   .stat[data-stat='tech'] .stat-pop {

@@ -54,6 +54,9 @@ function plateOf(el) {
 const tag = (e) => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
 const name = (e) => tag(e) + (e.parentElement ? ` < ${tag(e.parentElement)}` : '');
 
+/** 直接写着字，或者字包在一层行内标签里（例如顶栏的 T 编号加时代名） */
+const holdsText = (n) => (n.nodeType === 3 ? !!n.data.trim() : n.nodeType === 1 && getComputedStyle(n).display.startsWith('inline') && !!n.textContent.trim());
+
 function visibleTexts() {
   const out = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -94,7 +97,7 @@ export function scan() {
   const cut = new Map();
   for (const e of document.querySelectorAll('body *')) {
     if (e.closest('svg, .sr-only') || !e.clientWidth || e.scrollWidth <= e.clientWidth + 1) continue;
-    if (!/hidden|clip/.test(getComputedStyle(e).overflowX) || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || !visible(e)) continue;
+    if (!/hidden|clip/.test(getComputedStyle(e).overflowX) || ![...e.childNodes].some(holdsText) || !visible(e)) continue;
     cut.set(name(e), `${e.textContent.trim().slice(0, 40)}（少 ${e.scrollWidth - e.clientWidth} 像素）`);
   }
 

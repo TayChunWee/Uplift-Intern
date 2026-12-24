@@ -212,8 +212,12 @@ export function popStats(el, deltas) {
     pop.className = `stat-pop ${deltaClass(k, v)}`;
     pop.textContent = fmtDelta(v);
     pop.style.left = `${Math.max(7, Math.min(93, Number.isFinite(at) ? at : 50))}%`;
-    const wait = r.node.querySelectorAll('.stat-pop').length * 0.22;
+    // 同一条上还有别的没散（投礼物时自己村 +3、别的村 −3 会一起来）：往中间那一侧错开一格，两个都读得出来
+    const busy = r.node.querySelectorAll('.stat-pop').length;
+    const wait = busy * 0.22;
     pop.style.animationDelay = `${wait}s`;
+    pop.style.setProperty('--n', busy % 3);
+    pop.style.setProperty('--dir', at > 50 ? -1 : 1);
     r.node.appendChild(pop);
     setTimeout(() => pop.remove(), (wait + 1.7) * 1000);
   }
