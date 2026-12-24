@@ -6,10 +6,12 @@ export const TAU = Math.PI * 2;
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // ───── 向量（长度 3 的数组） ─────
+/** 向量长度。不用 Math.hypot：它为了防溢出慢好几倍，还会在堆上留垃圾，而这里一帧要算几万次 */
+export const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const norm = (a) => {
-  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  const l = len3(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 export const angleBetween = (a, b) => Math.acos(clamp(dot(a, b), -1, 1));
@@ -24,7 +26,7 @@ export function anyPerp(p) {
 export function tangentToward(p, t) {
   const d = dot(p, t);
   const v = [t[0] - p[0] * d, t[1] - p[1] * d, t[2] - p[2] * d];
-  const l = Math.hypot(v[0], v[1], v[2]);
+  const l = len3(v[0], v[1], v[2]);
   if (l < 1e-6) return anyPerp(p);
   return [v[0] / l, v[1] / l, v[2] / l];
 }
@@ -50,7 +52,7 @@ export function qMul(a, b) {
   ];
 }
 export function qNorm(q) {
-  const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  const l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]) || 1;
   return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
 }
 /** 四元数 → 3×3 旋转矩阵（列主序 Float32Array(9)） */
@@ -140,9 +142,56 @@ function icoTris(detail) {
   });
   return out;
 }
-const ICO = [icoTris(0), icoTris(1), icoTris(2)];
+/** 球的三角形里同一个点会出现五六次：先找出不重复的点，再记每个三角形顶点是第几个，变换和开方就只做一遍 */
+function icoIndexed(detail) {
+  const src = icoTris(detail);
+  const seen = new Map();
+  const pts = [];
+  const idx = new Uint16Array(src.length / 3);
+  for (let i = 0; i < idx.length; i++) {
+    const key = `${src[i * 3]},${src[i * 3 + 1]},${src[i * 3 + 2]}`;
+    let k = seen.get(key);
+    if (k == null) {
+      k = pts.length / 3;
+      seen.set(key, k);
+      pts.push(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]);
+    }
+    idx[i] = k * 6;
+  }
+  return { pts: new Float64Array(pts), idx };
+}
+const ICO = [icoIndexed(0), icoIndexed(1), icoIndexed(2)];
+
+/** 把一圈分成 n 份时每个分点的 cos、sin（第 0 到第 n 个）。边数就那么几种，算一次记下来 */
+const RINGS = [];
+function ringOf(n) {
+  let t = RINGS[n];
+  if (!t) {
+    t = RINGS[n] = new Float64Array((n + 1) * 2);
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * TAU;
+      t[i * 2] = Math.cos(a);
+      t[i * 2 + 1] = Math.sin(a);
+    }
+  }
+  return t;
+}
 /** 给星球本体用的高细分球：返回单位球上的三角形顶点数组 */
 export const icoSphere = (detail) => icoTris(detail);
+
+/** 圆管侧面的顶点编号：每条边两个三角形。第 i 个分点占 12 个数，前 6 个是下圈，后 6 个是上圈 */
+const TUBES = [];
+function tubeIndex(sides) {
+  let t = TUBES[sides];
+  if (!t) {
+    t = TUBES[sides] = new Uint16Array(sides * 6);
+    for (let i = 0; i < sides; i++) {
+      const a = i * 12, b = a + 12;
+      t.set([a, b, b + 6, a, b + 6, a + 6], i * 6);
+    }
+  }
+  return t;
+}
 
 // ───── 网格构建器 ─────
 // 当前变换是一个 3×4 仿射矩阵：列 X、Y、Z（m[0..8]）和平移 T（m[9..11]）。
@@ -269,6 +318,11 @@ export class Mesh {
     this.n++;
   }
 
+  /** 把算好的一个点（位置 3 + 法线 3，从 g 的第 o 个数起）写成一个顶点 */
+  _put(g, o, col) {
+    this._vert(g[o], g[o + 1], g[o + 2], g[o + 3], g[o + 4], g[o + 5], col);
+  }
+
   /**
    * 放一个平面三角形（世界坐标）。法线取面法线，并保证朝向背离 (cx,cy,cz)。
    * unlit = true 时法线写 0，表示不受光照。
@@ -283,7 +337,7 @@ export class Mesh {
       nx = uy * vz - uz * vy;
       ny = uz * vx - ux * vz;
       nz = ux * vy - uy * vx;
-      const l = Math.hypot(nx, ny, nz) || 1;
+      const l = len3(nx, ny, nz) || 1;
       nx /= l; ny /= l; nz /= l;
       const mx = (ax + bx + qx) / 3 - cx;
       const my = (ay + by + qy) / 3 - cy;
@@ -314,9 +368,9 @@ export class Mesh {
     for (let top = 0; top < 2; top++) {
       const k = top ? taper : 1;
       const y = top ? h : 0;
-      for (const [sx, sz] of Mesh._corners) {
-        const x = sx * hw * k;
-        const z = sz * hd * k;
+      for (let i = 0; i < 4; i++) {
+        const x = (i === 1 || i === 2 ? hw : -hw) * k;
+        const z = (i > 1 ? hd : -hd) * k;
         p[o++] = this._wx(x, y, z);
         p[o++] = this._wy(x, y, z);
         p[o++] = this._wz(x, y, z);
@@ -334,58 +388,57 @@ export class Mesh {
   /** 圆台/圆柱/圆锥：底半径 rb、顶半径 rt（0 = 圆锥）、高 h、sides 条边 */
   cyl(rb, rt, h, sides, col, unlit = false) {
     this._ensure(sides * 9);
-    const c = [this._wx(0, h / 2, 0), this._wy(0, h / 2, 0), this._wz(0, h / 2, 0)];
-    const tx = this._wx(0, h, 0);
-    const ty = this._wy(0, h, 0);
-    const tz = this._wz(0, h, 0);
-    for (let i = 0; i < sides; i++) {
-      const a0 = (i / sides) * TAU;
-      const a1 = ((i + 1) / sides) * TAU;
-      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-      const b0x = this._wx(c0 * rb, 0, s0 * rb), b0y = this._wy(c0 * rb, 0, s0 * rb), b0z = this._wz(c0 * rb, 0, s0 * rb);
-      const b1x = this._wx(c1 * rb, 0, s1 * rb), b1y = this._wy(c1 * rb, 0, s1 * rb), b1z = this._wz(c1 * rb, 0, s1 * rb);
+    const cx = this._wx(0, h / 2, 0), cy = this._wy(0, h / 2, 0), cz = this._wz(0, h / 2, 0);
+    const tx = this._wx(0, h, 0), ty = this._wy(0, h, 0), tz = this._wz(0, h, 0);
+    const cs = ringOf(sides);
+    // 相邻两条边共用一个分点：上一条边的终点就是下一条边的起点
+    let b0x = this._wx(rb, 0, 0), b0y = this._wy(rb, 0, 0), b0z = this._wz(rb, 0, 0);
+    let t0x = this._wx(rt, h, 0), t0y = this._wy(rt, h, 0), t0z = this._wz(rt, h, 0);
+    for (let i = 1; i <= sides; i++) {
+      const c = cs[i * 2], s = cs[i * 2 + 1];
+      const b1x = this._wx(c * rb, 0, s * rb), b1y = this._wy(c * rb, 0, s * rb), b1z = this._wz(c * rb, 0, s * rb);
       if (rt <= 0) {
-        this._tri(b0x, b0y, b0z, b1x, b1y, b1z, tx, ty, tz, c[0], c[1], c[2], col, unlit);
+        this._tri(b0x, b0y, b0z, b1x, b1y, b1z, tx, ty, tz, cx, cy, cz, col, unlit);
       } else {
-        const t0x = this._wx(c0 * rt, h, s0 * rt), t0y = this._wy(c0 * rt, h, s0 * rt), t0z = this._wz(c0 * rt, h, s0 * rt);
-        const t1x = this._wx(c1 * rt, h, s1 * rt), t1y = this._wy(c1 * rt, h, s1 * rt), t1z = this._wz(c1 * rt, h, s1 * rt);
-        this._tri(b0x, b0y, b0z, b1x, b1y, b1z, t1x, t1y, t1z, c[0], c[1], c[2], col, unlit);
-        this._tri(b0x, b0y, b0z, t1x, t1y, t1z, t0x, t0y, t0z, c[0], c[1], c[2], col, unlit);
-        this._tri(t0x, t0y, t0z, t1x, t1y, t1z, tx, ty, tz, c[0], c[1], c[2], col, unlit); // 顶盖
+        const t1x = this._wx(c * rt, h, s * rt), t1y = this._wy(c * rt, h, s * rt), t1z = this._wz(c * rt, h, s * rt);
+        this._tri(b0x, b0y, b0z, b1x, b1y, b1z, t1x, t1y, t1z, cx, cy, cz, col, unlit);
+        this._tri(b0x, b0y, b0z, t1x, t1y, t1z, t0x, t0y, t0z, cx, cy, cz, col, unlit);
+        this._tri(t0x, t0y, t0z, t1x, t1y, t1z, tx, ty, tz, cx, cy, cz, col, unlit); // 顶盖
+        t0x = t1x; t0y = t1y; t0z = t1z;
       }
+      b0x = b1x; b0y = b1y; b0z = b1z;
     }
   }
 
   /** 贴地圆片（法线朝上），做田地、阴影、广场 */
   disc(r, sides, col, unlit = false) {
     this._ensure(sides * 3);
-    const below = [this._wx(0, -1, 0), this._wy(0, -1, 0), this._wz(0, -1, 0)];
-    const ox = this._wx(0, 0, 0), oy = this._wy(0, 0, 0), oz = this._wz(0, 0, 0);
-    for (let i = 0; i < sides; i++) {
-      const a0 = (i / sides) * TAU;
-      const a1 = ((i + 1) / sides) * TAU;
-      const x0 = Math.cos(a0) * r, z0 = Math.sin(a0) * r, x1 = Math.cos(a1) * r, z1 = Math.sin(a1) * r;
-      this._tri(ox, oy, oz, this._wx(x0, 0, z0), this._wy(x0, 0, z0), this._wz(x0, 0, z0), this._wx(x1, 0, z1), this._wy(x1, 0, z1), this._wz(x1, 0, z1), below[0], below[1], below[2], col, unlit);
+    const m = this.m;
+    const ox = m[9], oy = m[10], oz = m[11];
+    // 整片在一个平面上，法线只算一次：z 轴 × x 轴，朝着 y 轴那一面
+    let nx = 0, ny = 0, nz = 0;
+    if (!unlit) {
+      nx = m[7] * m[2] - m[8] * m[1];
+      ny = m[8] * m[0] - m[6] * m[2];
+      nz = m[6] * m[1] - m[7] * m[0];
+      const l = (len3(nx, ny, nz) || 1) * (nx * m[3] + ny * m[4] + nz * m[5] < 0 ? -1 : 1);
+      nx /= l; ny /= l; nz /= l;
+    }
+    const cs = ringOf(sides);
+    let x0 = ox + m[0] * r, y0 = oy + m[1] * r, z0 = oz + m[2] * r;
+    for (let i = 1; i <= sides; i++) {
+      const c = cs[i * 2] * r, s = cs[i * 2 + 1] * r;
+      const x1 = ox + m[0] * c + m[6] * s, y1 = oy + m[1] * c + m[7] * s, z1 = oz + m[2] * c + m[8] * s;
+      this._vert(ox, oy, oz, nx, ny, nz, col);
+      this._vert(x0, y0, z0, nx, ny, nz, col);
+      this._vert(x1, y1, z1, nx, ny, nz, col);
+      x0 = x1; y0 = y1; z0 = z1;
     }
   }
 
   /** 低多边形球，球心在原点。detail 0 = 20 面，1 = 80 面。法线取径向，看起来更圆。 */
   ball(r, col, detail = 0, unlit = false) {
-    const src = ICO[detail];
-    const count = src.length / 3;
-    this._ensure(count);
-    const cx = this._wx(0, 0, 0), cy = this._wy(0, 0, 0), cz = this._wz(0, 0, 0);
-    for (let i = 0; i < count; i++) {
-      const x = src[i * 3] * r, y = src[i * 3 + 1] * r, z = src[i * 3 + 2] * r;
-      const px = this._wx(x, y, z), py = this._wy(x, y, z), pz = this._wz(x, y, z);
-      let nx = 0, ny = 0, nz = 0;
-      if (!unlit) {
-        nx = px - cx; ny = py - cy; nz = pz - cz;
-        const l = Math.hypot(nx, ny, nz) || 1;
-        nx /= l; ny /= l; nz /= l;
-      }
-      this._vert(px, py, pz, nx, ny, nz, col);
-    }
+    this.egg(r, r, r, col, detail, unlit);
   }
 
   /** 人字形屋顶：屋脊沿 z 方向，底面在 y = 0 */
@@ -406,14 +459,14 @@ export class Mesh {
   /** 从局部点 1 到点 2 的一根方柱（粗细 th），做四肢、杆子、支架 */
   beam(x1, y1, z1, x2, y2, z2, th, col, unlit = false) {
     let dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
-    const len = Math.hypot(dx, dy, dz);
+    const len = len3(dx, dy, dz);
     if (len < 1e-6) return;
     dx /= len; dy /= len; dz /= len;
     // 找两个和方向垂直的轴
     let ux, uy, uz;
     if (Math.abs(dz) < 0.9) { ux = dy; uy = -dx; uz = 0; } // d × (0,0,1)
     else { ux = 0; uy = dz; uz = -dy; } // d × (1,0,0)
-    const ul = Math.hypot(ux, uy, uz);
+    const ul = len3(ux, uy, uz);
     ux /= ul; uy /= ul; uz /= ul;
     const wx = uy * dz - uz * dy, wy = uz * dx - ux * dz, wz = ux * dy - uy * dx;
     this.push();
@@ -431,10 +484,38 @@ export class Mesh {
 
   /** 椭球：中心在原点，三个方向的半径分别是 rx、ry、rz。做身体、头、树冠、石头 */
   egg(rx, ry, rz, col, detail = 0, unlit = false) {
-    this.push();
-    this.scale(rx, ry, rz);
-    this.ball(1, col, detail, unlit);
-    this.pop();
+    const { pts, idx } = ICO[detail];
+    const count = idx.length;
+    this._ensure(count);
+    const m = this.m;
+    const xx = m[0] * rx, xy = m[1] * rx, xz = m[2] * rx;
+    const yx = m[3] * ry, yy = m[4] * ry, yz = m[5] * ry;
+    const zx = m[6] * rz, zy = m[7] * rz, zz = m[8] * rz;
+    const ox = m[9], oy = m[10], oz = m[11];
+    const g = Mesh._ico; // 每个不重复的点：位置 3 + 法线 3
+    for (let i = 0, o = 0; i < pts.length; i += 3, o += 6) {
+      const x = pts[i], y = pts[i + 1], z = pts[i + 2];
+      const nx = xx * x + yx * y + zx * z, ny = xy * x + yy * y + zy * z, nz = xz * x + yz * y + zz * z;
+      g[o] = ox + nx; g[o + 1] = oy + ny; g[o + 2] = oz + nz;
+      const k = unlit ? 0 : 1 / (len3(nx, ny, nz) || 1);
+      g[o + 3] = nx * k; g[o + 4] = ny * k; g[o + 5] = nz * k;
+    }
+    this._write(g, idx, count, col);
+  }
+
+  /** 按编号把算好的点（位置 3 + 法线 3）写进顶点数组，整段同一个颜色 */
+  _write(g, idx, count, col) {
+    const d = this.data;
+    const r = col[0], gr = col[1], b = col[2], a = col[3];
+    let o = this.n * 10;
+    for (let i = 0; i < count; i++) {
+      const p = idx[i];
+      d[o] = g[p]; d[o + 1] = g[p + 1]; d[o + 2] = g[p + 2];
+      d[o + 3] = g[p + 3]; d[o + 4] = g[p + 4]; d[o + 5] = g[p + 5];
+      d[o + 6] = r; d[o + 7] = gr; d[o + 8] = b; d[o + 9] = a;
+      o += 10;
+    }
+    this.n += count;
   }
 
   /**
@@ -443,47 +524,34 @@ export class Mesh {
    */
   tube(x1, y1, z1, x2, y2, z2, r1, r2, sides, col, unlit = false) {
     let dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
-    const len = Math.hypot(dx, dy, dz);
+    const len = len3(dx, dy, dz);
     if (len < 1e-6) return;
     dx /= len; dy /= len; dz /= len;
     let ux, uy, uz;
     if (Math.abs(dz) < 0.9) { ux = dy; uy = -dx; uz = 0; }
     else { ux = 0; uy = dz; uz = -dy; }
-    const ul = Math.hypot(ux, uy, uz);
+    const ul = len3(ux, uy, uz);
     ux /= ul; uy /= ul; uz /= ul;
     const wx = uy * dz - uz * dy, wy = uz * dx - ux * dz, wz = ux * dy - uy * dx;
     if (sides > 16) sides = 16;
     this._ensure(sides * 6);
+    // 先把两个端点和圆管的两条横轴变到世界坐标，一圈上的点就只剩几次乘加
+    const m = this.m;
+    const p1x = this._wx(x1, y1, z1), p1y = this._wy(x1, y1, z1), p1z = this._wz(x1, y1, z1);
+    const p2x = this._wx(x2, y2, z2), p2y = this._wy(x2, y2, z2), p2z = this._wz(x2, y2, z2);
+    const ax = m[0] * ux + m[3] * uy + m[6] * uz, ay = m[1] * ux + m[4] * uy + m[7] * uz, az = m[2] * ux + m[5] * uy + m[8] * uz;
+    const bx = m[0] * wx + m[3] * wy + m[6] * wz, by = m[1] * wx + m[4] * wy + m[7] * wz, bz = m[2] * wx + m[5] * wy + m[8] * wz;
+    const cs = ringOf(sides);
     const g = Mesh._ring;
-    const rn = Math.max(r1, r2, 1e-4);
-    const c1x = this._wx(x1, y1, z1), c1y = this._wy(x1, y1, z1), c1z = this._wz(x1, y1, z1);
-    for (let i = 0; i <= sides; i++) {
-      const a = (i / sides) * TAU;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const ox = ux * ca + wx * sa, oy = uy * ca + wy * sa, oz = uz * ca + wz * sa;
-      const o = i * 9;
-      g[o] = this._wx(x1 + ox * r1, y1 + oy * r1, z1 + oz * r1);
-      g[o + 1] = this._wy(x1 + ox * r1, y1 + oy * r1, z1 + oz * r1);
-      g[o + 2] = this._wz(x1 + ox * r1, y1 + oy * r1, z1 + oz * r1);
-      g[o + 3] = this._wx(x2 + ox * r2, y2 + oy * r2, z2 + oz * r2);
-      g[o + 4] = this._wy(x2 + ox * r2, y2 + oy * r2, z2 + oz * r2);
-      g[o + 5] = this._wz(x2 + ox * r2, y2 + oy * r2, z2 + oz * r2);
-      let nx = this._wx(x1 + ox * rn, y1 + oy * rn, z1 + oz * rn) - c1x;
-      let ny = this._wy(x1 + ox * rn, y1 + oy * rn, z1 + oz * rn) - c1y;
-      let nz = this._wz(x1 + ox * rn, y1 + oy * rn, z1 + oz * rn) - c1z;
-      const nl = Math.hypot(nx, ny, nz) || 1;
-      g[o + 6] = nx / nl; g[o + 7] = ny / nl; g[o + 8] = nz / nl;
-      if (unlit) g[o + 6] = g[o + 7] = g[o + 8] = 0;
+    for (let i = 0, o = 0; i <= sides; i++, o += 12) {
+      const ca = cs[i * 2], sa = cs[i * 2 + 1];
+      const ox = ax * ca + bx * sa, oy = ay * ca + by * sa, oz = az * ca + bz * sa;
+      const k = unlit ? 0 : 1 / (len3(ox, oy, oz) || 1);
+      g[o] = p1x + ox * r1; g[o + 1] = p1y + oy * r1; g[o + 2] = p1z + oz * r1;
+      g[o + 6] = p2x + ox * r2; g[o + 7] = p2y + oy * r2; g[o + 8] = p2z + oz * r2;
+      g[o + 3] = g[o + 9] = ox * k; g[o + 4] = g[o + 10] = oy * k; g[o + 5] = g[o + 11] = oz * k;
     }
-    for (let i = 0; i < sides; i++) {
-      const a = i * 9, b = a + 9;
-      this._vert(g[a], g[a + 1], g[a + 2], g[a + 6], g[a + 7], g[a + 8], col);
-      this._vert(g[b], g[b + 1], g[b + 2], g[b + 6], g[b + 7], g[b + 8], col);
-      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 6], g[b + 7], g[b + 8], col);
-      this._vert(g[a], g[a + 1], g[a + 2], g[a + 6], g[a + 7], g[a + 8], col);
-      this._vert(g[b + 3], g[b + 4], g[b + 5], g[b + 6], g[b + 7], g[b + 8], col);
-      this._vert(g[a + 3], g[a + 4], g[a + 5], g[a + 6], g[a + 7], g[a + 8], col);
-    }
+    this._write(g, tubeIndex(sides), sides * 6, col);
   }
 
   /**
@@ -499,36 +567,33 @@ export class Mesh {
     this._ensure((n - 1) * sides * 6 + sides * 6);
     const g = Mesh._grid;
     const W = sides + 1;
-    for (let k = 0; k < n; k++) {
+    const m = this.m;
+    const cs = ringOf(sides);
+    for (let k = 0, o = 0; k < n; k++) {
       const r = profile[k][0], y = profile[k][1];
       const lo = profile[Math.max(0, k - 1)], hi = profile[Math.min(n - 1, k + 1)];
       // 轮廓线的切线 (dr, dy) → 法线 (dy, -dr)
-      let nr = hi[1] - lo[1], ny = -(hi[0] - lo[0]);
-      const nl = Math.hypot(nr, ny) || 1;
-      nr /= nl; ny /= nl;
-      for (let i = 0; i < W; i++) {
-        const a = (i / sides) * TAU;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const x = r * ca, z = r * sa;
-        const o = (k * W + i) * 6;
-        const px = this._wx(x, y, z), py = this._wy(x, y, z), pz = this._wz(x, y, z);
-        let qx = this._wx(x + nr * ca, y + ny, z + nr * sa) - px;
-        let qy = this._wy(x + nr * ca, y + ny, z + nr * sa) - py;
-        let qz = this._wz(x + nr * ca, y + ny, z + nr * sa) - pz;
-        const ql = Math.hypot(qx, qy, qz) || 1;
-        g[o] = px; g[o + 1] = py; g[o + 2] = pz;
-        g[o + 3] = qx / ql; g[o + 4] = qy / ql; g[o + 5] = qz / ql;
-        if (unlit) g[o + 3] = g[o + 4] = g[o + 5] = 0;
+      const nr = hi[1] - lo[1], ny = -(hi[0] - lo[0]);
+      // 这一圈的圆心，和法线里不随角度变的那一份
+      const ox = m[9] + m[3] * y, oy = m[10] + m[4] * y, oz = m[11] + m[5] * y;
+      const hx = m[3] * ny, hy = m[4] * ny, hz = m[5] * ny;
+      for (let i = 0; i < W; i++, o += 6) {
+        const ca = cs[i * 2], sa = cs[i * 2 + 1];
+        const ex = m[0] * ca + m[6] * sa, ey = m[1] * ca + m[7] * sa, ez = m[2] * ca + m[8] * sa;
+        const qx = ex * nr + hx, qy = ey * nr + hy, qz = ez * nr + hz;
+        const q = unlit ? 0 : 1 / (len3(qx, qy, qz) || 1);
+        g[o] = ox + ex * r; g[o + 1] = oy + ey * r; g[o + 2] = oz + ez * r;
+        g[o + 3] = qx * q; g[o + 4] = qy * q; g[o + 5] = qz * q;
       }
     }
-    const put = (o, c) => this._vert(g[o], g[o + 1], g[o + 2], g[o + 3], g[o + 4], g[o + 5], c);
     for (let k = 0; k < n - 1; k++) {
       const c0 = perRing ? col[k] : col;
       const c1 = perRing ? col[k + 1] : col;
+      const down = profile[k][0] > 1e-5, up = profile[k + 1][0] > 1e-5; // 收成尖的那一头少一个三角形
       for (let i = 0; i < sides; i++) {
         const a = (k * W + i) * 6, b = a + 6, c = a + W * 6, d = c + 6;
-        if (profile[k][0] > 1e-5) { put(a, c0); put(b, c0); put(d, c1); }
-        if (profile[k + 1][0] > 1e-5) { put(a, c0); put(d, c1); put(c, c1); }
+        if (down) { this._put(g, a, c0); this._put(g, b, c0); this._put(g, d, c1); }
+        if (up) { this._put(g, a, c0); this._put(g, d, c1); this._put(g, c, c1); }
       }
     }
     const cap = (k, dirY) => {
@@ -577,12 +642,12 @@ export class Mesh {
           for (let i = 9; i < 15; i++) g[o + i] = 0;
         } else {
           let nx = m[0] * ca + m[6] * sa, ny = m[1] * ca + m[7] * sa, nz = m[2] * ca + m[8] * sa;
-          let l = Math.hypot(nx, ny, nz) || 1;
+          let l = len3(nx, ny, nz) || 1;
           g[o + 9] = nx / l; g[o + 10] = ny / l; g[o + 11] = nz / l;
           nx = m[0] * ca * 0.45 + m[3] + m[6] * sa * 0.45;
           ny = m[1] * ca * 0.45 + m[4] + m[7] * sa * 0.45;
           nz = m[2] * ca * 0.45 + m[5] + m[8] * sa * 0.45;
-          l = Math.hypot(nx, ny, nz) || 1;
+          l = len3(nx, ny, nz) || 1;
           g[o + 12] = nx / l; g[o + 13] = ny / l; g[o + 14] = nz / l;
         }
       }
@@ -629,7 +694,7 @@ export class Mesh {
       const lo = prof(Math.max(0, k - 1)), hi = prof(Math.min(segs, k + 1));
       const nxL = -(hi[1] - lo[1]), nyL = hi[0] - lo[0];
       let nx = m[0] * nxL + m[3] * nyL, ny = m[1] * nxL + m[4] * nyL, nz = m[2] * nxL + m[5] * nyL;
-      const l = Math.hypot(nx, ny, nz) || 1;
+      const l = len3(nx, ny, nz) || 1;
       const o = k * 9;
       g[o] = this._wx(x, y, -hd); g[o + 1] = this._wy(x, y, -hd); g[o + 2] = this._wz(x, y, -hd);
       g[o + 3] = this._wx(x, y, hd); g[o + 4] = this._wy(x, y, hd); g[o + 5] = this._wz(x, y, hd);
@@ -654,17 +719,13 @@ export class Mesh {
 }
 Mesh._rb = new Float64Array(12 * 15);
 Mesh._vl = new Float64Array(11 * 9);
-Mesh._ring = new Float64Array(17 * 9);
+Mesh._ring = new Float64Array(17 * 12);
+Mesh._ico = new Float64Array(162 * 6); // 细分两次的球有 162 个不重复的点
 Mesh._grid = new Float64Array(20 * 17 * 6);
 Mesh._tmp = new Float64Array(24);
-Mesh._corners = [
-  [-1, -1],
-  [1, -1],
-  [1, 1],
-  [-1, 1],
-];
 
 // ───── WebGL 渲染器 ─────
+// 坐标以星球球心为原点。uRot 把星球转到镜头前（含俯仰），uShift 再把球心挪到镜头坐标系里的位置。
 const VERT = `
 attribute vec3 aPos;
 attribute vec3 aNor;
@@ -673,37 +734,121 @@ uniform mat4 uProj;
 uniform mat3 uRot;
 uniform vec3 uShift;
 uniform vec2 uOff;
+uniform vec4 uWave; // 换时代的光波：xyz = 从哪个方向扫出来，w = 已经扫到多远（弧度）；w < 0 = 没有
+uniform vec2 uSwell; // x = 光波还剩几成力气，y = 星球半径
+uniform vec4 uSun; // xyz = 光从哪边来（星球坐标系）；w = 1 表示这一遍画影子：把每个顶点顺着光压到地面上
+uniform float uPop; // 1 = 新房子，光波扫过才长出来；-1 = 旧房子，光波一到就沉下去；0 = 只跟着起伏一下
 varying vec4 vCol;
 varying vec3 vNor;
+varying vec3 vPos;
+varying vec3 vEye;
+varying float vHaze;
+varying float vGlow;
 void main() {
-  vec3 p = uRot * aPos;
+  vec3 pos = aPos;
+  vGlow = 0.0;
+  if (uWave.w >= 0.0) {
+    float len = length(aPos);
+    vec3 dir = aPos / len;
+    float past = uWave.w - acos(clamp(dot(dir, uWave.xyz), -1.0, 1.0)); // 大于 0 = 已经扫过去了
+    float crest = exp(-past * past * 380.0) * uSwell.x;
+    float h = len - uSwell.y;
+    if (uPop > 0.5) {
+      float k = clamp(past / 0.16, 0.0, 1.0);
+      h = mix(-1.5, h, k < 0.6 ? k * 1.967 : 1.18 - (k - 0.6) * 0.45); // 长过头一点再落回来
+    } else if (uPop < -0.5) {
+      h = mix(h, -1.5, smoothstep(-0.05, 0.03, past));
+    }
+    vGlow = crest;
+    pos = dir * (uSwell.y + h + crest * 2.6);
+  }
   vNor = uRot * aNor;
   vCol = aCol;
-  vec4 clip = uProj * vec4(p + uShift, 1.0);
+  if (uSun.w > 0.5) {
+    float len = length(pos);
+    float s = dot(pos, uSun.xyz) / len;
+    float h = max(len - uSwell.y, 0.0);
+    pos = normalize(pos - uSun.xyz * (h / max(s, 0.34))) * (uSwell.y + 0.13);
+    // 星球背光的那一侧没有影子；很高的东西影子淡掉
+    vCol = vec4(0.09, 0.10, 0.34, 0.32 * smoothstep(0.05, 0.35, s) * (1.0 - smoothstep(16.0, 34.0, h)));
+    vNor = vec3(0.0);
+  }
+  vec3 p = uRot * pos;
+  vPos = aPos;
+  vec3 c = p + uShift;
+  vEye = -c;
+  // 越靠近星球轮廓（近看就是地平线）的东西，蒙上越厚的一层蓝白空气
+  float up = clamp(dot(normalize(p), normalize(vEye)), 0.0, 1.0);
+  vHaze = pow(1.0 - up, 3.0) * (1.0 - smoothstep(12.0, 34.0, length(aPos) - uSwell.y)); // 高处的飞船不在雾里
+  vec4 clip = uProj * vec4(c, 1.0);
   clip.xy += uOff * clip.w;
   gl_Position = clip;
 }`;
 
+// 法线是 0 的面不受光（光晕、标记、云）。
+// 透明度大于 1.5 的是星球表面，数值 = 3 + s：s > 0 是水、离岸多深；s < 0 是陆地、离岸多远（见 terrain.js）。
+// 岸线、沙滩和浪花在这里按 s 画，所以不受三角面大小的限制，近看也是顺滑的弧线。
 const FRAG = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform vec3 uLight;
 uniform vec3 uTint;
+uniform float uTime;
 varying vec4 vCol;
 varying vec3 vNor;
+varying vec3 vPos;
+varying vec3 vEye;
+varying float vHaze;
+varying float vGlow;
+
+vec3 surface(vec3 land, float s, vec3 n, out float glint) {
+  vec3 q = vPos * 0.42;
+  s += sin(q.x * 1.9 + q.z * 1.3) * sin(q.y * 2.3 - q.x * 0.7) * 0.018; // 岸线再加一点细碎的弯曲
+  float cold = smoothstep(0.80, 0.92, land.b); // 雪原里的水，岸边是冰不是沙
+  vec3 sand = mix(vec3(0.96, 0.88, 0.66), vec3(0.86, 0.93, 1.0), cold);
+  glint = 0.0;
+  if (s <= 0.0) {
+    // 陆地：很淡的草色斑驳，近看不是一整片平涂
+    float m = sin(vPos.x * 1.1 + sin(vPos.z * 0.9) * 1.4) * sin(vPos.y * 1.2 + sin(vPos.x * 0.7) * 1.3);
+    vec3 col = mix(sand, land * (1.0 + m * 0.018), smoothstep(0.16, 0.34, -s));
+    return mix(sand * 0.9, col, smoothstep(0.0, 0.10, -s));
+  }
+  float r = sin(q.x * 1.3 + uTime * 0.8 + sin(q.z * 1.7 + uTime * 0.5)) * sin(q.y * 1.5 - uTime * 0.6 + sin(q.x * 1.1 + q.z));
+  vec3 col = mix(vec3(0.62, 0.90, 0.95), vec3(0.37, 0.74, 0.94), smoothstep(0.0, 0.38, s));
+  col = mix(col, vec3(0.24, 0.60, 0.88), smoothstep(0.3, 1.0, s));
+  col += smoothstep(0.62, 0.98, r) * 0.09 * smoothstep(0.25, 0.7, s); // 水面上的波纹
+  float edge = 0.13 + 0.04 * sin(uTime * 0.9 + r * 1.6);
+  col = mix(col, vec3(0.96, 0.99, 1.0), (1.0 - smoothstep(0.0, 0.07, abs(s - edge))) * 0.6); // 慢慢涨落的一圈白浪
+  col = mix(col, vec3(0.93, 0.97, 0.94), 1.0 - smoothstep(0.0, 0.05, s));
+  glint = pow(max(dot(n, normalize(uLight + normalize(vEye))), 0.0), 60.0) * 0.4 * smoothstep(0.2, 0.6, s); // 反光
+  return col;
+}
+
 void main() {
-  float lit = 1.0;
+  vec3 col = vCol.rgb;
   float nl = dot(vNor, vNor);
   if (nl > 0.01) {
-    float d = dot(vNor * inversesqrt(nl), uLight);
-    lit = 0.64 + 0.42 * smoothstep(-0.3, 0.8, d);
+    vec3 n = vNor * inversesqrt(nl);
+    float glint = 0.0;
+    if (vCol.a > 1.5) col = surface(col, vCol.a - 3.0, n, glint);
+    // 亮面偏暖，暗面偏蓝紫，不是单纯变黑
+    col *= mix(vec3(0.60, 0.63, 0.86), vec3(1.08, 1.05, 0.99), smoothstep(-0.35, 0.85, dot(n, uLight)));
+    col += vec3(1.0, 0.97, 0.88) * glint;
+    col = mix(col, vec3(0.66, 0.85, 1.0), vHaze * 0.62);
+    col += vec3(1.0, 0.80, 0.42) * vGlow * 0.62;
   }
-  gl_FragColor = vec4(vCol.rgb * lit * uTint, vCol.a);
+  gl_FragColor = vec4(col * uTint, min(vCol.a, 1.0));
 }`;
 
 export function createRenderer(canvas) {
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true });
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, stencil: true });
   if (!gl) return null;
   let loc; // 着色器里各个变量的位置
+  let sun = [0, 1, 0]; // 光在星球坐标系里的方向
+  let popNow = 0; // uPop 现在是几（省得每次都传）
   const made = []; // makeBuffer 建过的缓冲区：显卡上下文恢复后要一个个重建
 
   const compile = (type, src) => {
@@ -732,6 +877,11 @@ export function createRenderer(canvas) {
       uOff: gl.getUniformLocation(prog, 'uOff'),
       uLight: gl.getUniformLocation(prog, 'uLight'),
       uTint: gl.getUniformLocation(prog, 'uTint'),
+      uTime: gl.getUniformLocation(prog, 'uTime'),
+      uWave: gl.getUniformLocation(prog, 'uWave'),
+      uSwell: gl.getUniformLocation(prog, 'uSwell'),
+      uPop: gl.getUniformLocation(prog, 'uPop'),
+      uSun: gl.getUniformLocation(prog, 'uSun'),
     };
     gl.enableVertexAttribArray(loc.aPos);
     gl.enableVertexAttribArray(loc.aNor);
@@ -785,17 +935,20 @@ export function createRenderer(canvas) {
     b.count = mesh.n;
   }
 
-  function draw(b) {
-    if (!b.count) return;
+  /** count：只画前面这么多个顶点（默认全部）。pop：换时代的光波经过时怎么动，见着色器里的 uPop */
+  function draw(b, count = b.count, pop = 0) {
+    count = Math.min(count, b.count);
+    if (!count) return;
+    if (pop !== popNow) gl.uniform1f(loc.uPop, (popNow = pop));
     gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
     gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 40, 0);
     gl.vertexAttribPointer(loc.aNor, 3, gl.FLOAT, false, 40, 12);
     gl.vertexAttribPointer(loc.aCol, 4, gl.FLOAT, false, 40, 24);
-    gl.drawArrays(gl.TRIANGLES, 0, b.count);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
   }
 
-  /** clear：给了颜色就只清左下角 w×h 这一块（画中画用），否则把整张画布清成透明 */
-  function begin(w, h, { proj, rot, shift, off, light, tint = [1, 1, 1], clear = null }) {
+  /** clear：给了颜色就只清左下角 w×h 这一块（画中画用），否则把整张画布清成透明。time：水面的波浪走到哪了 */
+  function begin(w, h, { proj, rot, shift, off, light, tint = [1, 1, 1], clear = null, time = 0, wave = null, radius = 160 }) {
     gl.viewport(0, 0, w, h);
     if (clear) {
       gl.enable(gl.SCISSOR_TEST);
@@ -812,6 +965,13 @@ export function createRenderer(canvas) {
     gl.uniform3f(loc.uShift, shift[0], shift[1], shift[2]);
     gl.uniform2f(loc.uOff, off[0], off[1]);
     gl.uniform3f(loc.uLight, light[0], light[1], light[2]);
+    sun = [0, 3, 6].map((k) => rot[k] * light[0] + rot[k + 1] * light[1] + rot[k + 2] * light[2]); // 旋转矩阵的转置 × 光
+    gl.uniform4f(loc.uSun, sun[0], sun[1], sun[2], 0);
+    gl.uniform1f(loc.uTime, time);
+    if (wave) gl.uniform4f(loc.uWave, wave.p[0], wave.p[1], wave.p[2], wave.front);
+    else gl.uniform4f(loc.uWave, 0, 1, 0, -1);
+    gl.uniform2f(loc.uSwell, wave ? wave.amp : 0, radius);
+    gl.uniform1f(loc.uPop, (popNow = 0));
     gl.uniform3f(loc.uTint, tint[0], tint[1], tint[2]); // 整体染色：日食变暗、闪电发白
   }
 
@@ -826,5 +986,18 @@ export function createRenderer(canvas) {
     }
   }
 
-  return { gl, makeBuffer, upload, patch, restore, draw, begin, transparent };
+  /** 影子：把这些替身（shadows.js）压扁在地面上画一遍，用模板缓冲保证每个像素只变暗一次。list：[缓冲区, pop]。要在混合打开时调 */
+  function shadows(list) {
+    if (!gl.getContextAttributes()?.stencil) return;
+    gl.clear(gl.STENCIL_BUFFER_BIT);
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilFunc(gl.EQUAL, 0, 0xff);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
+    gl.uniform4f(loc.uSun, sun[0], sun[1], sun[2], 1);
+    for (const [b, pop] of list) draw(b, undefined, pop);
+    gl.uniform4f(loc.uSun, sun[0], sun[1], sun[2], 0);
+    gl.disable(gl.STENCIL_TEST);
+  }
+
+  return { gl, shadows, makeBuffer, upload, patch, restore, draw, begin, transparent };
 }

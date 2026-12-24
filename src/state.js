@@ -72,10 +72,10 @@ export function createGame(seed) {
     beastsUntil: 0, // 猛兽被赶走到第几步（只影响画面）
     rollbackUsed: false,
     failed: false,
-    log: [], // 地面日志：[{ id, tick, gen, kind, … }]，界面按 id 增量显示
+    log: [], // 地面日志：[{ seq, tick, gen, kind, … }]，seq 是编号，界面按顺序增量显示
     logSeq: 0,
     ending: null,
-    checkpoints: [], // 最近两个周期开始时的存档（JSON 字符串），给"特批回退"用
+    checkpoints: [], // 每隔一段时间存一份的存档（JSON 字符串），给"特批回退"用
   };
   pushLog(state, { kind: 'intro', key: 'report.intro' });
   saveCheckpoint(state);
@@ -98,13 +98,14 @@ export const generationOf = (state) => 1 + Math.floor(secondsOf(state) / CONFIG.
 export const generationsBetween = (fromTick, toTick) => Math.max(1, Math.round((toTick - fromTick) / CONFIG.tps / CONFIG.genSeconds));
 
 export function pushLog(state, entry) {
-  const e = { id: state.logSeq++, tick: state.tick, gen: generationOf(state), ...entry };
+  // 编号叫 seq：条目自己会带 id（哪一种神迹）和 n（采到几份），用这两个名字会互相盖掉
+  const e = { ...entry, seq: state.logSeq++, tick: state.tick, gen: generationOf(state) };
   state.log.push(e);
   return e;
 }
 
 // ───── 村落 ─────
-export const isVillageFounded = (state, i) => i >= 0 && i < state.villages.length && state.era >= state.villages[i].founded;
+export const isVillageFounded = (state, i) => state.era >= (state.villages[i]?.founded ?? Infinity); // 编号不对（-1 野外、null）一律算没有
 export const foundedVillages = (state) => state.villages.filter((v) => state.era >= v.founded);
 /** 人种特征现在显现到什么程度（0–1） */
 export const expressionOf = (state) => EXPRESSION[Math.min(state.era, EXPRESSION.length - 1)];
@@ -256,7 +257,7 @@ export function applyDeltas(state, deltas) {
 }
 
 // ───── 存档和特批回退（GDD §15.1）─────
-/** 每个周期开始时调用：记下这一刻的完整状态，只留最近两份 */
+/** 每隔一段时间调用一次：记下这一刻的完整状态，只留最近几份（CONFIG.checkpointKeep） */
 export function saveCheckpoint(state) {
   const { checkpoints, ...rest } = state;
   state.checkpoints = [...checkpoints, JSON.stringify(rest)].slice(-CONFIG.checkpointKeep);

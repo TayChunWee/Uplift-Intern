@@ -29,6 +29,19 @@ export const BODY_TYPES = {
       zh: '智者。他们多半能想明白一件东西到底是干什么用的，然后就躺下了。',
       ja: '知恵者。たいていの場合、物の本当の使い道を突き止める。それから横になる。',
     },
+    // 同一种人的第二个村用这一套（lines.js 的 villageNote）
+    second: {
+      clue: {
+        en: 'Somebody here has been counting the legs of one beetle since morning. It is still six. They would like to be sure.',
+        zh: '这里有人从早上起就在数一只甲虫有几条腿。还是六条。他们想再确认一遍。',
+        ja: '朝からずっと、一匹の甲虫の足を数えている者がいる。やはり六本だ。念のため、もう一度数えるそうだ。',
+      },
+      reveal: {
+        en: 'Thinkers. Give them a thing and one evening, and they will know what it does. Do not expect them to get up.',
+        zh: '智者。给他们一样东西和一个晚上，他们就知道它是做什么用的。别指望他们站起来。',
+        ja: '知恵者。物をひとつと、ひと晩。それだけあれば使い道を突き止める。立ち上がることは期待しないほうがいい。',
+      },
+    },
   },
   lanky: {
     name: { en: 'Runners', zh: '疾行者', ja: '韋駄天' },
@@ -45,6 +58,19 @@ export const BODY_TYPES = {
       zh: '疾行者。动手快，明白得慢。不管他们认定一件东西是什么，都会拿它大干一场。',
       ja: '韋駄天。動くのは早く、わかるのは遅い。物を何だと決めたにせよ、それを盛大にやる。',
     },
+    // 同一种人的第二个村用这一套（lines.js 的 villageNote）
+    second: {
+      clue: {
+        en: 'They were gone before we finished looking at them. They came back with somebody else\'s basket.',
+        zh: '还没看清楚，他们已经跑没影了。回来的时候，手里提着别人的篮子。',
+        ja: 'よく見る前に、もう走り去っていた。戻ってきたときには、誰か別の人のかごを提げていた。',
+      },
+      reveal: {
+        en: 'Runners. They start before you have finished explaining, and they do not stop for corrections.',
+        zh: '疾行者。你还没讲完，他们已经开始了，而且停不下来听你纠正。',
+        ja: '韋駄天。説明が終わる前にもう始めている。訂正を聞くために止まったりはしない。',
+      },
+    },
   },
   burly: {
     name: { en: 'Brawlers', zh: '力士', ja: '力自慢' },
@@ -59,6 +85,19 @@ export const BODY_TYPES = {
       en: 'Brawlers. Most things look like weapons to them.',
       zh: '力士。在他们眼里，大多数东西都像武器。',
       ja: '力自慢。たいていの物が武器に見える。',
+    },
+    // 同一种人的第二个村用这一套（lines.js 的 villageNote）
+    second: {
+      clue: {
+        en: 'They greet each other with a shoulder. The trees by the path all lean.',
+        zh: '他们用肩膀互相打招呼。路边的树都是歪的。',
+        ja: 'ここの挨拶は肩でする。道ばたの木は、どれも傾いている。',
+      },
+      reveal: {
+        en: 'Brawlers. Whatever arrives, their first question is how far it can be thrown.',
+        zh: '力士。不管来的是什么，他们先问能扔多远。',
+        ja: '力自慢。何が届いても、最初の質問は「どこまで投げられるか」だ。',
+      },
     },
   },
   mystic: {
@@ -75,6 +114,19 @@ export const BODY_TYPES = {
       zh: '望天者。在他们眼里，大多数东西都是神圣的。',
       ja: '星見びと。たいていの物が神聖に見える。',
     },
+    // 同一种人的第二个村用这一套（lines.js 的 villageNote）
+    second: {
+      clue: {
+        en: 'One stone here has been turned to face the sunrise. A second stone was brought later, to keep it company.',
+        zh: '这里有块石头被人转过来，正对着日出。后来又搬来一块，陪着它。',
+        ja: '石がひとつ、日の出に向けて据えてある。あとからもうひとつ、寂しくないようにと運ばれてきた。',
+      },
+      reveal: {
+        en: 'Stargazers. Give them a thing and they will build something around it. After that, nobody may touch it.',
+        zh: '望天者。给他们一样东西，他们就围着它盖点什么。盖好以后，谁都不许碰。',
+        ja: '星見びと。物を渡すと、まわりに何かを建てる。建ったあとは、誰も触ってはいけない。',
+      },
+    },
   },
   plump: {
     name: { en: 'Revelers', zh: '乐天派', ja: 'お祭り好き' },
@@ -90,6 +142,19 @@ export const BODY_TYPES = {
       en: 'Revelers. Most things look like fun to them.',
       zh: '乐天派。在他们眼里，大多数东西都很好玩。',
       ja: 'お祭り好き。たいていの物が楽しそうに見える。',
+    },
+    // 同一种人的第二个村用这一套（lines.js 的 villageNote）
+    second: {
+      clue: {
+        en: 'They have three songs about lunch, and one very long one about the meal after that.',
+        zh: '他们有三首唱午饭的歌，还有一首特别长的，唱的是下一顿。',
+        ja: '昼ごはんの歌が三つある。それと、とても長いのがひとつ。その次のごはんの歌だ。',
+      },
+      reveal: {
+        en: 'Revelers. If it rolls, squeaks or floats, nobody will be working tomorrow.',
+        zh: '乐天派。只要它会滚、会叫、会漂，明天就没人干活了。',
+        ja: 'お祭り好き。転がるか、鳴るか、浮かぶなら、明日は誰も働かない。',
+      },
     },
   },
   plain: {

@@ -1,8 +1,10 @@
 // 结局演出（纯画面）：最大的那个村里立起一座大天线，一圈圈光从那里传向飞船。
 // 不同结局看得出差别：回应了 = 稳定的光环；线路杂音 = 断断续续；反向提升 = 一艘小探测器飞上来停在飞船旁边；
 // 被供成神 = 全星球的人朝天跪拜或举手。没走到无线电时代的结局只有镜头推近（镜头在 index.js 里控制）。
-import { C, TAU, clamp, cross, norm, anyPerp, moveAlong, tangentToward, angleBetween } from './glkit.js';
+// 提前失败的七种演出在 downfall.js。
+import { C, TAU, clamp, cross, norm, anyPerp, moveAlong, tangentToward, angleBetween, dot } from './glkit.js';
 import { PLANET_R, activeVillages } from './sim.js';
+import { DOWNFALLS, finishDownfall } from './downfall.js';
 
 const R = PLANET_R;
 const U = 1 / PLANET_R;
@@ -48,16 +50,30 @@ function biggestVillage(world) {
   return best ?? world.villages[0];
 }
 
-export function createShow(world, endingId) {
-  const v = biggestVillage(world);
-  const def = SHOWS[endingId] ?? null;
+/** 离 from 最近的、已经有几座房子的村：失败来得突然，镜头不要转过大半个星球 */
+function nearestVillage(world, from) {
+  const built = activeVillages(world).filter((v) => v.plots.reduce((n, p) => n + (p.type ? 1 : 0), 0) >= 5);
+  return built.sort((a, b) => dot(b.c, from) - dot(a.c, from))[0] ?? biggestVillage(world);
+}
+
+/** from：玩家现在看着星球上的哪儿（方向） */
+export function createShow(world, endingId, from) {
+  const def = SHOWS[endingId] ?? DOWNFALLS[endingId] ?? null;
+  const v = def?.draw ? nearestVillage(world, from) : biggestVillage(world);
   // 天线立在中心地标旁边、内环两座房子之间
   const e = anyPerp(v.c);
   const side = cross(v.c, e);
   const b = v.rot + TAU / 10;
   const dir = [0, 1, 2].map((k) => v.e1[k] * Math.cos(b) + v.e2[k] * Math.sin(b));
   const base = def ? moveAlong(v.c, dir, 11 * U) : v.c;
-  return { id: endingId, def, village: v, base, e, side, t: 0, ship: null };
+  const show = { id: endingId, def, village: v, base, e, side, t: 0, ship: null, aim: v.c, cut: [], hid: [] };
+  def?.prepare?.(world, show); // 提前失败的几种要先布置场地（downfall.js）
+  return show;
+}
+
+/** 演出收掉：把动过的东西还原 */
+export function clearShow(world, show) {
+  finishDownfall(world, show);
 }
 
 /** 居民的反应：做成和神迹一样的 omen，一直持续到演出被收掉 */
@@ -106,6 +122,7 @@ function probeModel(b, t) {
 export function drawShow(c, show) {
   const def = show.def;
   if (!def) return;
+  if (def.draw) return def.draw(c, show); // 提前失败的演出各画各的
   const { dyn, alpha } = c;
   const t = show.t;
   // 天线从地里长出来

@@ -7,9 +7,11 @@ import {
   foundedVillages, isVillageRevealed,
 } from '../state.js';
 import { interpretProbabilities } from '../interpret.js';
-import { itemLine } from './lines.js';
+import { itemLine, rediscoverLine, villageNote } from './lines.js';
+import { showcaseOf } from './showcase.js';
 import { stepGame, crisisLeft } from '../resolve.js';
-import { autoRun, autoPlayToEnd, makeStrategyRng } from '../autoplay.js';
+import { record, dueToRecord } from '../incident.js';
+import { autoRun, makeStrategyRng } from '../autoplay.js';
 import { randomSeedString } from '../rng.js';
 import { CONFIG } from '../../data/config.js';
 import { ERAS } from '../../data/eras.js';
@@ -18,26 +20,45 @@ import { MIRACLE_BY_ID } from '../../data/miracles.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
-import { BODY_TYPES } from '../../data/villages.js';
 import { getLang, setLang, listSep, t, tx } from '../i18n.js';
 import { applyStaticI18n, statLabel } from './dom.js';
 import { renderTopbar, refreshTopbar, renderStats, refreshStats, popStats } from './hud.js';
 import { renderFeed, appendFeed } from './chronicle.js';
 import { renderCargo, refreshCargo, renderTip } from './cargo.js';
 import { renderDossier, villageTag } from './dossier.js';
-import { renderReview, renderSignal } from './review.js';
+import { renderReview, renderSignal, renderDownfall } from './review.js';
 import { EXCUSES } from '../../data/excuses.js';
 import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
 import { storyPlan, updateStory, holdStory, storyReady } from './story.js';
 import { CREDITS_SECONDS, updateCredits } from './credits.js';
 import { isPhoneEntry, partsOf, renderPhoneBar, renderPhone } from './phone.js';
+import { newBoss, bossNote } from './boss.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
 const STORY_KEY = 'upliftIntern.storySeen'; // 开场故事看过了（第一次点"开始任务"时自动播一遍）
 const CREDITS_KEY = 'upliftIntern.creditsSeen'; // 制作名单看过了（第一次通关成功时自动播一遍）
+// "看过了"的标记。有的浏览器（或嵌在别的页面里时）不让存东西：这次打开期间先记在内存里，
+// 不然每开一局都会被当成第一次玩，故事和引导又从头来一遍
+const seenHere = new Set();
+const wasSeen = (key) => {
+  if (seenHere.has(key)) return true;
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+};
+const markSeen = (key) => {
+  seenHere.add(key);
+  try {
+    localStorage.setItem(key, '1');
+  } catch {
+    /* 不让存就算了 */
+  }
+};
 const CRISIS_LINGER = 4; // 危机解除后，危机的曲子再放这么久才换回平时的（秒），免得来回跳
 // 新手引导的步骤：投下第一件东西 → 看它被当成什么 → 采集 → 解锁 → 看住数值
 const COACH = ['drop', 'reveal', 'gather', 'unlock', 'stats'];
@@ -59,10 +80,11 @@ const LAYOUT = `
       <section class="col center">
         <div class="stage" id="stage">
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
+          <div class="sr-only" id="live" aria-live="assertive"></div>
           <div class="year-label" id="yearlabel"></div>
           <div class="pause-badge" id="pausebadge" data-i18n="stage.paused"></div>
           <div class="coach" id="coach"></div>
-          <div class="quote-pop" id="quote" aria-live="polite"></div>
+          <div class="quote-pop" id="quote"><div class="quote-body" aria-live="polite"></div><button class="card-close" data-action="card-close" data-i18n-label="stage.cardClose">×</button></div>
           <div class="stage-tools">
             <span class="stage-hint" id="stagehint"></span>
             <button class="btn round" data-action="zoom-out" data-i18n-label="stage.zoomOut">−</button>
@@ -106,13 +128,16 @@ export function mountUI(root, { seed, debug }) {
   let strategyRng;
   let reviewOpen = false;
   let debugCollapsed = true; // 默认收起，免得挡住界面
-  // armed：点选后等着点星球的东西；detail：说明卡正在讲的东西；speed：0 = 暂停，1–3 = 倍速
+  // armed：点选后等着点星球的东西；detail：说明卡正在讲的东西；speed：0 = 暂停，1、2 = 倍速
   const audio = createAudio();
   // menu：null = 在游戏里；'title' = 主页面；'settings' = 设置面板。menuFrom：设置是从主页面还是从游戏里打开的
   const ui = { armed: null, detail: null, speed: 1, resume: 1, muted: audio.isMuted(), menu: 'title', menuFrom: 'title' };
+  ui.curve = []; // 三条数值每秒记一次，提前失败时用来画事故曲线（incident.js）。回退后自动截掉后面的
+  ui.uncovered = new Set(); // 评估表附件里已经揭开的是哪几个村（换语言、合上再打开都还是揭开的）
+  ui.lastSeen = -1; // 最近观察或点过名字的村（线索板放不下时只展开它的线索）
   let started = false; // 玩家有没有从主页面进过游戏
   // 手机：parts = 已经收到的消息；queue = 还在路上的（一条条隔一会儿出现）；auto = 是开局自动弹出来的
-  const phone = { open: false, auto: false, parts: [], queue: [], clock: 0, unread: 0, alert: false, stat: null, secs: -1 };
+  const phone = { open: false, auto: false, parts: [], queue: [], clock: 0, unread: 0, alert: false, stat: null, secs: -1, at: -1e9 };
   const HURRY = 15; // 危机倒计时剩这么多秒时再响一次，画面边缘泛红
   let hurried = {}; // 哪几条数值这一次危机已经响过一次「快没时间了」的提醒
   let arriving = 0; // 开新局的入场动画还剩多久（秒）；这期间游戏时间不走
@@ -122,9 +147,15 @@ export function mountUI(root, { seed, debug }) {
   let coach = -1; // 新手引导讲到第几步；-1 = 不显示
   let coachClock = 0; // 当前这一步已经显示了多久（秒）
   let tipTile = null; // 悬停提示正挂在哪个格子上
-  let quoteTimer = null;
+  let card = null; // 舞台底部那张卡片 { left: 还留几秒, age: 已经亮了几秒 }；没亮着是 null
+  let cardFade = null;
+  let lastVillage = -1; // 最近一件礼物是哪个村认下的：换时代的光从那儿扫出来
+  const stageQueue = []; // 排着队等上舞台的演出 { kind: 'era' | 'card', run }
+  let stageHold = 0; // 舞台还要被现在这一件占多久（秒）
+  let refused = null; // 按在一个现在用不了的格子上：真的往外拖了才说明原因
   let endTimers = []; // 结局演出用的定时器
   let signalStage = -1; // 信号回应演到第几步；-1 = 没在演
+  let downfallAt = 0; // 失败演出是什么时候开始的（毫秒）；0 = 没在演
   let excuse = null; // 这次失败说的那句辩解
   let fails = 0; // 这次打开页面以来失败了几次（决定说哪一句）
   let drag = null; // 正在进行的拖拽
@@ -141,8 +172,14 @@ export function mountUI(root, { seed, debug }) {
   const planet = createPlanet(
     { canvas: els.canvas, sky: $('sky'), stage: $('stage'), yearEl: $('yearlabel'), labelsEl: $('vlabels') },
     {
-      // 点村名牌转过去：菜单开着、手里拿着工具或物品时不算（那时点一下是在用工具）
-      canJump: () => !ui.menu && !ui.armed,
+      // 点村名牌转过去：菜单开着、手里拿着物品时不算（那时点一下是在投放）；拿着采集时只有画面边上的那些算
+      canJump: () => !ui.menu && ui.armed?.kind !== 'item' && (ui.armed?.kind === 'gather' ? 'far' : true),
+      // 手里拿着"观察"时点村名 = 观察那个村。返回 true = 这一下已经用掉了，不用再转过去
+      onLabel: (i) => {
+        if (ui.armed?.kind !== 'observe' || state.phase !== 'play') return false;
+        useOn(ui.armed, i, null, false);
+        return true;
+      },
       onPick: (hit) => {
         if (ui.menu || !ui.armed || !hit || state.phase !== 'play') return;
         if (ui.armed.kind === 'gather') gatherAt(hit.p);
@@ -163,16 +200,19 @@ export function mountUI(root, { seed, debug }) {
     const covered = menu || els.overlay.classList.contains('open');
     for (const node of [els.topbar, root.querySelector('.grid')]) if (node.inert !== covered) node.inert = covered;
     if (els.overlay.inert !== menu) els.overlay.inert = menu;
+    // 结局正演着：四周的界面都收起来，只留星球和底下的字
+    root.classList.toggle('showing', !menu && !reviewOpen && (downfallAt > 0 || signalStage >= 0));
   }
 
   /** 搭结构。只在开局、换语言、换时代、解锁、结局这类时候调用；平时每帧走 refresh() */
   function render() {
     renderTopbar(els.topbar, state, { debug });
-    renderDossier(els.dossier, state);
+    renderDossier(els.dossier, state, ui.lastSeen);
     renderCargo(els.cargo, state, ui);
     renderStats(els.stats, state);
     if (signalStage >= 0 && state.phase === 'review' && !reviewOpen) renderSignal(els.overlay, state, { stage: signalStage });
-    else renderReview(els.overlay, state, { open: reviewOpen, excuse });
+    else if (downfallAt && state.phase === 'review') renderDownfall(els.overlay, state);
+    else renderReview(els.overlay, state, { open: reviewOpen, excuse, uncovered: ui.uncovered, curve: ui.curve });
     if (debug) renderDebug(els.debug, state, { collapsed: debugCollapsed });
     planet.setLabels(state.villages.map((v, i) => (isVillageFounded(state, i) ? { text: tx(v.name), tag: villageTag(v) } : null)));
     document.title = root.querySelector('.brand')?.textContent || document.title;
@@ -237,7 +277,8 @@ export function mountUI(root, { seed, debug }) {
       unread: phone.unread,
       typing: phoneTyping(),
       alert: phone.alert,
-      alertText: phone.alert ? t('phone.alert', { stat: statLabel(phone.stat), s: phone.secs }) : '',
+      // 刚收到的话先让人看几秒，再换成倒计时（数值条上一直有倒计时）
+      alertText: phone.alert && performance.now() - phone.at > 4500 ? t('phone.alert', { stat: statLabel(phone.stat), s: phone.secs }) : '',
       open: phone.open,
     });
   }
@@ -248,7 +289,18 @@ export function mountUI(root, { seed, debug }) {
   }
 
   /** 照着 state.log 重建手机里的消息。instant：全部直接显示（回退、调试之后）；否则排队一条条来（开局） */
+  /** 一条日志在手机上变成哪几条消息：本来就进手机的，加上上司对这件事的短评（boss.js） */
+  function phoneParts(e) {
+    const note = bossNote(e, phone.boss);
+    // 同一条警告、同一种危机，这一局里第几次了
+    const nth = e.kind === 'warn' || e.kind === 'crisis' ? (phone.told[e.kind + e.key] = (phone.told[e.kind + e.key] ?? -1) + 1) : 0;
+    const parts = partsOf(e, { nth, again: !ui.firstGame, seed: state.seed });
+    return note ? [...parts, { gen: e.gen, cls: 'vrell', ...note, wait: 2.6, ping: true }] : parts;
+  }
+
   function phoneLoad(instant) {
+    phone.boss = newBoss();
+    phone.told = {};
     phone.later = [];
     phone.parts = [];
     phone.queue = [];
@@ -256,7 +308,7 @@ export function mountUI(root, { seed, debug }) {
     phone.open = false;
     phone.auto = false;
     for (const e of state.log) {
-      for (const part of partsOf(e)) {
+      for (const part of phoneParts(e)) {
         const n = introIndex(part.key);
         if (!instant && ui.firstGame && n && !INTRO_FIRST.has(n)) phone.later.push(part);
         else (instant ? phone.parts : phone.queue).push(part);
@@ -272,7 +324,7 @@ export function mountUI(root, { seed, debug }) {
     phone.queue.push(...parts);
   }
 
-  const phoneEnqueue = (e) => phoneQueue(partsOf(e));
+  const phoneEnqueue = (e) => phoneQueue(phoneParts(e));
 
   /** 每帧：到时间了就让下一条消息出现。主页面开着、入场动画还没完的时候先不发 */
   function phoneTick(dt) {
@@ -283,6 +335,7 @@ export function mountUI(root, { seed, debug }) {
     for (const old of phone.parts) old.fresh = false;
     part.fresh = true;
     phone.parts.push(part);
+    phone.at = performance.now();
     if (!phone.open) phone.unread++;
     if (part.ping) audio.play('msg');
     phone.clock = phone.queue[0]?.wait ?? 0;
@@ -316,13 +369,7 @@ export function mountUI(root, { seed, debug }) {
   }
 
   // ───── 新手引导：第一局一步一步提示。只是界面上的提示，不影响结算 ─────
-  const coachSeen = () => {
-    try {
-      return localStorage.getItem(COACH_KEY) === '1';
-    } catch {
-      return false;
-    }
-  };
+  const coachSeen = () => wasSeen(COACH_KEY);
 
   function renderCoach() {
     const step = state.phase === 'play' ? COACH[coach] : undefined;
@@ -345,11 +392,7 @@ export function mountUI(root, { seed, debug }) {
     }
     if (coach >= COACH.length) {
       coach = -1;
-      try {
-        localStorage.setItem(COACH_KEY, '1');
-      } catch {
-        /* 存不了就算了：下一局会再讲一遍 */
-      }
+      markSeen(COACH_KEY);
     }
     renderCoach();
   }
@@ -474,6 +517,7 @@ export function mountUI(root, { seed, debug }) {
   function enterGame(fresh, quick = false) {
     const isNew = fresh || !started || state.phase !== 'play';
     if (fresh || state.phase !== 'play') newGame(randomSeedString());
+    else if (!started) planet.setGame(state); // 主页面上借来的时代和礼物（showcase.js）收掉，从头长起
     started = true;
     ui.menu = null;
     drawMenu();
@@ -495,13 +539,7 @@ export function mountUI(root, { seed, debug }) {
   // 一条时间线：time 是片子播到第几秒（每一帧往前走，见 tick）。
   // then：播完之后去哪儿，'game' = 开始第一局，'title' = 回主页面（从主页面点"开场故事"重看）
   const story = { time: 0, then: 'game' };
-  const storySeen = () => {
-    try {
-      return localStorage.getItem(STORY_KEY) === '1';
-    } catch {
-      return false;
-    }
-  };
+  const storySeen = () => wasSeen(STORY_KEY);
 
   function startStory(then) {
     story.time = 0;
@@ -520,11 +558,7 @@ export function mountUI(root, { seed, debug }) {
     if (ui.menu !== 'story') return;
     audio.stopNarration();
     audio.duck(false);
-    try {
-      localStorage.setItem(STORY_KEY, '1');
-    } catch {
-      /* 存不了就算了，下次再播一遍 */
-    }
+    markSeen(STORY_KEY);
     if (story.then === 'game') enterGame(false);
     else openMenu('title');
   }
@@ -533,13 +567,7 @@ export function mountUI(root, { seed, debug }) {
   // 第一次通关成功（没有被中止）时，在评估表之前自动播一遍（作者 2026-12-13："就一次"）；主页面上可以重看。
   // then：播完之后去哪儿，'review' = 打开评估表，'title' = 回主页面
   const credits = { time: 0, then: 'review' };
-  const creditsSeen = () => {
-    try {
-      return localStorage.getItem(CREDITS_KEY) === '1';
-    } catch {
-      return false;
-    }
-  };
+  const creditsSeen = () => wasSeen(CREDITS_KEY);
 
   function startCredits(then) {
     credits.time = 0;
@@ -553,11 +581,7 @@ export function mountUI(root, { seed, debug }) {
   /** 播完了，或者玩家跳过（空格、回车、Esc、右上角的"跳过"） */
   function creditsEnd() {
     if (ui.menu !== 'credits') return;
-    try {
-      localStorage.setItem(CREDITS_KEY, '1');
-    } catch {
-      /* 存不了就算了，下次再播一遍 */
-    }
+    markSeen(CREDITS_KEY);
     if (credits.then === 'title') {
       openMenu('title');
       return;
@@ -565,7 +589,7 @@ export function mountUI(root, { seed, debug }) {
     ui.menu = null;
     drawMenu();
     reviewOpen = true;
-    renderReview(els.overlay, state, { open: true, excuse });
+    renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve });
   }
 
   // ───── 配乐：哪个场景放哪一首（作者 2026-12-13 选定，曲子见 data/credits.js） ─────
@@ -596,6 +620,8 @@ export function mountUI(root, { seed, debug }) {
 
   function newGame(newSeed) {
     state = createGame(newSeed);
+    ui.curve.length = 0;
+    record(ui.curve, state);
     strategyRng = makeStrategyRng(state);
     reviewOpen = false;
     ui.armed = null;
@@ -609,7 +635,11 @@ export function mountUI(root, { seed, debug }) {
     audio.rewindMusic();
     acc = 0;
     els.toast.classList.remove('on');
-    els.quote.classList.remove('on');
+    stageClear();
+    ui.lastSeen = -1;
+    lastVillage = -1;
+    ui.uncovered.clear();
+    root.classList.add('settling'); // 鼠标还停在刚才那个按钮的位置：真的挪动之前，不弹数值条的说明
     planet.setGame(state);
     setSpeed(1);
     // 第一次玩：时间先停着，等玩家投下第一件东西再走
@@ -641,6 +671,9 @@ export function mountUI(root, { seed, debug }) {
   function resync() {
     if (debug) window.game = state;
     stopEnding();
+    stageClear();
+    ui.uncovered.clear();
+    root.classList.add('settling'); // 同 newGame：按钮底下正好是数值条
     planet.clearPending();
     planet.sync(state);
     renderFeed(els.chronicle, state);
@@ -655,7 +688,10 @@ export function mountUI(root, { seed, debug }) {
   // ───── 时间 ─────
   /** 把引擎往前推 n 步，然后照着新出现的日志条目更新界面 */
   function advance(n) {
-    while (n-- > 0 && state.phase === 'play') stepGame(state);
+    while (n-- > 0 && state.phase === 'play') {
+      stepGame(state);
+      if (dueToRecord(ui.curve, state)) record(ui.curve, state);
+    }
     flushLog();
   }
 
@@ -674,23 +710,18 @@ export function mountUI(root, { seed, debug }) {
           planet.reveal(e.dropId, e.index, e.itemId, e.interp, e.village, tx(INTERPS[e.interp].name));
           audio.play(e.interp);
           showQuote(e);
-          coachDone('reveal');
           dossier = true;
           break;
         case 'rediscover':
-          planet.sync(state);
-          toast(t('report.rediscoverHead', { item: ITEM_BY_ID[e.itemId].name }), 5000);
-          audio.play('sparkle');
+          stagePush('card', () => rediscoverCard(e));
           dossier = true;
           break;
         case 'era':
-          planet.eraUp(state, t('stage.eraUp', { era: ERAS[e.era].name }));
-          audio.play('era');
-          structural = true;
+          ui.eraHeld ??= e.era - 1; // 顶栏先别换时代的名字，等光波扫过去的时候一起换
+          stagePush('era', eraShow);
           break;
         case 'combo':
-          toast(t('report.comboHead', { name: COMBO_BY_ID[e.combo].name }), 5000);
-          audio.play('sparkle');
+          stagePush('card', comboCard(e, state.artifacts.length - 1)); // 现在就记下是哪件礼物凑成的，排队时可能又投了别的
           break;
         case 'warn':
           audio.play('warn');
@@ -701,15 +732,17 @@ export function mountUI(root, { seed, debug }) {
         case 'crisis':
           // 文字在手机和通知条上，数值条上有倒计时；这里只响一声（以前舞台顶上还弹一条，会和居民台词叠在一起）
           audio.play('crisis');
+          say(t('phone.alert', { stat: statLabel(e.stat), s: e.seconds ?? CONFIG.crisisSeconds }));
           break;
         case 'fail':
         case 'final':
           ended = e.kind;
           ui.armed = null;
+          stageClear();
           audio.play(e.kind);
           planet.sync(state);
           planet.setSpeed(1);
-          if (e.kind === 'final') planet.finale?.(state.ending);
+          planet.finale(state.ending);
           structural = true;
           break;
       }
@@ -717,23 +750,114 @@ export function mountUI(root, { seed, debug }) {
     if (ended) endRun(ended);
     const pinned = els.chronicle.scrollHeight - els.chronicle.scrollTop - els.chronicle.clientHeight < 80;
     if (structural) render();
-    else if (dossier) renderDossier(els.dossier, state);
+    else if (dossier) renderDossier(els.dossier, state, ui.lastSeen);
     // 下面的村落档案变高会把日志挤矮：原来停在最新一条的话，接着停在最新一条
     if (pinned) els.chronicle.scrollTop = els.chronicle.scrollHeight;
   }
 
-  /** 物品被认定的那一刻：把居民说的那句话在星球旁亮几秒 */
+  // ───── 舞台底部的卡片：左边是地面镜头（planet/pip.js 画在里面），右边是一句话 ─────
+  /** kind：'item' 揭晓 / 'combo' 组合 / 'redis' 重新发现，决定边框颜色。stamp：{ text, cls }，像盖章一样砸下来 */
+  function showCard({ kind, head, text, stamp = null, secs = 6.5 }) {
+    if (card) coachDone('reveal'); // 上一张已经给人看过了
+    clearTimeout(cardFade);
+    const body = els.quote.querySelector('.quote-body');
+    body.innerHTML = `<div class="quote-head"><span></span>${stamp ? `<b class="stamp big ${stamp.cls}"></b>` : ''}</div><p></p>`;
+    body.querySelector('.quote-head span').textContent = head;
+    if (stamp) body.querySelector('.stamp').textContent = stamp.text;
+    body.querySelector('p').textContent = text;
+    els.quote.className = `quote-pop ${kind} on`;
+    root.classList.add('carding'); // 引导的气泡先让开
+    card = { left: secs, age: 0 };
+  }
+
+  function closeCard() {
+    if (!card) return;
+    card = null;
+    els.quote.classList.remove('on');
+    root.classList.remove('carding');
+    cardFade = setTimeout(() => planet.closeCam(), 320); // 等淡出完再收镜头，免得文字跳一下
+    coachDone('reveal');
+  }
+
+  /** 物品被认定的那一刻：居民说的那句话 */
   function showQuote(e) {
-    const item = ITEM_BY_ID[e.itemId];
-    clearTimeout(quoteTimer);
-    els.quote.innerHTML = '<div class="quote-head"><b></b><span class="stamp"></span></div><p></p>';
-    els.quote.querySelector('b').textContent = t('report.itemHeadAt', { item: item.name, village: state.villages[e.village]?.name });
-    const stamp = els.quote.querySelector('.stamp');
-    stamp.textContent = tx(INTERPS[e.interp].name);
-    stamp.classList.add(e.interp);
-    els.quote.querySelector('p').textContent = itemLine(state, e);
-    els.quote.classList.add('on');
-    quoteTimer = setTimeout(() => els.quote.classList.remove('on'), 6500);
+    lastVillage = e.village;
+    showCard({
+      kind: 'item',
+      head: t('report.itemHeadAt', { item: ITEM_BY_ID[e.itemId].name, village: state.villages[e.village]?.name }),
+      stamp: { text: tx(INTERPS[e.interp].name), cls: e.interp },
+      text: itemLine(state, e),
+    });
+  }
+
+  /** 重新发现：地面镜头对准那件旧东西 */
+  function rediscoverCard(e) {
+    planet.sync(state);
+    let index = state.artifacts.length - 1;
+    while (index > 0 && !(state.artifacts[index].itemId === e.itemId && state.artifacts[index].rediscovered)) index--;
+    planet.peekGift(index);
+    audio.play('sparkle');
+    showCard({ kind: 'redis', head: t('report.rediscoverHead', { item: ITEM_BY_ID[e.itemId].name }), text: rediscoverLine(e), secs: 7 });
+    return 1;
+  }
+
+  const comboCard = (e, index) => () => {
+    planet.peekGift(index);
+    audio.play('sparkle');
+    showCard({ kind: 'combo', head: t('report.comboHead', { name: COMBO_BY_ID[e.combo].name }), text: tx(COMBO_BY_ID[e.combo].text) });
+    return 1;
+  };
+
+  /** 换时代：星球上扫过一圈光，房子换新的；顶栏和投放仓跟着换 */
+  /** 只给读屏软件听的一句：换时代、进危机这两件事画面上很显眼，但没有别的文字会被念出来 */
+  function say(text) {
+    root.querySelector('#live').textContent = text;
+  }
+
+  function eraShow() {
+    ui.eraHeld = null;
+    planet.eraUp(state, tx(ERAS[state.era].name), state.era < CONFIG.signalEra ? t(`stage.era.${state.era}`) : '', lastVillage);
+    audio.play('era');
+    say(tx(ERAS[state.era].name));
+    render();
+    return 2.6;
+  }
+
+  // ───── 舞台排队 ─────
+  // 一件礼物常常同时带出揭晓、换时代、组合和重新发现。揭晓当场就演，其余的排在后面一件一件来，
+  // 免得挤在同一秒，一件也没看清。只推迟舞台上的部分：规则、日志、数值和手机都不等。
+  function stagePush(kind, run) {
+    // 换时代只排一次（演的时候看的是最新的时代）；卡片最多排三张，多了丢掉最早的，日志里都还在
+    if (kind === 'era' && stageQueue.some((q) => q.kind === 'era')) return;
+    if (kind === 'era') stageQueue.unshift({ kind, run }); // 换时代最要紧，插到最前面
+    else stageQueue.push({ kind, run });
+    const cards = stageQueue.filter((q) => q.kind === 'card');
+    if (cards.length > 3) stageQueue.splice(stageQueue.indexOf(cards[0]), 1);
+  }
+
+  function stageTick(dt) {
+    // 暂停时舞台也停住，正好慢慢看（一局结束之后没有暂停这回事）
+    if (ui.menu || arriving > 0 || (state.phase === 'play' && ui.speed === 0)) return;
+    if (card) {
+      card.age += dt;
+      card.left -= dt;
+      if (card.left <= 0) closeCard();
+    }
+    stageHold -= dt;
+    const next = stageQueue[0];
+    if (!next || stageHold > 0) return;
+    if (state.phase !== 'play') return;
+    // 刚揭晓的那张卡片先让人看完
+    if (card && card.age < (next.kind === 'era' ? 2.4 : 4.2)) return;
+    stageQueue.shift();
+    stageHold = next.run();
+  }
+
+  function stageClear() {
+    stageQueue.length = 0;
+    stageHold = 0;
+    ui.eraHeld = null;
+    closeCard();
   }
 
   // ───── 结局 ─────
@@ -741,23 +865,25 @@ export function mountUI(root, { seed, debug }) {
     endTimers.forEach(clearTimeout);
     endTimers = [];
     signalStage = -1;
+    downfallAt = 0;
     audio.hush();
   }
 
   /**
-   * 一局结束。失败：直接出任务中止通知，实习生用英文说一句辩解。
+   * 一局结束。失败：先让玩家在星球上看见他们怎么了（planet/downfall.js），几秒后落下任务中止通知，
+   * 实习生用英文说一句辩解。
    * 发出信号（或议会等不下去了）：先演一小段"他们怎么回应"，再出评估表。
    */
   function endRun(kind) {
     stopEnding();
     hideTip();
     endDrag(false);
-    els.quote.classList.remove('on');
     if (kind === 'fail') {
-      reviewOpen = true;
       excuse = EXCUSES[fails++ % EXCUSES.length];
       const line = excuse.en;
       endTimers.push(setTimeout(() => audio.speak(line), 1300)); // 等失败的音效先落下
+      reviewOpen = calmMotion || !planet.showTime();
+      if (!reviewOpen) downfallAt = performance.now(); // 演完由 tick 收尾
       return;
     }
     reviewOpen = false;
@@ -774,6 +900,24 @@ export function mountUI(root, { seed, debug }) {
     step(2, 2300);
     step(3, 4300);
     step(4, 5800);
+  }
+
+  /** 失败的演出看完了（或玩家不想等了）：落下任务中止通知。星球上的那一幕留在后面，合上通知还能看 */
+  function endDownfall() {
+    if (!downfallAt) return;
+    downfallAt = 0;
+    reviewOpen = true;
+    render();
+  }
+
+  /** 等回应的那几秒不想等：直接跳到回应 */
+  function skipSignal() {
+    if (signalStage < 0 || signalStage >= 4 || reviewOpen) return;
+    endTimers.forEach(clearTimeout);
+    endTimers = [];
+    signalStage = 4;
+    renderSignal(els.overlay, state, { stage: 4 });
+    audio.play('sparkle');
   }
 
   // ───── 悬停提示：鼠标停在哪个格子上，就在格子旁边讲哪个 ─────
@@ -828,6 +972,8 @@ export function mountUI(root, { seed, debug }) {
       acc -= n;
       advance(n);
     }
+    stageTick(dt);
+    if (downfallAt && (planet.showDone() || now - downfallAt > 25000)) endDownfall();
     refresh();
     // 配乐：有数值进了危机倒计时就换危机的曲子（phone.alert 是 refresh 刚算出来的）
     crisisHold = phone.alert && state.phase === 'play' ? CRISIS_LINGER : Math.max(0, crisisHold - dt);
@@ -851,9 +997,23 @@ export function mountUI(root, { seed, debug }) {
     }
   }
 
-  /** 调试用：不等画面刷新，直接把游戏往前推若干秒 */
-  function run(seconds) {
+  /** 调试用：不等画面刷新，直接把游戏往前推若干秒。排着队的舞台演出直接跳过，画面对齐到现在的状态；stage = true 时照常排队 */
+  /** 调试：让会看数值的机器人打 seconds 秒，一秒一秒地走，好把曲线也记下来 */
+  function autoWatch(seconds) {
+    for (; seconds > 0 && state.phase === 'play'; seconds--) {
+      autoRun(state, strategyRng, 1, 'careful');
+      record(ui.curve, state);
+    }
+  }
+
+  function run(seconds, stage = false) {
     advance(Math.round(seconds * CONFIG.tps));
+    if (!stage && stageQueue.length) {
+      stageQueue.length = 0;
+      ui.eraHeld = null;
+      planet.sync(state);
+      render();
+    }
     refresh();
     updateTip();
     return state;
@@ -876,11 +1036,11 @@ export function mountUI(root, { seed, debug }) {
       const res = observeVillage(state, village);
       if (res) {
         const v = state.villages[village];
-        const body = BODY_TYPES[v.body];
+        ui.lastSeen = village;
         planet.scan(village);
         audio.play('observe');
-        toast(t('toast.observe', { village: v.name, text: res.revealed ? body.reveal : body.clue }));
-        renderDossier(els.dossier, state);
+        toast(t('toast.observe', { village: v.name, text: villageNote(state, v, res.revealed ? 'reveal' : 'clue') }));
+        renderDossier(els.dossier, state, ui.lastSeen);
         planet.setLabels(state.villages.map((x, i) => (isVillageFounded(state, i) ? { text: tx(x.name), tag: villageTag(x) } : null)));
       } else if (!canObserve(state, village)) {
         toast(t('toast.observeNo'), 3500);
@@ -930,6 +1090,14 @@ export function mountUI(root, { seed, debug }) {
     toast(t('toast.gather', { n: res.n, name: SAMPLE_BY_ID[res.kind].name }), 2200);
     flushLog();
     refresh();
+  }
+
+  /** 还差哪些样本才能解锁 */
+  function needText(id) {
+    const need = Object.entries(missingFor(state, id))
+      .map(([k, n]) => `${tx(SAMPLE_BY_ID[k].short)} ×${n}`)
+      .join(listSep());
+    return t('toast.unlockNo', { need });
   }
 
   /** 这个格子现在为什么用不了 */
@@ -990,6 +1158,7 @@ export function mountUI(root, { seed, debug }) {
     'set-lang': (el) => {
       if (el.dataset.lang === getLang()) return;
       setLang(el.dataset.lang);
+      closeCard(); // 卡片上的字是原来那种语言的
       applyStaticI18n(root);
       renderFeed(els.chronicle, state);
       render();
@@ -1006,6 +1175,12 @@ export function mountUI(root, { seed, debug }) {
       audio.play('tick');
     },
     'coach-skip': () => coachSet(COACH.length),
+    'card-close': () => closeCard(),
+    // 铺满全屏的一层：正在连点星球的人，头一下多半不是想跳过（键盘那条路也留了同样的 0.8 秒）
+    'skip-downfall': () => {
+      if (performance.now() - downfallAt > 800) endDownfall();
+    },
+    'skip-signal': () => skipSignal(),
     // 点物品：没解锁的，样本够就解锁；解锁了的，点选它，再点星球就投下去
     'tile-item': (el) => {
       const id = el.dataset.id;
@@ -1018,10 +1193,7 @@ export function mountUI(root, { seed, debug }) {
           ui.detail = { kind: 'item', id };
           render();
         } else {
-          const need = Object.entries(missingFor(state, id))
-            .map(([k, n]) => `${tx(SAMPLE_BY_ID[k].short)} ×${n}`)
-            .join(listSep());
-          toast(t('toast.unlockNo', { need }), 3200);
+          toast(needText(id), 3200);
           audio.play('refuse');
         }
         return;
@@ -1059,8 +1231,35 @@ export function mountUI(root, { seed, debug }) {
       mutedTile = el;
       hideTip();
     },
+    'village-visit': (el) => {
+      ui.lastSeen = Number(el.dataset.village);
+      planet.visit(ui.lastSeen);
+      audio.play('tick');
+      renderDossier(els.dossier, state, ui.lastSeen);
+      els.dossier.querySelector(`[data-village="${ui.lastSeen}"]`)?.focus({ preventScroll: true }); // 重画后把键盘焦点放回原处
+    },
+    // 线索板里的一件礼物：用地面镜头去看它现在的样子；太早的已经不在地上了，就转到那个村
+    'gift-watch': (el) => {
+      const index = Number(el.dataset.index);
+      const a = state.artifacts[index];
+      const e = state.log.find((x) => x.kind === 'item' && x.index === index);
+      if (planet.watchGift(index)) {
+        if (e) showQuote(e); // 当时他们是怎么说的
+      } else {
+        planet.focus(a.village);
+        toast(t('dossier.giftGone', { item: tx(ITEM_BY_ID[a.itemId].name) }), 2200);
+      }
+      audio.play('tick');
+    },
     'zoom-in': () => planet.zoomBy(1.35),
     'zoom-out': () => planet.zoomBy(1 / 1.35),
+    // 评估表附件里涂黑的一行：揭开就不再盖回去
+    unredact: (el) => {
+      ui.uncovered.add(Number(el.dataset.village));
+      el.classList.add('open');
+      el.disabled = true;
+      audio.play('tick');
+    },
     'close-review': () => {
       reviewOpen = false;
       renderReview(els.overlay, state, { open: false });
@@ -1076,7 +1275,7 @@ export function mountUI(root, { seed, debug }) {
         return;
       }
       reviewOpen = true;
-      renderReview(els.overlay, state, { open: true, excuse });
+      renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve });
     },
     rollback: () => {
       if (!rollback(state)) return;
@@ -1088,9 +1287,9 @@ export function mountUI(root, { seed, debug }) {
       drawPhone();
     },
     'open-result': () => {
-      if (state.phase === 'play' || signalStage >= 0) return; // 回应还没演完
+      if (state.phase === 'play' || signalStage >= 0 || downfallAt) return; // 还没演完
       reviewOpen = true;
-      renderReview(els.overlay, state, { open: true, excuse });
+      renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve });
     },
     'new-run': () => {
       newGame(randomSeedString());
@@ -1105,11 +1304,11 @@ export function mountUI(root, { seed, debug }) {
       renderDebug(els.debug, state, { collapsed: debugCollapsed });
     },
     'debug-auto-step': () => {
-      autoRun(state, strategyRng, CONFIG.cycle, 'careful');
+      autoWatch(CONFIG.cycle);
       resync();
     },
     'debug-auto-play': () => {
-      autoPlayToEnd(state, strategyRng, 'careful');
+      autoWatch(CONFIG.termCycles * CONFIG.cycle + 10);
       resync();
     },
     'debug-restart': () => {
@@ -1138,6 +1337,14 @@ export function mountUI(root, { seed, debug }) {
   // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速
   window.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+    // 结局的演出：空格、回车、Esc 直接跳到下一步。刚开演的那一下不算，免得把"正想暂停"的空格当成跳过
+    const goOn = ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Escape';
+    if (goOn && !ui.menu && (downfallAt || (signalStage >= 0 && signalStage < 4 && !reviewOpen))) {
+      ev.preventDefault();
+      if (!downfallAt) skipSignal();
+      else if (performance.now() - downfallAt > 800) endDownfall();
+      return;
+    }
     // Esc：游戏里打开设置；设置开着就关掉
     if (ev.code === 'Escape') {
       if (ui.menu === 'story') storyEnd();
@@ -1253,6 +1460,25 @@ export function mountUI(root, { seed, debug }) {
           ? t('gather.name')
           : t('observe.name');
 
+  /** 想拖一个现在用不了的格子：格子抖一下，说清楚为什么（以前什么反应都没有） */
+  function refuseDrag() {
+    const { tile, kind, id } = refused;
+    refused.told = true;
+    let text;
+    if (kind === 'item' && !isUnlocked(state, id)) text = canUnlock(state, id) ? t('detail.unlockReady') : needText(id);
+    else if (kind === 'gather') text = t('toast.gatherNoBeam');
+    else text = whyNot(kind, id);
+    toast(text, 2600);
+    audio.play('refuse');
+    const poor = kind !== 'gather' && isUnlocked(state, id) !== false && cooldownLeft(state, `${kind}:${id}`) <= 0;
+    for (const el of [tile, poor && els.topbar.querySelector('.tb-energy')]) {
+      if (!el) continue;
+      el.classList.remove('nope');
+      void el.offsetWidth; // 连着拖两次也要再抖一次
+      el.classList.add('nope');
+    }
+  }
+
   function startDrag() {
     if (!drag || drag.started) return;
     drag.started = true;
@@ -1366,23 +1592,44 @@ export function mountUI(root, { seed, debug }) {
 
   root.addEventListener('pointerdown', (ev) => {
     const tile = ev.target.closest('[data-drag]');
-    if (!tile || tile.classList.contains('off') || tile.classList.contains('locked') || state.phase !== 'play' || ev.button > 0) return;
+    if (!tile || state.phase !== 'play' || ev.button > 0) return;
     const kind = tile.dataset.drag;
     const id = tile.dataset.id;
-    if (kind === 'item' && !canDropItem(state, id)) return;
-    if (kind === 'miracle' && !canCastMiracle(state, id)) return;
+    const usable =
+      !tile.classList.contains('off') && !tile.classList.contains('locked') &&
+      (kind !== 'item' || canDropItem(state, id)) && (kind !== 'miracle' || canCastMiracle(state, id));
+    if (!usable) {
+      refused = { tile, kind, id, x: ev.clientX, y: ev.clientY }; // 只是点一下的话，由 click 那边回答
+      return;
+    }
     drag = { kind, id, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, started: false, ghost: null, hit: null, far: false };
     drag.timer = setTimeout(startDrag, 180); // 按住不动一小会儿也算开始拖
   });
   window.addEventListener('pointermove', (ev) => {
+    root.classList.remove('settling');
     armedHover(ev.clientX, ev.clientY);
+    if (refused && !refused.told && Math.hypot(ev.clientX - refused.x, ev.clientY - refused.y) > 6) refuseDrag();
     if (!drag) return;
     if (!drag.started && Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 6) startDrag();
     moveDrag(ev.clientX, ev.clientY);
   });
-  window.addEventListener('pointerup', (ev) => endDrag(true, ev.target));
-  window.addEventListener('pointercancel', () => endDrag(false));
-  window.addEventListener('blur', () => endDrag(false));
+  window.addEventListener('pointerup', (ev) => {
+    if (refused?.told) {
+      // 已经说过为什么拿不起来了：松手时的那次 click 不要再说一遍
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false), 0);
+    }
+    refused = null;
+    endDrag(true, ev.target);
+  });
+  window.addEventListener('pointercancel', () => {
+    refused = null;
+    endDrag(false);
+  });
+  window.addEventListener('blur', () => {
+    refused = null;
+    endDrag(false);
+  });
 
   // 玩家切到别的应用或别的标签页：声音全部停住，开场故事也停在原地；回来再接着放（作者 2026-12-13 要求）。
   // 只跟着事件走，不看一开始有没有焦点（嵌在别的页面里时，一开始往往没有焦点）。
@@ -1407,6 +1654,7 @@ export function mountUI(root, { seed, debug }) {
   els.canvas.addEventListener('planet-context-restored', () => toast(t('toast.contextBack'), 4000));
 
   newGame(seed);
+  planet.sync(showcaseOf(state), true);
   drawMenu();
   requestAnimationFrame(frame);
 }

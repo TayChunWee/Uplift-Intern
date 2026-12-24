@@ -107,6 +107,7 @@ body {
   border-radius: 16px;
   padding: 12px 14px;
   min-height: 0;
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
 
@@ -241,7 +242,10 @@ body {
 }
 
 .btn:focus-visible,
-.tile:focus-visible {
+.tile:focus-visible,
+.vname:focus-visible,
+.vgift:focus-visible,
+.redact:focus-visible {
   outline: 2px solid var(--sun);
   outline-offset: 2px;
 }
@@ -477,45 +481,6 @@ body {
   border-top: 1px solid rgba(255, 244, 220, 0.1);
   max-height: 96px;
   overflow-y: auto;
-}
-
-.artifact-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  font-size: 12px;
-}
-
-.artifact {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: var(--card-2);
-  border-radius: 999px;
-  padding: 0 8px;
-}
-
-.artifact i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--dim);
-}
-
-.artifact.tool i {
-  background: var(--tool);
-}
-
-.artifact.toy i {
-  background: var(--toy);
-}
-
-.artifact.weapon i {
-  background: var(--weapon);
-}
-
-.artifact.relic i {
-  background: var(--relic);
 }
 
 /* ───── 投放仓 ───── */
@@ -933,8 +898,16 @@ body {
   grid-template-columns: 310px minmax(0, 1fr) 320px;
 }
 
+/* 标题和右边的小字排成一行，放不下就换行。以前小字是 float：右栏窄（窗口不到 1140 宽）又是英文时，
+   它掉到第二行、挡在格子旁边，把整个投放仓挤成一条细缝 */
+.card.cargo h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 10px;
+}
 .card h2 .h-hint {
-  float: right;
   font-weight: 400;
   letter-spacing: 0;
   color: var(--dim);
@@ -1161,6 +1134,16 @@ body.dragging-item * {
   opacity: 1;
 }
 
+/* 只给读屏软件 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* 观察得到的线索 */
 .toast {
   position: absolute;
@@ -1183,29 +1166,93 @@ body.dragging-item * {
   opacity: 1;
 }
 
-/* ───── 村落档案 ───── */
+/* ───── 线索板：每个村收过的礼物，外圈颜色是被认成了什么 ───── */
 .dossier {
   max-height: 44%;
 }
 
+.dossier h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+/* 放不下的时候只展开最近看过的那个村的线索（dossier.js） */
+.dossier.tight .vlist li:not(.open) p {
+  display: none;
+}
+
+.vlegend {
+  display: flex;
+  white-space: nowrap;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.vlegend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+
+.vlegend .tool,
+.vgift.tool {
+  --mark: var(--tool);
+}
+
+.vlegend .toy,
+.vgift.toy {
+  --mark: var(--toy);
+}
+
+.vlegend .weapon,
+.vgift.weapon {
+  --mark: var(--weapon);
+}
+
+.vlegend .relic,
+.vgift.relic {
+  --mark: var(--relic);
+}
+
 .vlist {
   list-style: none;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
   font-size: 12px;
 }
 
 .vlist li {
-  margin-bottom: 4px;
+  margin-bottom: 7px;
 }
 
 .vlist p {
-  margin: 0;
-  color: var(--dim);
+  margin: 2px 0 0;
 }
 
-.vlist li.seen p {
+.vhead {
+  display: flex;
+  align-items: center;
+}
+
+.vname {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
   color: var(--ink);
+  cursor: pointer;
+}
+
+.vname:hover {
+  color: var(--sun);
 }
 
 .vtag {
@@ -1215,6 +1262,48 @@ body.dragging-item * {
   font-size: 11px;
   color: var(--space-1);
   background: var(--sun);
+}
+
+.vgift-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.vgift {
+  position: relative;
+  width: 25px;
+  height: 25px;
+  padding: 2px;
+  border: 2px solid var(--mark);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--mark) 16%, transparent);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.vgift:hover {
+  transform: translateY(-2px);
+}
+
+.vgift .ico {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 当年认错、后来弄懂了的：右上角一个小圆点 */
+.vgift.late::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 0 2px var(--space-2);
 }
 
 /* ───── 报告里的新条目 ───── */
@@ -1259,8 +1348,9 @@ body.dragging-item * {
 }
 
 /* 神迹的名字：小一号、靠上，不挡住星球上的演出 */
+/* 神迹的名字、新时代的名字放在画面中间偏下：镜头对着的村子在中间偏上，卡片在最底下，两头都不挡 */
 .year-label.small {
-  top: 13%;
+  top: 60%;
   font-size: clamp(18px, 2.4vw, 30px);
   -webkit-text-stroke: 5px var(--space-1);
 }
@@ -1883,42 +1973,143 @@ body.dragging-item * {
   margin: 3px 0;
 }
 
-/* 揭晓台词：物品被认定的那一刻，居民的那句话 */
+/* ───── 舞台底部的卡片：左边是地面镜头，右边是居民说的那句话（揭晓、组合、重新发现都用它） ───── */
 .quote-pop {
   position: absolute;
   left: 50%;
-  top: 46px;
-  transform: translate(-50%, -6px);
-  width: max-content;
-  max-width: min(94%, 440px);
-  padding: 9px 14px 10px;
-  border-radius: 16px;
-  background: rgba(255, 244, 220, 0.96);
+  bottom: 38px; /* 再往下是操作提示和缩放按钮 */
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  width: min(97%, 560px);
+  min-height: 134px;
+  padding: 7px;
+  border-radius: 20px;
+  background: rgba(255, 244, 220, 0.97);
   color: var(--paper-ink);
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s, transform 0.3s;
-  z-index: 1;
+  visibility: hidden;
+  transform: translate(-50%, 16px);
+  pointer-events: none; /* 只有关闭按钮接收鼠标：卡片底下的星球照样能点、能投 */
+  transition: opacity 0.25s, transform 0.25s, visibility 0s 0.25s;
+  z-index: 3;
 }
-
 .quote-pop.on {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
+  transition: opacity 0.2s, transform 0.32s cubic-bezier(0.2, 1.5, 0.45, 1), visibility 0s;
 }
-
+.quote-pop.combo {
+  box-shadow: 0 0 0 4px var(--sun), 0 10px 0 rgba(0, 0, 0, 0.18);
+}
+.quote-pop.redis {
+  box-shadow: 0 0 0 4px var(--teal), 0 10px 0 rgba(0, 0, 0, 0.18);
+}
+.quote-body {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  padding: 6px 24px 8px 0;
+}
+.groundcam[hidden] + .quote-body {
+  padding-left: 12px;
+}
 .quote-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  opacity: 0.85;
+  gap: 5px 9px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.quote-pop.combo .quote-head,
+.quote-pop.redis .quote-head {
+  font-size: 15px;
+  font-weight: 800;
+}
+.quote-body p {
+  margin: 7px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+/* 印章：像盖章一样砸下来 */
+.stamp.big {
+  padding: 1px 13px 2px;
+  border-radius: 9px;
+  font-size: 17px;
+  box-shadow: inset 0 0 0 2px rgba(43, 37, 64, 0.3);
+  transform: rotate(-4deg);
+  animation: stamp-down 0.32s 0.14s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes stamp-down {
+  from {
+    opacity: 0;
+    transform: rotate(-16deg) scale(2.3);
+  }
+}
+.card-close {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--paper-ink);
+  background: rgba(43, 37, 64, 0.1);
+  cursor: pointer;
+}
+.quote-pop.on .card-close {
+  pointer-events: auto;
+}
+.card-close:hover {
+  background: rgba(43, 37, 64, 0.22);
+}
+/* 卡片亮着时，引导的气泡先让开（两个都在舞台底部） */
+#app.carding .coach {
+  visibility: hidden;
 }
 
-.quote-pop p {
-  margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 1.45;
+/* 现在用不了的格子被往外拖：抖一下 */
+.nope {
+  animation: nope 0.36s ease-out;
+}
+@keyframes nope {
+  20% {
+    transform: translateX(-5px);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+
+/* 刚开新的一局、鼠标还没动过：不弹数值条的说明 */
+#app.settling .stat-tip {
+  display: none !important;
+}
+
+/* 新时代的大字：靠上，底下一句小字 */
+.year-label.era {
+  top: 55%;
+}
+.year-label small {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(14px, 1.5vw, 19px);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink);
+  -webkit-text-stroke-width: 4px;
 }
 
 /* 时代进度 */
@@ -1972,13 +2163,9 @@ body.dragging-item * {
 }
 
 /* 信号回应 */
+/* 通关的回应：和失败演出一样是画面底部的字幕，没有底板，不挡住正在架天线的星球 */
 .signal-card {
-  width: min(520px, 92vw);
-  padding: 26px 30px 24px;
-  border-radius: 22px;
-  background: rgba(24, 20, 56, 0.97);
-  border: 1px solid rgba(255, 244, 220, 0.16);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  width: min(620px, 92vw);
   color: var(--ink);
   text-align: center;
 }
@@ -1988,8 +2175,8 @@ body.dragging-item * {
   justify-content: center;
   align-items: flex-end;
   gap: 5px;
-  height: 34px;
-  margin-bottom: 14px;
+  height: 30px;
+  margin-bottom: 10px;
 }
 
 .signal-wave i {
@@ -2023,14 +2210,15 @@ body.dragging-item * {
 }
 
 .signal-line {
-  margin: 0 0 10px;
-  font-size: 14px;
-  color: var(--dim);
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  text-shadow: 0 1px 6px rgba(12, 10, 32, 0.95), 0 0 2px rgba(12, 10, 32, 0.9);
 }
 
 .signal-reply {
-  margin: 14px 0 18px;
-  padding: 14px 16px;
+  margin: 6px 0 14px;
+  padding: 12px 18px;
   border-radius: 14px;
   background: rgba(255, 244, 220, 0.96);
   color: var(--paper-ink);
@@ -2038,19 +2226,23 @@ body.dragging-item * {
   line-height: 1.5;
 }
 
-/* 还没轮到的行先占着位置但看不见，轮到时淡入 */
+/* 还没轮到的行不占位置；轮到时从底下长出来，把前面的字往上顶 */
 .signal-card .l1,
 .signal-card .l2,
 .signal-card .l3,
 .signal-card .l4 {
-  visibility: hidden;
+  display: none;
+  max-height: 170px;
 }
 
 .stage-1 .l1,
 .stage-2 .l1, .stage-2 .l2,
 .stage-3 .l1, .stage-3 .l2, .stage-3 .l3,
-.stage-4 .l1, .stage-4 .l2, .stage-4 .l3, .stage-4 .l4 {
-  visibility: visible;
+.stage-4 .l1, .stage-4 .l2, .stage-4 .l3 {
+  display: block;
+}
+.stage-4 .l4 {
+  display: inline-block;
 }
 
 .stage-1 .l1,
@@ -2062,6 +2254,9 @@ body.dragging-item * {
 
 @keyframes line-in {
   from {
+    max-height: 0;
+    margin-block: 0;
+    padding-block: 0;
     opacity: 0;
     transform: translateY(8px);
   }
@@ -2108,6 +2303,7 @@ body.dragging-item * {
   padding: 6px 16px;
   border-radius: 999px;
   background: var(--card);
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
 
@@ -2169,7 +2365,7 @@ body.dragging-item * {
   left: clamp(28px, 6vw, 110px);
   top: 50%;
   transform: translateY(-52%);
-  max-width: 560px;
+  max-width: max(560px, 44vw);
 }
 
 .title-kicker {
@@ -2178,14 +2374,14 @@ body.dragging-item * {
   border-radius: 999px;
   background: rgba(255, 244, 220, 0.1);
   color: var(--dim);
-  font-size: 12px;
+  font-size: clamp(12px, 0.85vw, 16px);
   font-weight: 700;
   letter-spacing: 0.1em;
 }
 
 .title-name {
   margin: 14px 0 16px;
-  font-size: clamp(46px, 6.2vw, 88px);
+  font-size: clamp(46px, 6.2vw, 112px);
   line-height: 1;
   font-weight: 900;
   letter-spacing: 0.01em;
@@ -2193,15 +2389,20 @@ body.dragging-item * {
   text-shadow: 0 5px 0 var(--coral), 0 10px 22px rgba(0, 0, 0, 0.45);
 }
 
+/* 中日文的游戏名一定排在一行里；日文十个字，比中文长，字小一号 */
 .title-name:lang(zh-CN),
 .title-name:lang(ja) {
-  font-size: clamp(38px, 4.8vw, 66px);
+  font-size: clamp(38px, 4.8vw, 84px);
   line-height: 1.15;
+  white-space: nowrap;
+}
+.title-name:lang(ja) {
+  font-size: clamp(32px, 4vw, 72px);
 }
 
 .title-tag {
   margin: 0 0 28px;
-  font-size: clamp(16px, 1.5vw, 21px);
+  font-size: clamp(16px, 1.5vw, 27px);
   font-weight: 700;
   color: var(--sun);
 }
@@ -2214,8 +2415,8 @@ body.dragging-item * {
 }
 
 .btn.big {
-  padding: 11px 26px;
-  font-size: 16px;
+  padding: clamp(11px, 0.86vw, 16px) clamp(26px, 2vw, 38px);
+  font-size: clamp(16px, 1.25vw, 22px);
   font-weight: 800;
   letter-spacing: 0.03em;
 }
@@ -2231,7 +2432,7 @@ body.dragging-item * {
 .title-foot {
   margin: 26px 0 0;
   color: var(--dim);
-  font-size: 13px;
+  font-size: clamp(13px, 0.95vw, 17px);
 }
 
 /* 设置：居中的一张卡片 */
@@ -2400,12 +2601,18 @@ body.dragging-item * {
   color: var(--sun);
 }
 
+/* 最新一条消息：平时最多两行，刚到的那条把话说完 */
 .pb-last {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 12.5px;
   color: var(--dim);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.phone-bar.unread .pb-last {
+  -webkit-line-clamp: 4;
 }
 
 .phone-bar.unread .pb-last {
@@ -3045,7 +3252,7 @@ body.dragging-item * {
 
 /* ───── 偏心（GDD §5.2，2026-12-12）：礼物数、拖拽时的提醒、日志里的一行 ───── */
 .vgifts {
-  margin-left: 6px;
+  margin-left: auto;
   padding: 0 7px;
   border-radius: 999px;
   font-size: 11px;
@@ -3707,13 +3914,361 @@ body,
   opacity: 0.75;
 }
 
+/* 三条情绪数值：一行放下 */
+.review-stats {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.review-stats span {
+  flex: 1;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(43, 37, 64, 0.08);
+}
+.review-stats b {
+  float: right;
+}
+.review-stats .warn b {
+  color: #b9770a;
+}
+.review-stats .crisis b {
+  color: #c93a3a;
+}
+
+/* 事故曲线：害这一局中止的那条数值，从头画到最后一刻 */
+.incident {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.incident > b {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 13px;
+}
+.incident svg {
+  display: block;
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(rgba(43, 37, 64, 0.07), rgba(43, 37, 64, 0.07)) top / 100% 88.5% no-repeat;
+}
+.incident text {
+  font-size: 10.5px;
+  fill: var(--paper-ink);
+  opacity: 0.72;
+}
+.incident .warn {
+  fill: rgba(224, 150, 40, 0.2);
+}
+.incident .crisis {
+  fill: rgba(214, 69, 69, 0.3);
+}
+.incident path {
+  fill: none;
+}
+.incident .age {
+  stroke: rgba(43, 37, 64, 0.32);
+  stroke-dasharray: 2 3;
+}
+.incident .line {
+  stroke: #5b5380;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.incident .line.out {
+  stroke: #d64545;
+  stroke-width: 3;
+}
+.incident .end {
+  stroke: #b52f2f;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+.incident ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.incident li {
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  background: rgba(43, 37, 64, 0.08);
+}
+.incident li i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--by);
+}
+.incident .by {
+  --by: #8a84a6; /* 没人管时自己变的 */
+}
+.incident .by.tool,
+.incident .by.rediscover {
+  --by: #1f9a7c;
+}
+.incident .by.toy {
+  --by: #2f86d6;
+}
+.incident .by.weapon {
+  --by: #d64545;
+}
+.incident .by.relic {
+  --by: #d59a12;
+}
+.incident .by.envy {
+  --by: #8a4fd0;
+}
+.incident .by.gather {
+  --by: #8a6a3a;
+}
+.incident .by.combo {
+  --by: #d0489a;
+}
+.incident .by.miracle {
+  --by: #3d55b8;
+}
+.incident circle {
+  fill: var(--by);
+  stroke: var(--paper);
+  stroke-width: 1.4;
+}
+.review-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.78;
+}
+/* 打开报告时，曲线从头画到出事那一刻，圆点跟着冒出来 */
+@media (prefers-reduced-motion: no-preference) {
+  .incident .line {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+    animation: curve-draw calc(var(--left) * 1.5s) 0.25s linear forwards;
+  }
+  .incident .line.out {
+    animation-duration: calc((1 - var(--left)) * 1.5s);
+    animation-delay: calc(0.25s + var(--left) * 1.5s);
+  }
+  .incident circle {
+    opacity: 0;
+    animation: curve-dot 0.2s calc(0.25s + var(--at) * 1.5s) forwards;
+  }
+  .incident .end {
+    opacity: 0;
+    animation: curve-dot 0.2s 1.8s forwards;
+  }
+}
+@keyframes curve-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes curve-dot {
+  to {
+    opacity: 1;
+  }
+}
+
+/* 评估表右边夹着的附件：各村去向 */
+.review-desk {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.review-card {
+  position: relative;
+  z-index: 1;
+}
+.review-sheet {
+  position: relative;
+  width: min(410px, 92vw);
+  margin: 30px 0 0 -6px;
+  padding: 20px 22px 14px 26px;
+  border-radius: 6px;
+  background: #f7e7c4;
+  color: var(--paper-ink);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  transform: rotate(1.3deg);
+}
+.review-sheet::before {
+  content: '';
+  position: absolute;
+  top: -13px;
+  right: 34px;
+  width: 11px;
+  height: 36px;
+  border: 3px solid #8f93ad;
+  border-radius: 9px;
+  transform: rotate(7deg);
+}
+.review-sheet ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.review-sheet li {
+  padding: 7px 0;
+  border-top: 1px dotted rgba(43, 37, 64, 0.35);
+}
+.review-sheet .vhead {
+  gap: 8px;
+}
+.review-sheet .vhead b {
+  flex: none;
+  font-size: 14px;
+}
+.review-sheet .vgift-row {
+  margin: 0;
+  gap: 3px;
+}
+.review-sheet .vgift {
+  width: 21px;
+  height: 21px;
+  padding: 1px;
+  border-radius: 7px;
+  background: rgba(43, 37, 64, 0.72);
+  cursor: default;
+}
+.review-sheet .vgift:hover {
+  transform: none;
+}
+.review-sheet p {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+
+/* 涂黑的一行：平时是一条黑杠，点一下，字从左往右露出来 */
+.redact {
+  display: block;
+  width: 100%;
+  margin: 5px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.redact::before {
+  content: '';
+  display: block;
+  width: var(--bar);
+  height: 15px;
+  border-radius: 3px;
+  background: var(--paper-ink);
+}
+.redact:hover::before {
+  background: #4a4170;
+}
+.redact span,
+.redact.open::before {
+  display: none;
+}
+.redact.open {
+  color: inherit;
+  cursor: default;
+}
+.redact.open span {
+  display: block;
+  animation: uncover 0.4s ease-out;
+}
+@keyframes uncover {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .redact.open span {
+    animation: none;
+  }
+}
+@media (max-width: 1000px) {
+  .review-desk {
+    flex-direction: column;
+    align-items: center;
+  }
+  .review-sheet {
+    margin: -4px 0 0;
+  }
+}
+
 /* 结局演出时卡片靠下放，星球上的画面看得见 */
-.overlay.open:has(.signal-card) {
+.overlay.open.low {
   place-items: end center;
   background: linear-gradient(to bottom, rgba(12, 10, 32, 0) 35%, rgba(12, 10, 32, 0.78) 100%);
 }
 .signal-card {
   margin-bottom: 16px;
+}
+
+/* 结局正演着：四周的界面都收起来 */
+#app .topbar,
+#app .grid,
+#app .vlabels {
+  transition: opacity 0.45s;
+}
+#app.showing .topbar,
+#app.showing .grid,
+#app.showing .vlabels {
+  opacity: 0;
+}
+
+/* 提前失败：星球上正演着，底下是结局的名字和那段话。这一层铺满整个画面，点哪儿都算"继续" */
+.downfall {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 26px;
+  cursor: pointer;
+}
+.downfall > div {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(660px, 92vw);
+  color: var(--ink);
+  text-align: center;
+  animation: downfall-in 0.6s 0.7s ease-out both;
+}
+.downfall b {
+  font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--coral);
+  -webkit-text-stroke: 6px var(--space-1);
+  paint-order: stroke fill;
+}
+.downfall span {
+  font-size: 17px;
+  line-height: 1.6;
+  text-shadow: 0 1px 6px rgba(12, 10, 32, 0.9);
+}
+.downfall small {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--dim);
+}
+@keyframes downfall-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }
 
 /* 灰字底下透出绿色地面时也看得清 */
@@ -3734,6 +4289,24 @@ body,
     grid-template-columns: repeat(2, 1fr);
     gap: 6px 14px;
   }
+  .tile.mini {
+    gap: 4px;
+    padding: 5px 6px;
+  }
+  .tile.mini .tile-name {
+    font-size: 11.5px;
+    letter-spacing: 0;
+  }
+  .tile.mini .cost {
+    gap: 1px;
+  }
+  /* 日志：一行放不下"物品 → 村名"就换行，不要截掉 */
+  .entry-line {
+    flex-wrap: wrap;
+  }
+  .entry-what {
+    white-space: normal;
+  }
 }
 
 /* 加载中和加载失败时的那一句 */
@@ -3749,77 +4322,29 @@ body,
   justify-self: center;
 }
 
-/* ───── 地面镜头（揭晓时的画中画）和没有 WebGL 时的说明 ───── */
+/* 弹层自己的滚动条：细一点，不用浏览器自带的 */
+.overlay {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 244, 220, 0.35) transparent;
+}
+
+/* ───── 地面镜头（卡片的左半边）和没有 WebGL 时的说明 ───── */
 .groundcam {
-  position: absolute;
-  right: 8px;
-  bottom: 112px;
-  width: clamp(180px, 30%, 264px);
-  aspect-ratio: 4 / 3;
-  border: 3px solid rgba(255, 244, 220, 0.95);
+  position: relative;
+  flex: none;
+  width: 38%;
   border-radius: 14px;
   overflow: hidden;
   background: #292457;
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
-  opacity: 0;
-  transition: opacity 0.35s;
-  pointer-events: none;
-  z-index: 1;
 }
 .groundcam[hidden] {
   display: none;
 }
-.groundcam.on {
-  opacity: 1;
-}
 .groundcam-view {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-}
-.groundcam-close {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--ink);
-  background: rgba(24, 20, 56, 0.75);
-  cursor: pointer;
-  pointer-events: auto;
-}
-.groundcam-tag {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  padding: 1px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--space-1);
-  background: var(--ink);
-}
-.groundcam-tag:empty {
-  display: none;
-}
-.groundcam-tag.tool {
-  background: var(--tool);
-}
-.groundcam-tag.toy {
-  background: var(--toy);
-}
-.groundcam-tag.weapon {
-  background: var(--weapon);
-}
-.groundcam-tag.relic {
-  background: var(--relic);
 }
 .no-webgl {
   position: absolute;

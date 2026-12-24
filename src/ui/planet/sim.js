@@ -1,15 +1,16 @@
-// 3D 小星球上的"生活模拟"：村落、地块、池塘、森林，以及居民的行走和行为。
-// 纯表现层，不影响结算。位置都是单位向量（球面上的方向），星球半径 = PLANET_R。
+// 3D 小星球上的"生活模拟"：村落、地块，以及居民的行走和行为。
+// 纯表现层，不影响结算。位置都是单位向量（球面上的方向），星球半径 = PLANET_R。地形在 terrain.js。
 // 随机走 rng.js，但用独立的随机流（seed + '/planet3d'）。
 import { makeRng, next } from '../../rng.js';
 import { TAU, clamp, dot, cross, norm, anyPerp, tangentToward, moveAlong, angleBetween } from './glkit.js';
+import { PLANET_R, U, VILLAGE_RADIUS, DROP_RANGE, DROP_ZONE, rnd, randomDir, polar } from './scale.js';
+import { createTerrain, plantDeco } from './terrain.js';
 import { VILLAGE_FOUNDED } from '../../../data/villages.js';
 import { actFor } from './acts.js';
 
-export const PLANET_R = 160;
+export { PLANET_R, VILLAGE_RADIUS, DROP_RANGE, DROP_ZONE, polar };
 const MAX_ARTIFACTS = 36;
 const MAX_PER_VILLAGE = 8;
-const U = 1 / PLANET_R; // 1 个长度单位对应的弧度
 
 // ───── 建筑表：每类地块在 0–9 各时代显示什么 ─────
 const HOME = ['cave', 'tent', 'hut', 'hut', 'house', 'house', 'house', 'townhouse', 'townhouse', 'tower'];
@@ -51,9 +52,6 @@ const VILLAGE_PLOTS = [
 const RING_SIZE = [1, 5, 6, 8];
 const RING_OFFSET = [0, 0, TAU / 12, TAU / 32];
 const RING_RADIUS = [0, 14, 25.5, 38]; // 长度单位
-export const VILLAGE_RADIUS = 44;
-export const DROP_RANGE = VILLAGE_RADIUS + 28; // 离村中心这么远以内都算"这个村附近"（观察、采集用）
-export const DROP_ZONE = VILLAGE_RADIUS + 12; // 离村中心这么远以内可以投放物品（画面上的绿色范围）
 const VILLAGE_NEAR = Math.cos((VILLAGE_RADIUS + 10) / PLANET_R);
 
 export function plotType(plot, era) {
@@ -71,25 +69,6 @@ export function plotType(plot, era) {
 }
 
 // ───── 生成世界 ─────
-const rnd = (rng, lo, hi) => lo + next(rng) * (hi - lo);
-
-function randomDir(rng) {
-  const z = rnd(rng, -1, 1);
-  const a = next(rng) * TAU;
-  const r = Math.sqrt(1 - z * z);
-  return [r * Math.cos(a), z, r * Math.sin(a)];
-}
-
-/** 以 c 为中心、方位角 b、角距离 rho 的点 */
-export function polar(c, e1, e2, b, rho) {
-  const cb = Math.cos(b), sb = Math.sin(b), cr = Math.cos(rho), sr = Math.sin(rho);
-  return norm([
-    c[0] * cr + (e1[0] * cb + e2[0] * sb) * sr,
-    c[1] * cr + (e1[1] * cb + e2[1] * sb) * sr,
-    c[2] * cr + (e1[2] * cb + e2[2] * sb) * sr,
-  ]);
-}
-
 export function createWorld(seed) {
   const rng = makeRng(seed + '/planet3d');
 
@@ -132,54 +111,15 @@ export function createWorld(seed) {
     }
   }
 
-  // 池塘：避开村落
-  const ponds = [];
-  for (let tries = 0; tries < 400 && ponds.length < 14; tries++) {
-    const c = randomDir(rng);
-    const r = rnd(rng, 10, 24) * U;
-    if (villages.some((v) => angleBetween(c, v.c) < VILLAGE_RADIUS * U + r + 0.05)) continue;
-    if (ponds.some((p) => angleBetween(c, p.c) < p.r + r + 0.08)) continue;
-    ponds.push({ c, r });
-  }
-
-  // 地形噪声：几组正弦波叠加，用来分出草地深浅和森林
-  const waves = Array.from({ length: 5 }, (_, i) => ({ d: randomDir(rng), f: 3 + i * 2.4, ph: next(rng) * TAU, a: 1 / (1 + i * 0.5) }));
-  const noise = (p) => {
-    let n = 0;
-    for (const w of waves) n += Math.sin(dot(p, w.d) * w.f * Math.PI + w.ph) * w.a;
-    return n; // 大约在 -2.2 … 2.2
-  };
-  const pondAt = (p) => {
-    for (const pond of ponds) {
-      const d = angleBetween(p, pond.c);
-      if (d < pond.r + 4 * U) return { pond, d };
-    }
-    return null;
-  };
-
-  // 树、灌木、石头：森林长在噪声值低的地方
-  const deco = [];
-  const plotGap = Math.cos(9.5 * U);
-  const decoGap = Math.cos(3.1 * U);
-  for (let tries = 0; tries < 16000 && deco.length < 1050; tries++) {
-    const p = randomDir(rng);
-    const n = noise(p);
-    const forest = n < -0.55;
-    if (!forest && next(rng) > 0.07) continue;
-    if (pondAt(p)) continue;
-    if (plots.some((pl) => dot(p, pl.p) > plotGap)) continue;
-    if (deco.some((d) => dot(p, d.p) > decoGap)) continue;
-    const roll = next(rng);
-    // 石头比原来多、也大一些：它们现在是可以采集的矿物
-    const kind = forest ? (roll < 0.5 ? 'tree' : roll < 0.84 ? 'pine' : 'rock') : roll < 0.4 ? 'tree' : roll < 0.66 ? 'shrub' : 'rock';
-    deco.push({ p, kind, s: rnd(rng, 0.8, 1.3) * (kind === 'rock' ? 1.5 : 1), v: next(rng), yaw: next(rng) * TAU, gone: false, backAt: 0 });
-  }
+  // 地貌、海、山，以及长在上面的树和石头（terrain.js）
+  const land = createTerrain(rng, [ax, ay, az], villages);
+  const deco = plantDeco(rng, land, plots);
 
   // 每个村落周围的树、灌木、石头：居民会去那里采集、砍树、歇脚
   for (const v of villages) v.deco = deco.filter((d) => angleBetween(d.p, v.c) < (VILLAGE_RADIUS + 16) * U);
 
   const world = {
-    seed, rng, villages, plots, ponds, deco, noise, pondAt,
+    seed, rng, villages, plots, deco, ...land, // land：regions、ponds、peaks、noise、regionAt、pondAt、coastAt、onPeak
     residents: [],
     artifacts: [], // { index, itemId, interp, p, village, hidden, born, pending }
     pendingSeq: 0,
@@ -188,6 +128,7 @@ export function createWorld(seed) {
     era: -1,
     stats: { contentment: 50, faith: 30, aggression: 40 },
     time: 0,
+    dread: null, // { act, tool, share, since }：有数值在危机倒计时，这么多人先露出那个结局的样子（downfall.js 的 dread）
     lookAt: null, // { p, until }：有东西从天上掉下来时，附近的居民抬头看
   };
   setEra(world, 0, true);
@@ -485,6 +426,43 @@ export function regrowDeco(world) {
   return changed;
 }
 
+/**
+ * 结局演出：给居民派位置。每个位置找最近的一个还没派到的人，叫他小跑过去，到了就一直做指定的动作。
+ * spots：[{ p, face, act, tool, carry, at, pace }]。at(t) 是会动的位置（绕着村子跑）；carry 是跑的时候举着什么。
+ * 返回按 spots 的顺序派到的人（人不够时后面的是 null）。
+ */
+export function takePlaces(world, spots) {
+  const free = new Set(world.residents);
+  return spots.map((spot) => {
+    let best = null;
+    let bestD = Math.cos(95 * U); // 太远的不叫：跑到戏都演完了
+    for (const r of free) {
+      const d = dot(r.p, spot.p);
+      if (d > bestD) {
+        bestD = d;
+        best = r;
+      }
+    }
+    if (!best) return null;
+    free.delete(best);
+    best.cast = { ...spot, there: false, speed: Math.max(spot.pace ?? 7, angleBetween(best.p, spot.p) / U / 2.6) };
+    return best;
+  });
+}
+
+/**
+ * 叫人过来看刚松手的东西：趁它还在往下掉，附近的人先跑起来，这样落地时旁边已经有人了。
+ * 离得远的跑得更快，尽量三秒内赶到。
+ */
+export function summon(world, art, count = 9) {
+  attractResidents(world, art, count);
+  for (const r of world.residents) {
+    if (r.target?.ref !== art || r.state !== 'walk') continue;
+    const dist = angleBetween(r.p, r.target.p) / U;
+    r.rush = Math.max(2.4, dist / (3 * r.speed * (r.shape?.speed ?? 1)));
+  }
+}
+
 /** 物品落地：最近的一批居民跑过去围观 */
 export function attractResidents(world, art, count = 9) {
   const near = world.residents
@@ -492,9 +470,9 @@ export function attractResidents(world, art, count = 9) {
     .filter((x) => x.d < 70 * U)
     .sort((a, b) => a.d - b.d);
   for (const { r } of near.slice(0, count)) {
-    // 已经站在它旁边的人不用再走一趟，原地换个动作就行（比如刚认定这是什么）
-    if (r.target?.ref === art && r.state !== 'walk') chooseAct(world, r);
-    else goTo(world, r, 'artifact', art);
+    // 已经站在它旁边的人不用再走一趟，原地换个动作就行（比如刚认定这是什么）；正往这儿跑的接着跑
+    if (r.target?.ref !== art) goTo(world, r, 'artifact', art);
+    else if (r.state !== 'walk') chooseAct(world, r);
   }
   for (const r of world.residents) if (r.target?.ref === art && r.state !== 'walk' && r.act === 'peek' && art.interp) chooseAct(world, r);
 }
@@ -558,6 +536,7 @@ function goTo(world, r, kind, ref) {
   }
   r.target = { kind, ref, p, face };
   r.state = 'walk';
+  r.rush = 1; // 跑多快（见 summon）
   r.best = Infinity; // 离目标最近到过多远、是什么时候：用来发现"被堵住走不动了"
   r.bestT = r.t;
   r.giveUp = r.t + 12 + (angleBetween(r.p, p) / U / r.speed) * 1.6; // 走太久还没到（目标被挡住）就放弃
@@ -699,6 +678,19 @@ export function pushOut(r, c, rad) {
   r.p = moveAlong(r.p, norm([away[0] + sideDir[0] * k, away[1] + sideDir[1] * k, away[2] + sideDir[2] * k]), depth);
 }
 
+/** 绕开池塘、建筑和村里的摆设 */
+function avoid(world, r) {
+  for (const pond of world.ponds) pushOut(r, pond.c, pond.r + 1.2 * U);
+  for (const v of world.villages) {
+    if (dot(r.p, v.c) < VILLAGE_NEAR) continue; // 离这个村落很远，不用检查
+    for (const plot of v.plots) {
+      if (!plot.type || WALKABLE.has(plot.type)) continue;
+      pushOut(r, plot.p, (FOOTPRINT[plot.type] + 0.5) * U);
+    }
+    for (const prop of v.props ?? []) pushOut(r, prop.p, prop.r * U); // 栅栏、立石这些（culture.js）
+  }
+}
+
 export function stepWorld(world, dt) {
   world.time += dt;
   let popDone = false;
@@ -712,6 +704,7 @@ export function stepWorld(world, dt) {
   const look = world.lookAt && world.time < world.lookAt.until ? world.lookAt : null;
   const lookCos = Math.cos(36 * U);
   const omen = world.omen && world.time < world.omen.until ? world.omen : null;
+  const dread = world.dread;
   const residents = world.residents;
   const turn = 1 - Math.exp(-dt * 9);
 
@@ -719,7 +712,27 @@ export function stepWorld(world, dt) {
     r.t += dt;
     let facing = null;
 
-    if (omen && (r.seed * 7.31) % 1 < omen.share && (!omen.p || dot(r.p, omen.p) > omen.cos)) {
+    if (r.cast) {
+      // 结局演出里派到了位置：小跑过去，到了就一直做那个动作
+      const c = r.cast;
+      const goal = c.at ? c.at(world.time) : c.p;
+      const left = angleBetween(r.p, goal);
+      if (left > (c.there && !c.at ? 2.5 : 0.5) * U) {
+        const dir = tangentToward(r.p, goal);
+        r.p = moveAlong(r.p, dir, Math.min(left, c.speed * dt * U));
+        r.state = 'walk';
+        r.walkProp = c.carry ?? null;
+        r.phase += (Math.min(c.speed, 9) * dt * 0.95) / r.size;
+        facing = dir;
+        avoid(world, r);
+      } else {
+        c.there = true;
+        r.state = 'act';
+        r.act = c.act;
+        r.tool = c.tool ?? null;
+        if (c.face) facing = tangentToward(r.p, c.face);
+      }
+    } else if (omen && !(omen.spare && r.target?.ref === omen.spare) && (r.seed * 7.31) % 1 < omen.share && (!omen.p || dot(r.p, omen.p) > omen.cos)) {
       // 神迹：停下手里的事，一起仰望 / 祈祷 / 跳舞
       r.state = 'act';
       // alt：一部分人做另一个动作（结局里有人跪拜、有人举手）；face：大家朝着哪儿
@@ -736,7 +749,7 @@ export function stepWorld(world, dt) {
       facing = tangentToward(r.p, look.p);
     } else if (r.state === 'walk' && r.target) {
       const remain = angleBetween(r.p, r.target.p);
-      const speed = r.speed * (r.shape?.speed ?? 1) * (r.walkProp === 'spear' ? 1.3 : 1);
+      const speed = r.speed * (r.shape?.speed ?? 1) * (r.walkProp === 'spear' ? 1.3 : 1) * (remain > 7 * U ? r.rush ?? 1 : 1);
       const step = speed * dt * U;
       if (remain < r.best - 0.3 * U) {
         r.best = remain;
@@ -755,16 +768,15 @@ export function stepWorld(world, dt) {
         r.p = moveAlong(r.p, dir, step);
         r.phase += (speed * dt * 0.95) / r.size; // 个子小步子就碎
         facing = dir;
-        // 绕开池塘和建筑
-        for (const pond of world.ponds) pushOut(r, pond.c, pond.r + 1.2 * U);
-        for (const v of world.villages) {
-          if (dot(r.p, v.c) < VILLAGE_NEAR) continue; // 离这个村落很远，不用检查
-          for (const plot of v.plots) {
-            if (!plot.type || WALKABLE.has(plot.type)) continue;
-            pushOut(r, plot.p, (FOOTPRINT[plot.type] + 0.5) * U);
-          }
-        }
+        avoid(world, r);
       }
+    } else if (
+      dread && r.target?.kind !== 'artifact' && (r.seed * 5.17) % 1 < dread.share && world.time > dread.since + ((r.seed * 2.3) % 1) * 3
+    ) {
+      // 有数值在倒计时：一部分人已经不干活了，站在原地演那个结局的苗头；救回来之后各自散开
+      r.act = dread.act;
+      r.tool = dread.tool;
+      r.until = r.t + 0.6 + (r.seed % 1) * 2;
     } else {
       if (r.t > r.until) chooseTarget(world, r);
       else if (r.target?.face) facing = tangentToward(r.p, r.target.face);

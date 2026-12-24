@@ -3,15 +3,21 @@ import { ENDING_BY_ID } from '../../data/endings.js';
 import { ERAS } from '../../data/eras.js';
 import { CONFIG } from '../../data/config.js';
 import { STATS } from '../../data/stats.js';
-import { zoneOf, canRollback, generationOf } from '../state.js';
+import { zoneOf, canRollback, generationOf, foundedVillages } from '../state.js';
 import { gradeOf, breadthOf } from '../resolve.js';
+import { incidentOf } from '../incident.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { INTERPS } from '../../data/interpretations.js';
+import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
+import { EPILOGUES } from '../../data/epilogues.js';
+import { MAX_SCANS } from '../../data/villages.js';
+import { MIRACLE_BY_ID } from '../../data/miracles.js';
+import { SAMPLE_BY_ID } from '../../data/samples.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { listSep, t, tx } from '../i18n.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
-import { itemLine } from './lines.js';
+import { itemLine, villageNote } from './lines.js';
+import { giftChip } from './dossier.js';
 
 /** 正常结局但没拿到 S：把挡住它的原因一条条列出来 */
 function whyNotS(s) {
@@ -40,6 +46,104 @@ function strangest(s) {
   return best?.e ?? null;
 }
 
+// ───── 事故曲线（只在提前失败时有）─────
+const CURVE_W = 480;
+const CURVE_H = 92; // 曲线区的高度，底下还有一行时代的名字
+const curveX = (tick, end) => 5 + (tick / end) * (CURVE_W - 16);
+
+/** 把数值往坏处推的一类原因叫什么 */
+function causeName(c, up) {
+  const n = c.n;
+  if (c.kind === 'item') return t('review.by.item', { as: INTERPS[c.id].name, n });
+  if (c.kind === 'miracle') return t('review.by.miracle', { name: MIRACLE_BY_ID[c.id].name, n });
+  if (c.kind === 'gather') return t('review.by.gather', { what: SAMPLE_BY_ID[c.id].short, n });
+  if (c.kind === 'drift') return t(up > 0 ? 'review.by.driftUp' : 'review.by.driftDown');
+  return t(`review.by.${c.kind}`, { n });
+}
+
+/**
+ * 事故曲线：害这一局中止的那条数值从头到尾怎么走的，离开安全区之后是红色；
+ * 圆点是把它往坏处推的那几下，颜色对应底下列出的最主要的三类原因。
+ */
+function incidentView(s, curve) {
+  const r = curve && incidentOf(s, curve);
+  if (!r) return '';
+  const top = r.causes.slice(0, 3);
+  // 纵轴只取用得到的那一段：冲过头的从最低点画到 100，掉到底的从 0 画到最高点
+  const values = r.points.map((p) => p[1]);
+  const lo = r.up > 0 ? Math.max(0, Math.min(60, ...values) - 8) : 0;
+  const hi = r.up > 0 ? 100 : Math.min(100, Math.max(40, ...values) + 8);
+  const curveY = (v) => 5 + ((hi - v) / (hi - lo)) * (CURVE_H - 10);
+  const X = (tick) => curveX(tick, s.tick).toFixed(1);
+  const Y = (v) => curveY(v).toFixed(1);
+  const path = (cls, pts) => (pts.length > 1 ? `<path class="${cls}" pathLength="1" d="M${pts.map(([tick, v]) => `${X(tick)} ${Y(v)}`).join('L')}"/>` : '');
+  const band = (cls, a, b) => `<rect class="${cls}" x="0" width="${CURVE_W}" y="${Y(b)}" height="${(curveY(a) - curveY(b)).toFixed(1)}"/>`;
+  const bands = r.up > 0 ? band('warn', 80, 90) + band('crisis', 90, 100) : band('warn', 10, 20) + band('crisis', 0, 10);
+
+  // 时代：竖着的虚线隔开，写得下名字的才写
+  const eras = [{ tick: 0, era: 0 }, ...s.log.filter((e) => e.kind === 'era')];
+  const ages = eras
+    .map((e, i) => {
+      const x = curveX(e.tick, s.tick);
+      const room = curveX(eras[i + 1]?.tick ?? s.tick, s.tick) - x;
+      const name = tx(ERAS[e.era].name);
+      const wide = [...name].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e7f ? 11 : 6), 6);
+      return `${i ? `<path class="age" d="M${x.toFixed(1)} 5V${CURVE_H - 5}"/>` : ''}${wide <= room ? `<text x="${(x + 3).toFixed(1)}" y="${CURVE_H + 8}">${esc(name)}</text>` : ''}`;
+    })
+    .join('');
+
+  // 圆点贴在推完之后的那个高度上；同一刻有两下（投偏心的礼物：礼物一下、别的村不满一下）就错开一点
+  let last = null;
+  const dots = r.marks
+    .filter(([, c]) => top.includes(c))
+    .map(([tick, c]) => {
+      const v = r.points.find((p) => p[0] > tick)?.[1] ?? r.points[r.points.length - 1][1];
+      const x = curveX(tick, s.tick) + (last === tick ? 5 : 0);
+      last = tick;
+      return `<circle class="by ${c.kind} ${c.id ?? ''}" style="--at:${(tick / s.tick).toFixed(3)}" cx="${x.toFixed(1)}" cy="${Y(v)}" r="3.8"/>`;
+    })
+    .join('');
+
+  const title = t('review.incident', { stat: STATS.find((d) => d.id === r.stat).name, n: generationOf({ tick: r.leftAt }) });
+  const [endX, endY] = [curveX(s.tick, s.tick), curveY(r.points[r.points.length - 1][1])];
+  const causes = top
+    .map((c) => `<li class="by ${c.kind} ${c.id ?? ''}"><i></i>${esc(causeName(c, r.up))} <b>${r.up > 0 ? '+' : '−'}${Math.max(1, Math.round(c.sum))}</b></li>`)
+    .join('');
+  return `<div class="incident" style="--left:${(r.leftAt / s.tick).toFixed(3)}"><b>${esc(title)}</b>
+      <svg viewBox="0 0 ${CURVE_W} ${CURVE_H + 12}" role="img" aria-label="${esc(title)}">${bands}${ages}
+        ${path('line', r.points.filter((p) => p[0] <= r.leftAt))}${path('line out', r.points.filter((p) => p[0] >= r.leftAt))}${dots}
+        <path class="end" d="M${endX - 5} ${endY - 5}l10 10m0 -10l-10 10"/></svg>
+      <ul>${causes}</ul></div>`;
+}
+
+/** 这个村最常把礼物认成什么；次数一样多就看最近的一件。一件都没收到过是 none */
+function habitOf(s, village) {
+  const mine = s.artifacts.filter((a) => a.village === village);
+  if (!mine.length) return 'none';
+  const count = (id) => mine.filter((a) => a.interp === id).length;
+  const top = Math.max(...INTERP_IDS.map(count));
+  return [...mine].reverse().find((a) => count(a.interp) === top).interp;
+}
+
+/** 评估表的附件：各村收过什么、是什么脾气（先涂黑，点一下揭开；完全观察过的本来就知道）、后来怎么样了 */
+function villageSheet(s, uncovered) {
+  // 同一种去向有几句可选，从哪一句开始看种子，同一局里不重样
+  const start = [...s.seed].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const used = {};
+  const rows = foundedVillages(s).map((v, i) => {
+    const habit = habitOf(s, v.id);
+    const lines = EPILOGUES[habit];
+    const line = lines[(start + (used[habit] = (used[habit] ?? -1) + 1)) % lines.length];
+    const chips = s.artifacts.filter((a) => a.village === v.id).slice(-11).map((a) => giftChip(a, 0, true)).join('');
+    const known = v.scans >= MAX_SCANS || uncovered?.has(v.id);
+    return `<li><div class="vhead"><b>${esc(tx(v.name))}</b><span class="vgift-row">${chips}</span></div>
+      <button class="redact${known ? ' open' : ''}" data-action="unredact" data-village="${v.id}" style="--bar: ${[62, 48, 70, 55, 66, 50][i % 6]}%"${known ? ' disabled' : ` title="${esc(t('review.uncover'))}" aria-label="${esc(t('review.uncover'))}"`}><span>${esc(villageNote(s, v, 'reveal'))}</span></button>
+      <p>${esc(tx(line))}</p></li>`;
+  });
+  return `<div class="review-sheet"><div class="review-title">${esc(t('review.sheet'))}</div>
+    <div class="review-sub">${esc(t('review.sheetSub'))}</div><ul>${rows.join('')}</ul></div>`;
+}
+
 /**
  * 结局前的一小段：发出信号 → 等回应 → 地面的回应。stage 0–4 决定显示到第几行，最后一步才出现按钮。
  * 没走到无线电时代（议会等不下去了）时，换一套开场的说法。
@@ -47,9 +151,9 @@ function strangest(s) {
 export function renderSignal(el, s, { stage }) {
   const ending = ENDING_BY_ID[s.ending];
   const sent = s.era >= CONFIG.signalEra;
-  el.classList.add('open');
+  el.className = 'overlay open low';
   el.innerHTML = `
-    <div class="signal-card stage-${stage}" role="dialog" aria-modal="true">
+    <div class="signal-card stage-${stage}" role="dialog" aria-modal="true"${stage < 4 ? ' data-action="skip-signal"' : ''}>
       <div class="signal-wave ${sent ? '' : 'flat'}"><i></i><i></i><i></i><i></i><i></i></div>
       <p class="signal-line l1">${esc(t(sent ? 'signal.sent' : 'signal.termLead'))}</p>
       <p class="signal-line l2">${esc(t(sent ? 'signal.wait' : 'signal.termWait'))}</p>
@@ -58,24 +162,35 @@ export function renderSignal(el, s, { stage }) {
     </div>`;
 }
 
-/** excuse：失败时实习生说的那句辩解 { en, zh }（语音念的是英文，这里是字幕） */
-export function renderReview(el, s, { open, excuse = null }) {
+/** 提前失败：星球上正演着他们怎么了，底下是结局的名字和那段话。点一下（或按空格）落下任务中止通知 */
+export function renderDownfall(el, s) {
+  const ending = ENDING_BY_ID[s.ending];
+  el.className = 'overlay open low';
+  el.innerHTML = `
+    <div class="downfall" data-action="skip-downfall">
+      <div role="status"><b>${esc(tx(ending.name))}</b><span>${esc(tx(ending.text))}</span><small>${esc(t('review.goOn'))}</small></div>
+    </div>`;
+}
+
+/** excuse：失败时实习生说的那句辩解 { en, zh }（语音念的是英文，这里是字幕）。uncovered：附件里已经揭开的村。curve：每秒记一次的数值（incident.js） */
+export function renderReview(el, s, { open, excuse = null, uncovered = null, curve = null }) {
   if (!open || s.phase !== 'review') {
     el.innerHTML = '';
-    el.classList.remove('open');
+    el.className = 'overlay';
     return;
   }
   const ending = ENDING_BY_ID[s.ending];
   const stats = STATS.map(
-    (def) => `<dt>${esc(tx(def.name))}</dt><dd class="${zoneOf(s.stats[def.id])}">${Math.round(s.stats[def.id])}</dd>`
+    (def) => `<span class="${zoneOf(s.stats[def.id])}">${esc(tx(def.name))} <b>${Math.round(s.stats[def.id])}</b></span>`
   ).join('');
   const rediscovered = s.artifacts.filter((a) => a.rediscovered).length;
   const why = whyNotS(s);
   const odd = strangest(s);
   const combos = s.combos.map((id) => tx(COMBO_BY_ID[id].name)).join(listSep());
-  el.classList.add('open');
+  const incident = incidentView(s, curve);
+  el.className = 'overlay open';
   el.innerHTML = `
-    <div class="review-card ${s.failed ? 'fail' : ''}" role="dialog" aria-modal="true">
+    <div class="review-desk"><div class="review-card ${s.failed ? 'fail' : ''}" role="dialog" aria-modal="true">
       <div class="review-head">
         <div>
           <div class="review-title">${esc(t(s.failed ? 'review.failTitle' : 'review.title'))}</div>
@@ -101,16 +216,28 @@ export function renderReview(el, s, { open, excuse = null }) {
                <p>${esc(itemLine(s, odd))}</p></div></div>`
           : ''
       }
-      <dl class="kv review-kv">
-        <dt>${esc(t(s.failed ? 'review.stoppedAt' : 'review.duration'))}</dt><dd>${esc(t(s.failed ? 'review.genAt' : 'review.genValue', { n: generationOf(s) }))}</dd>
+      ${incident || `<div class="review-stats">${stats}</div>`}
+      ${
+        s.failed
+          ? `<p class="review-facts">${[
+              t('review.stopped', { n: generationOf(s) }),
+              tx(ERAS[s.era].name),
+              t('dossier.gifts', { n: s.artifacts.length }),
+              combos && t('review.combosWere', { list: combos }),
+              `${t('review.seed')} ${s.seed}`,
+            ]
+              .filter(Boolean)
+              .map((f) => `<span>${esc(f)}</span>`)
+              .join('')}</p>`
+          : `<dl class="kv review-kv">
+        <dt>${esc(t('review.duration'))}</dt><dd>${esc(t('review.genValue', { n: generationOf(s) }))}</dd>
         <dt>${esc(t('review.finalEra'))}</dt><dd>${esc(tx(ERAS[s.era].name))}</dd>
-        ${stats}
-        <dt>${esc(t('review.itemsDropped'))}</dt><dd>${s.artifacts.length}</dd>
+        <dt>${esc(t('review.itemsDropped'))}</dt><dd>${s.artifacts.length}<small>${esc(t('review.breadthValue', { n: breadthOf(s), need: CONFIG.sBreadth }))}</small></dd>
         <dt>${esc(t('review.combos'))}</dt><dd>${s.combos.length ? `${s.combos.length}<small>${esc(combos)}</small>` : 0}</dd>
-        <dt>${esc(t('review.breadth'))}</dt><dd>${esc(t('review.breadthValue', { n: breadthOf(s), need: CONFIG.sBreadth }))}</dd>
         <dt>${esc(t('review.rediscovered'))}</dt><dd>${rediscovered}</dd>
         <dt>${esc(t('review.seed'))}</dt><dd>${esc(s.seed)}</dd>
-      </dl>
+      </dl>`
+      }
       ${s.rollbackUsed ? `<p class="review-note">${esc(t('review.rollbackUsed'))}</p>` : ''}
       <div class="review-actions">
         ${canRollback(s) ? `<button class="btn primary" data-action="rollback">${esc(t('review.rollback'))}</button>` : ''}
@@ -118,5 +245,5 @@ export function renderReview(el, s, { open, excuse = null }) {
         <button class="btn" data-action="replay-seed">${esc(t('review.replay'))}</button>
         <button class="btn" data-action="close-review">${esc(t('review.close'))}</button>
       </div>
-    </div>`;
+    </div>${villageSheet(s, uncovered)}</div>`;
 }

@@ -1,10 +1,13 @@
-// 报告栏底部：村落档案（观察得到的线索）和地面上的文物
+// 报告栏底部的线索板：每个村落收到过哪些礼物、各被认成了什么，加上观察得到的文字线索。
+// 每个村有自己的偏向，但界面上不说破（GDD §5.1）：把同一个村的礼物按解读的颜色排在一起，让玩家自己看出来。
 import { ITEM_BY_ID } from '../../data/items.js';
-import { INTERPS } from '../../data/interpretations.js';
+import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { BODY_TYPES, MAX_SCANS } from '../../data/villages.js';
 import { foundedVillages, giftCounts, envyOf } from '../state.js';
 import { t, tx } from '../i18n.js';
 import { esc } from './dom.js';
+import { icon } from './icons.js';
+import { villageNote } from './lines.js';
 
 /** 村落名牌上的小标签：没观察过是空的，观察过一次是"线索 1/2"，完全揭示后是人种名 */
 export function villageTag(v) {
@@ -13,35 +16,48 @@ export function villageTag(v) {
   return '';
 }
 
-export function renderDossier(el, s) {
-  const gifts = giftCounts(s);
+/** 一件礼物：物品图标，外圈的颜色是被认成了什么；后来才弄懂的右上角有个小圆点。still：只看不点（评估表附件里用） */
+export function giftChip(a, index, still = false) {
+  const item = tx(ITEM_BY_ID[a.itemId].name);
+  const tip = esc(
+    a.rediscovered
+      ? t('dossier.giftLate', { item, from: tx(INTERPS[a.from].name) })
+      : t('dossier.giftWas', { item, interp: tx(INTERPS[a.interp].name) })
+  );
+  const cls = `vgift ${a.interp}${a.rediscovered ? ' late' : ''}`;
+  const pic = icon('item', a.itemId);
+  if (still) return `<span class="${cls}" title="${tip}">${pic}</span>`;
+  return `<button class="${cls}" data-action="gift-watch" data-index="${index}" title="${tip}" aria-label="${tip}">${pic}</button>`;
+}
+
+/**
+ * openId：最近观察或点过名字的村。六个村的线索文字全摊开会把上面的日志挤得只剩三四条，
+ * 所以放不下时只留这一个村的，别的村把鼠标停在标签上看（样式里的 .tight）。
+ */
+export function renderDossier(el, s, openId = -1) {
+  const counts = giftCounts(s);
+  const given = s.artifacts.map((a, index) => ({ a, index }));
   const villages = foundedVillages(s)
     .map((v) => {
-      const body = BODY_TYPES[v.body];
-      const note = v.scans >= MAX_SCANS ? tx(body.reveal) : v.scans > 0 ? tx(body.clue) : t('dossier.unknown');
+      const note = v.scans > 0 ? villageNote(s, v, v.scans >= MAX_SCANS ? 'reveal' : 'clue') : '';
       const tag = villageTag(v);
       // 收到过几件礼物；已经比别的村多太多（再给就有人不满）的标黄
       const lead = envyOf(s, v.id) > 0;
-      const count = `<span class="vgifts${lead ? ' lead' : ''}" title="${esc(t(lead ? 'dossier.giftsLead' : 'dossier.giftsTip'))}">${esc(t('dossier.gifts', { n: gifts[v.id] ?? 0 }))}</span>`;
-      return `<li class="${v.scans ? 'seen' : ''}"><b>${esc(tx(v.name))}</b>${tag ? `<span class="vtag">${esc(tag)}</span>` : ''}${count}
-        <p>${esc(note)}</p></li>`;
+      const count = `<span class="vgifts${lead ? ' lead' : ''}" title="${esc(t(lead ? 'dossier.giftsLead' : 'dossier.giftsTip'))}">${esc(t('dossier.gifts', { n: counts[v.id] ?? 0 }))}</span>`;
+      const gifts = given.filter((g) => g.a.village === v.id).map((g) => giftChip(g.a, g.index)).join('');
+      return `<li${v.id === openId ? ' class="open"' : ''}>
+        <div class="vhead"><button class="vname" data-action="village-visit" data-village="${v.id}" title="${esc(t('dossier.visit'))}">${esc(tx(v.name))}</button>${
+          tag ? `<span class="vtag" title="${esc(note)}">${esc(tag)}</span>` : ''
+        }${count}</div>
+        ${gifts ? `<div class="vgift-row">${gifts}</div>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</li>`;
     })
     .join('');
-
-  const chips = s.artifacts.length
-    ? s.artifacts
-        .map(
-          (a) =>
-            `<span class="artifact ${a.interp}" title="${esc(tx(s.villages[a.village ?? 0].name))}"><i></i>${esc(
-              tx(ITEM_BY_ID[a.itemId].name)
-            )} · ${esc(tx(INTERPS[a.interp].name))}${a.rediscovered ? ' ★' : ''}</span>`
-        )
-        .join('')
-    : `<span class="dim">${esc(t('dossier.noArtifacts'))}</span>`;
-
+  const legend = INTERP_IDS.map((id) => `<span class="${id}"><i></i>${esc(tx(INTERPS[id].name))}</span>`).join('');
+  const top = el.scrollTop; // 重画不要跳回最上面
   el.innerHTML = `
-    <h3>${esc(t('dossier.villages'))}</h3>
-    <ul class="vlist">${villages}</ul>
-    <h3>${esc(t('dossier.artifacts'))}</h3>
-    <div class="artifact-list">${chips}</div>`;
+    <h3>${esc(t('dossier.villages'))}<span class="vlegend">${legend}</span></h3>
+    <ul class="vlist">${villages}</ul>`;
+  el.classList.remove('tight');
+  el.classList.toggle('tight', el.scrollHeight > el.clientHeight + 2);
+  el.scrollTop = top;
 }

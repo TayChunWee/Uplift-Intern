@@ -1,0 +1,29 @@
+// 星球的尺寸和球面上取点的小工具。单独一个文件，地形和村落模拟都要用，免得互相引用。
+import { next } from '../../rng.js';
+import { TAU, norm } from './glkit.js';
+
+export const PLANET_R = 160;
+export const U = 1 / PLANET_R; // 1 个长度单位对应的弧度
+export const VILLAGE_RADIUS = 44;
+export const DROP_RANGE = VILLAGE_RADIUS + 28; // 离村中心这么远以内都算"这个村附近"（观察、采集用）
+export const DROP_ZONE = VILLAGE_RADIUS + 12; // 离村中心这么远以内可以投放物品（画面上的绿色范围）
+
+export const rnd = (rng, lo, hi) => lo + next(rng) * (hi - lo);
+
+/** 球面上均匀的随机方向 */
+export function randomDir(rng) {
+  const z = rnd(rng, -1, 1);
+  const a = next(rng) * TAU;
+  const r = Math.sqrt(1 - z * z);
+  return [r * Math.cos(a), z, r * Math.sin(a)];
+}
+
+/** 以 c 为中心、方位角 b、角距离 rho 的点 */
+export function polar(c, e1, e2, b, rho) {
+  const cb = Math.cos(b), sb = Math.sin(b), cr = Math.cos(rho), sr = Math.sin(rho);
+  return norm([
+    c[0] * cr + (e1[0] * cb + e2[0] * sb) * sr,
+    c[1] * cr + (e1[1] * cb + e2[1] * sb) * sr,
+    c[2] * cr + (e1[2] * cb + e2[2] * sb) * sr,
+  ]);
+}

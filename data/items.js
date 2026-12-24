@@ -440,6 +440,41 @@ export const ITEMS = [
         ja: "天の輪は川へ転がり落ちた。われらはいま、川を崇めている。",
       },
     },
+    more: {
+      tool: [
+        {
+          en: "We put a box on the round stones. Grandmother rode it to the next village and back. She says it could go faster.",
+          zh: "我们在圆石上架了个箱子。奶奶坐着去了趟邻村，回来说还可以再快点。",
+          ja: "丸石の上に箱をのせた。祖母がそれに乗って隣村まで行って戻り、もっと速くできるはずだと言った。",
+        },
+        {
+          en: "The path to the river has two grooves in it now. Without meaning to, our feet walk in them.",
+          zh: "去河边的路上压出了两道沟。走着走着，脚自己就进了沟里。",
+          ja: "川への道に、二本の溝ができた。気がつくと、足はその溝の中を歩いている。",
+        },
+      ],
+      toy: [
+        {
+          en: "The children push it uphill so that it can come down again. The old men went to reason with them. The old men are now pushing too.",
+          zh: "孩子们把它推上山，好让它再滚下来。老人们去跟他们讲道理，现在老人们也在推。",
+          ja: "また転がり落ちるところが見たくて、子どもたちはそれを坂の上まで押していく。年寄りたちが言って聞かせに行った。いまは年寄りたちも押している。",
+        },
+      ],
+      weapon: [
+        {
+          en: "The enemy has moved to the top of the hill. We had not thought about the hill.",
+          zh: "敌人搬到山顶上去了。我们当初没想过山顶。",
+          ja: "敵が丘の上へ引っ越した。丘の上のことは、考えていなかった。",
+        },
+      ],
+      relic: [
+        {
+          en: "This Sky-Wheel is kept lying flat, so that it cannot leave us.",
+          zh: "这一个天轮一直平放着，免得它又走了。",
+          ja: "今度の天の輪は、寝かせて置いてある。また行ってしまわないように。",
+        },
+      ],
+    },
   },
   {
     id: "bronze",
@@ -568,6 +603,41 @@ export const ITEMS = [
         zh: "只有祭司可以往天笛里吹气。他一吹，神就回应。神的声音听起来很像笛子。",
         ja: "天の葦に息を吹き込めるのは祭司だけだ。吹くと、神々が答える。その声は葦によく似ている。",
       },
+    },
+    more: {
+      tool: [
+        {
+          en: "The long whistle used to mean wolf. It now means: the wolf has gone, you may come down from the tree.",
+          zh: "长哨原来是说狼来了。现在它的意思是：狼走了，可以从树上下来了。",
+          ja: "長い音は、前は「狼が来た」だった。いまは「狼は行った、木から下りてよし」だ。",
+        },
+      ],
+      toy: [
+        {
+          en: "A girl played the reed to the river at dusk. Somebody on the far bank played back. Neither has crossed. Neither has stopped.",
+          zh: "傍晚，有个姑娘对着河吹芦管。河对岸有人吹了回来。谁也没过河，谁也没停下。",
+          ja: "夕暮れ、娘が川に向かって葦を吹いた。向こう岸から、誰かが吹き返した。どちらも川を渡らない。どちらも吹くのをやめない。",
+        },
+        {
+          en: "There are more reeds now, and they do not agree. We listen to them bicker until the moon is high.",
+          zh: "芦管多起来了，谁也不肯跟谁一个调。我们听它们拌嘴，一直听到月亮升高。",
+          ja: "葦の笛が増えた。どれも気が合わない。月が高くなるまで、その口げんかを聞いている。",
+        },
+      ],
+      weapon: [
+        {
+          en: "They have learned to blow it wrongly too. The battle was called off. Both sides had headaches.",
+          zh: "对面也学会吹错了。仗没打成，两边都头疼。",
+          ja: "向こうも、わざと間違えて吹くことを覚えた。戦は取りやめになった。両軍とも頭が痛かった。",
+        },
+      ],
+      relic: [
+        {
+          en: "The Sky-Reeds are laid side by side. On windy nights they sound by themselves, and nobody sleeps alone.",
+          zh: "天笛都并排放着。起风的夜里它们自己会响，谁也不敢一个人睡。",
+          ja: "天の葦は並べて置いてある。風の強い夜は、ひとりでに鳴る。そんな夜は、誰もひとりでは眠らない。",
+        },
+      ],
     },
     early: {
       toy: {
@@ -970,6 +1040,36 @@ export const ITEMS = [
         ja: "雷の粉は年にひとつまみだけ燃やされる。神々が咳払いできるように。全員、十分に下がって見守る。",
       },
     },
+    more: {
+      tool: [
+        {
+          en: "The new road runs straight. The old road went round the mountain, back when there was a mountain.",
+          zh: "新路是直的。老路要绕山走，那时候还有座山。",
+          ja: "新しい道はまっすぐだ。古い道は山をよけて曲がっている。あのころは、山があった。",
+        },
+      ],
+      toy: [
+        {
+          en: "On the last night of the year we send up one flower for everyone who is far away. It takes until morning.",
+          zh: "一年的最后一晚，每有一个人在外头，我们就往天上放一朵花。要放到天亮。",
+          ja: "一年の最後の夜、遠くにいる人の数だけ、空に花を上げる。終わるころには朝になっている。",
+        },
+      ],
+      weapon: [
+        {
+          en: "Both sides have the thunder-dust now. Nobody shouts across the river any more. It is very quiet, and nobody likes it.",
+          zh: "现在两边都有雷尘了。没人再隔着河对骂。静得很，谁都不喜欢这种静。",
+          ja: "いまではどちらの側にも雷の粉がある。川ごしに怒鳴り合う者は、もういない。とても静かだ。誰もこの静けさを好まない。",
+        },
+      ],
+      relic: [
+        {
+          en: "This year the pinch was slightly larger. The gods cleared their throat, and we lost our hats.",
+          zh: "今年那一撮抓得大了点。神清了清嗓子，我们的帽子都没了。",
+          ja: "今年のひとつまみは、少し多かった。神々は咳払いをし、われらの帽子はどこかへ行った。",
+        },
+      ],
+    },
     early: {
       tool: {
         en: "The thunder-dust split the boulder that blocked the path. The path is clear. Our ears are not.",
@@ -1143,6 +1243,32 @@ export const ITEMS = [
         zh: "黄神不眨眼，不沉没，不回答。它的神庙里有个小池塘。",
         ja: "黄色きお方は、まばたきせず、沈まず、答えない。その神殿には小さな池がある。",
       },
+    },
+    more: {
+      toy: [
+        {
+          en: "The chief takes it to meetings. When the talk goes badly, the chief squeezes it. The talk no longer goes badly.",
+          zh: "首领开会也带着它。谈不拢的时候，首领就捏一下。现在没有谈不拢的了。",
+          ja: "長は話し合いにもそれを持っていく。話がこじれると、ひと握りする。もう話はこじれない。",
+        },
+        {
+          en: "There are more of them now. No bath is over until they have all been introduced.",
+          zh: "现在有好几只了。洗澡得等它们互相认识完，才算洗好。",
+          ja: "数が増えた。全員の紹介が済むまで、水浴びは終わらない。",
+        },
+      ],
+      relic: [
+        {
+          en: "Another Yellow One has come. It looks exactly like the first. The priests have never seen a message so clear.",
+          zh: "又来了一位黄神，和第一位长得一模一样。祭司们说，从没见过这么明白的神谕。",
+          ja: "もうひとり、黄色きお方が来た。最初のお方とまったく同じお姿だ。これほど明らかなお告げは見たことがない、と祭司たちは言う。",
+        },
+        {
+          en: "We asked the Yellow One whether to plant early. It drifted a little to the left. We planted early.",
+          zh: "我们问黄神要不要早点下种。它往左漂了一点。我们就早早种下了。",
+          ja: "早めに種をまくべきか、黄色きお方にたずねた。少し左へ流れた。早めにまいた。",
+        },
+      ],
     },
     early: {
       tool: {

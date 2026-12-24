@@ -1,7 +1,7 @@
-// "地面镜头"：居民认定一件礼物时，舞台右下方开一个小画中画，近看那件东西和围着它的人，几秒后淡出。
+// "地面镜头"：居民认定一件礼物时，舞台底部那张卡片的左半边近看那件东西和围着它的人（右半边是他们说的话）。
 // 画法：用同一个 WebGL 画布，在左下角开一块小视口把近景画一遍，马上拷进外框里的 2D 画布，
 // 然后照常清空整张画布画主场景。这样不用第二个 WebGL 上下文，外框的圆角和淡出交给 CSS 就行。
-// 只是画面：不抢主镜头、不改规则、不接收鼠标事件（只有关闭按钮除外）。
+// 只是画面：不抢主镜头、不改规则。卡片什么时候收由 app.js 管（closeCard）。
 import { C, TAU, cross, dot, norm, anyPerp, tangentToward, perspective, Mesh } from './glkit.js';
 import { PLANET_R, FOOTPRINT } from './sim.js';
 import { drawFauna } from './fauna.js';
@@ -9,42 +9,38 @@ import { buildingFx, buildBuilding, SMOKE_AT, buildSmoke, lookFor, drawResident 
 
 const R = PLANET_R;
 const U = 1 / PLANET_R;
-const SHOW = 6; // 开多久（秒），暂停时不计时
-const FADE = 0.4;
 const FOV = (34 * Math.PI) / 180;
 const DIST = 20; // 镜头到礼物的距离
 const ELEV = (38 * Math.PI) / 180; // 俯视角
 const NEAR = Math.cos(13 * U); // 这个范围内的居民和动物要单独按近景精度画
-const SKY = [0.16, 0.14, 0.34];
+const SKY = [0.58, 0.72, 0.9]; // 贴着地面看，天是亮的
 const SHADOW = C('#1a1440', 0.2);
 // 挑机位时估计遮挡用的高度（没列的按占地大小算）
+const PROP_HEIGHT = { weapon: 10, toy: 9, tool: 8, relic: 6, camp: 4 }; // 村里的摆设（culture.js）
 const HEIGHT = { tower: 24, townhouse: 14, radiotower: 18, rocket: 10, clocktower: 16, castle: 13, factory: 12, windmill: 12, ziggurat: 10, temple: 10, observatory: 8 };
 
-export function createPip(stage) {
-  if (!stage) return null;
+/** host：装它的那张卡片（app.js 的 #quote） */
+export function createPip(host) {
+  if (!host) return null;
   const el = document.createElement('div');
   el.className = 'groundcam'; // 不叫 pip：能量点已经用了这个类名
   el.hidden = true;
-  el.innerHTML = '<canvas class="groundcam-view" aria-hidden="true"></canvas><span class="groundcam-tag"></span><button type="button" class="groundcam-close" data-i18n-label="stage.pipClose">×</button>';
-  stage.appendChild(el);
+  el.innerHTML = '<canvas class="groundcam-view" aria-hidden="true"></canvas>';
+  host.prepend(el);
   const view = el.querySelector('canvas');
   const ctx = view.getContext('2d');
-  const tag = el.querySelector('.groundcam-tag');
   const dyn = new Mesh(40000);
   const alpha = new Mesh(2000);
   let art = null;
   let cam = null; // { rot, pos, shift }
   let camFor = null; // 机位是按文物的哪个位置算的（换时代时它可能被建筑挤开）
-  let t = 0;
   let tick = 0;
   let fresh = false; // 刚开或刚换目标：下一帧一定要画
 
   function close() {
     art = null;
-    el.classList.remove('on');
     el.hidden = true;
   }
-  el.querySelector('button').addEventListener('click', close);
 
   /** 机位：绕着礼物转一圈挑一个不被房子和树挡住、又尽量从村子中心这一侧看过去的方向 */
   function aim(a) {
@@ -70,6 +66,7 @@ export function createPip(stage) {
         const f = FOOTPRINT[plot.type] ?? 4;
         block(plot.p, f, HEIGHT[plot.type] ?? f * 1.6);
       }
+      for (const prop of a.village.props ?? []) if (prop.where !== 'roof') block(prop.p, 2, PROP_HEIGHT[prop.kind]);
       for (const deco of a.village.deco) if (!deco.gone) block(deco.p, 2.4 * deco.s, deco.kind === 'rock' ? 2 : 6 * deco.s);
       if (score > bestScore) {
         bestScore = score;
@@ -89,25 +86,16 @@ export function createPip(stage) {
     camFor = a.p;
   }
 
-  function open(a, label, interp) {
+  function open(a) {
     art = a;
-    t = 0;
     fresh = true;
     camFor = null;
-    tag.textContent = label ?? '';
-    tag.className = `groundcam-tag ${interp ?? ''}`;
     el.hidden = false;
-    void el.offsetWidth; // 让淡入的过渡从头开始
-    el.classList.add('on');
   }
 
-  /** dt：这一帧的真实时间；moving：游戏时间在走吗（暂停时画中画停在那儿） */
-  function update(dt, moving, world) {
-    if (!art) return;
-    if (!world.artifacts.includes(art)) return close();
-    if (moving) t += dt;
-    if (t >= SHOW + FADE) return close();
-    if (t >= SHOW) el.classList.remove('on');
+  /** 每帧：那件东西已经不在地上了就收掉 */
+  function update(world) {
+    if (art && !world.artifacts.includes(art)) close();
   }
 
   /** 近处会动的东西：居民、动物、建筑的火焰和风车。主场景那份是按远景精度和主镜头裁剪的，不能直接用 */
@@ -147,7 +135,7 @@ export function createPip(stage) {
       alpha.setFrame(cross(r.p, r.h), r.p, r.h, [T[0] * 1.0006, T[1] * 1.0006, T[2] * 1.0006], size);
       alpha.disc(1.2 * (r.shape?.wide ?? 1), 10, SHADOW, true);
     }
-    drawFauna(dyn, alpha, world, { facing: near, time, lod: 2 });
+    drawFauna(dyn, alpha, world, { facing: near, inView: near, time, lod: 2 });
     if (art.interp === 'relic') {
       const p = art.p;
       const h = R + 2.2;
@@ -160,7 +148,7 @@ export function createPip(stage) {
    * 主场景开画之前调用。隔一帧画一次（小窗口 30 帧足够了），外框里的画布会留着上一次的内容。
    * glCanvas：WebGL 画布；buffers：主场景的缓冲区，另外用到 pipDyn、pipAlpha
    */
-  function render({ renderer, glCanvas, buffers, world, time, tint, light, dpr }) {
+  function render({ renderer, glCanvas, buffers, world, time, waves, tint, light, dpr }) {
     if (!art) return;
     tick++;
     if (!fresh && tick % 2) return;
@@ -178,10 +166,15 @@ export function createPip(stage) {
     build(world, time);
     renderer.upload(buffers.pipDyn, dyn, true);
     renderer.upload(buffers.pipAlpha, alpha, true);
-    renderer.begin(w, h, { proj: perspective(FOV, w / h, 1, 400), rot: cam.rot, shift: cam.shift, off: [0, 0], light, tint, clear: SKY });
-    for (const b of [buffers.planet, buffers.deco, buffers.fixed, buffers.art, buffers.pipDyn]) renderer.draw(b);
+    renderer.begin(w, h, { proj: perspective(FOV, w / h, 1, 400), rot: cam.rot, shift: cam.shift, off: [0, 0], light, tint, clear: SKY, time: waves, radius: R });
+    renderer.draw(buffers.planet);
     renderer.transparent(true);
+    renderer.draw(buffers.shade);
     renderer.draw(buffers.ground);
+    renderer.shadows([[buffers.castDeco, 0], [buffers.castFixed, 0], [buffers.castArt, 0]]);
+    renderer.transparent(false);
+    for (const b of [buffers.deco, buffers.fixed, buffers.art, buffers.pipDyn]) renderer.draw(b);
+    renderer.transparent(true);
     renderer.draw(buffers.pipAlpha);
     renderer.transparent(false);
     ctx.drawImage(glCanvas, 0, glCanvas.height - h, w, h, 0, 0, w, h);
@@ -192,8 +185,8 @@ export function createPip(stage) {
     close,
     update,
     render,
-    /** 现在占着屏幕上哪一块（没开是 null）：村名牌和弹出标签要让开 */
-    rect: () => (art ? el.getBoundingClientRect() : null),
-    debug: () => ({ art, t, cam, verts: dyn.n }),
+    /** 卡片现在占着屏幕上哪一块（没亮着是 null）：村名牌和弹出标签要让开 */
+    rect: () => (host.classList.contains('on') ? host.getBoundingClientRect() : null),
+    debug: () => ({ art, cam, verts: dyn.n }),
   };
 }

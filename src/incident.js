@@ -1,0 +1,70 @@
+// 事故复盘：提前失败时，那条数值是什么时候失控的、被什么推过去的。
+// 只读 state.log 和界面每秒记一次的数值，不影响规则；不碰 DOM、不依赖 i18n，能在 Node 里测（tools/test.mjs）。
+import { CONFIG } from '../data/config.js';
+import { ENDING_BY_ID } from '../data/endings.js';
+import { STATS, ZONES } from '../data/stats.js';
+
+/**
+ * 记下此刻的三条数值：[第几步, 满足, 信仰, 好斗]（顺序同 STATS），每秒记一次就够画曲线。
+ * 回退之后 tick 会变小，比现在晚的记录都作废。
+ */
+export function record(history, s) {
+  while (history.length && history[history.length - 1][0] >= s.tick) history.pop();
+  history.push([s.tick, ...STATS.map((d) => s.stats[d.id])]);
+}
+
+/** 离上次记录够一秒了没有 */
+export const dueToRecord = (history, s) => !history.length || s.tick < history[history.length - 1][0] || s.tick - history[history.length - 1][0] >= CONFIG.tps;
+
+/** 同一类原因归成一条：礼物按被认成什么，神迹按哪一种，采集按采的什么 */
+function causeOf(e) {
+  if (e.kind === 'item') return { kind: 'item', id: e.interp };
+  if (e.kind === 'miracle') return { kind: 'miracle', id: e.id };
+  if (e.kind === 'gather') return { kind: 'gather', id: e.sample };
+  return { kind: e.kind, id: null }; // combo / envy / rediscover
+}
+
+/**
+ * 失败的这一局出了什么事。没有失败（或不是数值出的事）返回 null。
+ * up：1 = 冲过头，-1 = 掉到底；points：[第几步, 数值]；leftAt：从哪一步起离开安全区就没再回来；
+ * causes：把它往坏的方向推的原因，从大到小，{ kind, id, n 次, sum 一共推了多少 }，kind 是 'drift' 的那条是没人管时自己变的；
+ * marks：每一次推的那一下在曲线上的位置 [第几步, 原因]。
+ */
+export function incidentOf(s, history) {
+  const end = ENDING_BY_ID[s.ending];
+  if (!s.failed || !end?.stat || history.length < 2) return null;
+  const up = end.side === 'high' ? 1 : -1;
+  const at = 1 + STATS.findIndex((d) => d.id === end.stat);
+  const points = history.filter((h) => h[0] < s.tick).map((h) => [h[0], h[at]]);
+  points.push([s.tick, s.stats[end.stat]]);
+
+  const lastBefore = (edge) => {
+    let i = points.length - 1;
+    while (i > 0 && (points[i][1] - edge) * up > 0) i--;
+    return i;
+  };
+  const left = lastBefore(up > 0 ? ZONES.safeMax : ZONES.safeMin);
+  const from = lastBefore(50); // 这一路是从哪儿开始爬的：最后一次还在中间那会儿
+
+  const found = new Map();
+  const marks = [];
+  let counted = 0;
+  for (const e of s.log) {
+    const d = e.deltas?.[end.stat];
+    if (!d || e.tick <= points[from][0]) continue;
+    counted += d;
+    if (d * up <= 0) continue;
+    const c = causeOf(e);
+    const key = `${c.kind}/${c.id}`;
+    if (!found.has(key)) found.set(key, { ...c, n: 0, sum: 0 });
+    const cause = found.get(key);
+    cause.n++;
+    cause.sum += d * up;
+    marks.push([e.tick, cause]);
+  }
+  const drift = (points[points.length - 1][1] - points[from][1] - counted) * up;
+  const causes = [...found.values()];
+  if (drift >= 1) causes.push({ kind: 'drift', id: null, n: 0, sum: drift });
+  causes.sort((a, b) => b.sum - a.sum);
+  return { stat: end.stat, up, points, from: points[from][0], leftAt: points[left][0], causes, marks };
+}

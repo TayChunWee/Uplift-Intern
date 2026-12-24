@@ -1,7 +1,7 @@
 // 3D 模型：全部用基础形体在代码里拼出来，没有外部素材。
 // 所有模型都用圆润的形体：椭球、圆管、旋转体、圆角方块、拱顶。只有旗子、风车叶片、钟的指针这些本来就是薄片的东西还用方块。
 // 约定：b 是 Mesh，调用前坐标系已经放在物体脚下（x 右、y 上、z 前）。
-// 尺寸单位：星球半径 = 160（sim.js 的 PLANET_R），成年居民身高 ≈ 5。
+// 尺寸单位：星球半径 = 160（scale.js 的 PLANET_R），成年居民身高 ≈ 5。
 import { C, TAU } from './glkit.js';
 
 const PI = Math.PI;
@@ -516,7 +516,7 @@ export function buildBuilding(b, type, v, era) {
 
 // ───── 建筑的动态部分（每帧重画）：火焰、风车叶片、旗子、灯 ─────
 /** 一团火：橙色的火苗，里面一根更高的黄色火芯，会跳、会左右晃 */
-function flame(b, t, s) {
+export function flame(b, t, s) {
   const f = 1 + Math.sin(t * 9) * 0.12 + Math.sin(t * 15.3) * 0.08;
   b.push();
   b.rotZ(Math.sin(t * 6.1) * 0.09);
@@ -592,6 +592,46 @@ const LEAF = [C('#4fae6a'), C('#63c07c'), C('#3f9a5c'), C('#7ccf7a'), C('#58b56e
 const LEAF_WARM = [C('#8fcf6a'), C('#b5d66a'), C('#6fbf6a')];
 const FRUIT = [C('#ff6b6b'), C('#ffb84d'), C('#ff8ab0')];
 const MOSS = C('#7fbf6a');
+const LEAF_AUTUMN = [C('#e8703a'), C('#f0a03c'), C('#d9503c'), C('#f2c14e')];
+const LEAF_BLOSSOM = [C('#ffb3cf'), C('#ffd0e0'), C('#ff9bc0'), C('#fff0f5')];
+const SNOW_CAP = C('#f4f8ff');
+const CACTUS = C('#4fa878'), CACTUS_L = C('#6cc08c'), CACTUS_F = C('#ff8fb0');
+const SANDROCK = C('#d9925f'), SANDROCK_L = C('#e8ab74'), SANDROCK_D = C('#c27a4c');
+
+/** 椰子树：弯弯的树干，一把往下垂的长叶子 */
+function buildPalm(b, v, bend) {
+  b.tube(0, 0, 0, bend * 0.35, 2.4, 0, 0.42, 0.32, 6, K.wood);
+  b.tube(bend * 0.35, 2.4, 0, bend, 5.0, 0, 0.32, 0.24, 6, K.wood);
+  b.at(bend, 5.0, 0, () => {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU + v * 5;
+      const x = Math.cos(a), z = Math.sin(a);
+      const col = i % 2 ? K.green : K.greenL;
+      b.tube(0, 0.1, 0, x * 1.4, 0.55, z * 1.4, 0.16, 0.34, 4, col);
+      b.tube(x * 1.4, 0.55, z * 1.4, x * 2.7, -0.35, z * 2.7, 0.34, 0.06, 4, col);
+    }
+    b.at(0.25, -0.15, 0.2, () => b.ball(0.28, K.woodD, 0));
+    b.at(-0.25, -0.15, -0.1, () => b.ball(0.28, K.woodD, 0));
+  });
+}
+
+/** 仙人掌：一根主干，一两条弯上去的胳膊，有的顶上开花 */
+function buildCactus(b, v, v2, v3) {
+  const h = 3.2 + v2 * 1.4;
+  b.tube(0, 0, 0, 0, h, 0, 0.62, 0.55, 8, CACTUS);
+  b.at(0, h, 0, () => b.egg(0.55, 0.5, 0.55, CACTUS_L, 0));
+  const arm = (side, y, up) => {
+    b.tube(0, y, 0, side * 1.25, y + 0.15, 0, 0.36, 0.36, 7, CACTUS);
+    b.at(side * 1.25, y + 0.15, 0, () => b.egg(0.4, 0.4, 0.4, CACTUS, 0));
+    b.tube(side * 1.25, y + 0.15, 0, side * 1.3, y + up, 0, 0.36, 0.32, 7, CACTUS);
+    b.at(side * 1.3, y + up, 0, () => b.egg(0.33, 0.33, 0.33, CACTUS_L, 0));
+  };
+  arm(1, 1.1 + v3 * 0.5, 1.3 + v2);
+  if (v > 0.35) arm(-1, 1.6 + v3 * 0.4, 1.8 + v3);
+  if (v3 < 0.5) b.at(0, h + 0.45, 0, () => b.ball(0.26, CACTUS_F, 0));
+}
+
+/** d.look：长在哪种地貌上（terrain.js），决定颜色和样子；普通草地上是 null */
 
 export function buildDeco(b, d) {
   const v = d.v;
@@ -601,14 +641,16 @@ export function buildDeco(b, d) {
   b.translate(0, -0.2, 0);
   b.rotY(d.yaw);
   b.scale(d.s);
-  if (d.kind === 'tree') {
+  if (d.look === 'palm') buildPalm(b, v, 0.9 + v2 * 0.8);
+  else if (d.look === 'desert' && d.kind === 'shrub') buildCactus(b, v, v2, v3);
+  else if (d.kind === 'tree') {
     // 阔叶树：略歪的树干，几团大小不一的树冠；有的结果子，有的是瘦高的
     const lean = (v2 - 0.5) * 0.7;
     const tall = v3 > 0.7;
     const trunkH = tall ? 3.6 : 2.9;
     b.tube(0, 0, 0, lean, trunkH, 0, 0.62, 0.36, 6, K.wood);
     b.tube(lean * 0.6, trunkH * 0.62, 0, lean + 1.1, trunkH + 0.5, 0.5, 0.2, 0.12, 4, K.woodD);
-    const pal = v < 0.25 ? LEAF_WARM : LEAF;
+    const pal = d.look === 'autumn' ? LEAF_AUTUMN : d.look === 'blossom' ? LEAF_BLOSSOM : v < 0.25 ? LEAF_WARM : LEAF;
     const c0 = pal[Math.floor(v2 * pal.length) % pal.length];
     const c1 = pal[(Math.floor(v2 * pal.length) + 1) % pal.length];
     const c2 = pal[(Math.floor(v2 * pal.length) + 2) % pal.length];
@@ -641,6 +683,12 @@ export function buildDeco(b, d) {
     tier(1.3, 2.5, 3.0, dark ? K.pine : K.pineL);
     tier(3.0, 1.9, 2.7, dark ? K.pineL : K.pine);
     tier(4.7, 1.25, 2.4, dark ? K.pine : K.pineL);
+    if (d.look === 'snow') {
+      // 每层伞盖上积着雪
+      tier(2.15, 1.75, 2.0, SNOW_CAP);
+      tier(3.85, 1.3, 1.8, SNOW_CAP);
+      tier(5.45, 0.85, 1.75, SNOW_CAP);
+    }
   } else if (d.kind === 'shrub') {
     // 灌木：三团叶子，有的开花或结浆果
     b.at(-0.6, 0.7, 0, () => b.egg(1.1, 0.95, 1.05, K.greenD, 0));
@@ -655,14 +703,15 @@ export function buildDeco(b, d) {
     }
   } else {
     // 石头：一大一小两块，顶上亮一些；有的长了苔藓
-    const c = v < 0.5 ? K.rock : K.rockL;
+    const hot = d.look === 'desert';
+    const c = hot ? SANDROCK : v < 0.5 ? K.rock : K.rockL;
     b.at(0, 0.55, 0, () => {
       b.rotZ((v2 - 0.5) * 0.5);
       b.egg(1.55, 0.95, 1.25, c, 0);
     });
-    b.at(1.1, 0.35, 0.5, () => b.egg(0.8, 0.55, 0.7, K.rockD, 0));
-    b.at(-0.2, 1.05, -0.1, () => b.egg(0.9, 0.4, 0.75, K.rockL, 0));
-    if (v3 < 0.35) b.at(-0.5, 0.95, 0.4, () => b.egg(0.6, 0.25, 0.5, MOSS, 0));
+    b.at(1.1, 0.35, 0.5, () => b.egg(0.8, 0.55, 0.7, hot ? SANDROCK_D : K.rockD, 0));
+    b.at(-0.2, 1.05, -0.1, () => b.egg(0.9, 0.4, 0.75, d.look === 'snow' ? SNOW_CAP : hot ? SANDROCK_L : K.rockL, 0));
+    if (v3 < 0.35 && !d.look) b.at(-0.5, 0.95, 0.4, () => b.egg(0.6, 0.25, 0.5, MOSS, 0));
   }
   b.pop();
 }
@@ -1196,6 +1245,8 @@ export function shapeFor(bodyId, k) {
 const POSE_KEYS = ['legL', 'legR', 'crouch', 'fold', 'lean', 'twist', 'hop', 'armL', 'armR', 'spreadL', 'spreadR', 'headPitch', 'headYaw'];
 const REST = { legL: 0, legR: 0, crouch: 0, fold: 0, lean: 0, twist: 0, hop: 0, armL: 0.08, armR: 0.08, spreadL: 0.08, spreadR: 0.08, headPitch: 0, headYaw: 0, prop: null };
 
+const RAISED = new Set(['torch', 'sign', 'flag']); // 走路时要举起来的东西
+
 /**
  * 当前动作对应的目标姿势。角度单位是弧度：
  * armL/armR：0 = 手臂下垂，正值 = 向前向上抬；spread：手臂向外张开；
@@ -1215,7 +1266,7 @@ function poseTarget(r) {
       p.spreadL = p.spreadR = 0.3;
     } else {
       p.armL = -s * 0.65;
-      p.armR = r.walkProp === 'spear' ? 0.95 : s * 0.65;
+      p.armR = r.walkProp === 'spear' ? 0.95 : RAISED.has(r.walkProp) ? 2.5 : s * 0.65;
     }
     p.prop = r.walkProp;
     return p;
@@ -1318,6 +1369,70 @@ function poseTarget(r) {
       p.spreadL = p.spreadR = 0.15;
       p.prop = 'sign';
       break;
+
+    // ── 危机和失败演出里的动作（downfall.js） ──
+    case 'lounge': {
+      // 四仰八叉地躺着，两手枕在脑后
+      p.crouch = 1;
+      p.fold = 1;
+      p.lean = -1.12 + Math.sin(t * 1.2) * 0.03;
+      p.armL = p.armR = 2.9;
+      p.spreadL = p.spreadR = 0.55;
+      p.headPitch = 0.2;
+      break;
+    }
+    case 'await': {
+      // 坐着，仰头看天，隔一阵子指一下
+      const point = Math.sin(t * 0.55) > 0.8;
+      p.crouch = 1;
+      p.fold = 1;
+      p.lean = -0.18;
+      p.armL = 0.8;
+      p.armR = point ? 2.5 : 0.8;
+      p.headPitch = -0.62;
+      p.headYaw = Math.sin(t * 0.4) * 0.12;
+      break;
+    }
+    case 'bow': {
+      // 客客气气地鞠躬
+      const s = Math.max(0, Math.sin(t * 1.9));
+      p.lean = 0.05 + s * 1.05;
+      p.armL = p.armR = 0.25 + s * 0.75;
+      p.spreadL = p.spreadR = -0.12;
+      p.headPitch = s * 0.25;
+      break;
+    }
+    case 'hurl': {
+      // 抡圆了往对面扔
+      const s = (Math.sin(t * 6.4) + 1) / 2;
+      p.armR = 3.2 - s * 2.3;
+      p.armL = 1.3;
+      p.lean = -0.25 + s * 0.6;
+      p.legL = 0.5;
+      p.legR = -0.4;
+      p.prop = r.tool;
+      break;
+    }
+    case 'duck':
+      // 抱着头蹲下
+      p.crouch = 0.95;
+      p.lean = 0.55;
+      p.armL = p.armR = 2.75;
+      p.spreadL = p.spreadR = -0.15;
+      p.headPitch = 0.4;
+      p.hop = Math.abs(Math.sin(t * 13)) * 0.05;
+      break;
+    case 'fist': {
+      // 冲着天挥拳头
+      const s = Math.sin(t * 8);
+      p.armR = 2.7 + s * 0.35;
+      p.spreadR = 0.1;
+      p.armL = 0.5;
+      p.headPitch = -0.5;
+      p.lean = -0.08;
+      p.hop = Math.max(0, s) * 0.3;
+      break;
+    }
 
     // ── 下面是围着某件物品时的动作（哪件物品对应哪个动作见 acts.js） ──
     case 'peek': {
@@ -1584,6 +1699,7 @@ export function updatePose(r, dt) {
 const FLAME_O = C('#ff8a3c');
 const FLAME_Y = C('#ffe07a');
 const LASER = C('#ff3b3b');
+const FLAG_SKY = C('#5fb8e8');
 const SCREEN = C('#9fe6ff');
 
 /** 右手里的道具。hx/hy/hz 是手的位置，ang 是右臂抬起的角度，t 是这个居民自己的时间 */
@@ -1626,6 +1742,10 @@ function drawProp(b, prop, hx, hy, hz, ang, t) {
       b.beam(hx, hy - 0.4, hz, hx, hy + 2, hz, 0.16, K.wood);
       b.at(0, hy + 1.6, hz, () => b.box(2.4, 1.5, 0.14, K.cream));
       b.at(0, hy + 2.1, hz + 0.08, () => b.box(1.4, 0.3, 0.06, K.flagRed));
+      break;
+    case 'flag':
+      b.tube(hx, hy - 1, hz, hx, hy + 4.4, hz, 0.08, 0.07, 5, K.cream);
+      b.at(hx + 0.95, hy + 3, hz, () => b.box(1.8, 1.3, 0.08, FLAG_SKY, 1, true));
       break;
     case 'torch': {
       b.tube(hx, hy - 0.5, hz, hx, hy + 1.5, hz, 0.1, 0.12, 5, K.woodD);

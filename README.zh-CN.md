@@ -95,7 +95,7 @@ cd Uplift-Intern
 python tools/serve.py
 ```
 
-然后打开 <http://localhost:8123/>。Windows 上也可以直接双击 `play.bat`。地址后面加 `?debug=1`（或者双击 `play-debug.bat`）会多出一个调试面板，可以指定种子、自动对局。
+然后打开 <http://127.0.0.1:8123/>。Windows 上也可以直接双击 `play.bat`。地址后面加 `?debug=1`（或者双击 `play-debug.bat`）会多出一个调试面板，可以指定种子、自动对局。
 
 请用 `tools/serve.py`，不要用 `python -m http.server`：前者会告诉浏览器不要缓存，不会玩到旧文件。
 
@@ -117,7 +117,7 @@ src/ui/planet/          WebGL 渲染器、代码生成的模型、村民的行�
 data/                   内容：物品、解读、组合、结局、时代、制作名单
 locales/                界面文字：英文、中文、日文
 assets/                 仅有的媒体文件：开场短片和旁白、7 首配乐、19 个音效
-tools/                  本地服务器、itch.io 打包、音频和视频的处理脚本
+tools/                  本地服务器、自动测试、itch.io 打包、音频和视频的处理脚本
 itch/                   itch.io 页面上的全部素材，以及截取它们的脚本
 ```
 

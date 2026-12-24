@@ -4,6 +4,7 @@ import { CONFIG } from '../../data/config.js';
 import { t } from '../i18n.js';
 import { esc, statLabel } from './dom.js';
 
+const AGAIN_LINES = 3; // 第二局起的两句开场白，各有几种说法（phone.again.a1 … b3）
 const INTRO_PARTS = 7; // 开局简报拆成几条（locales 里的 phone.intro.1 … 7）
 const PHONE_KINDS = new Set(['intro', 'vrell', 'warn', 'crisis', 'fail', 'calm']);
 
@@ -18,8 +19,9 @@ export function isPhoneEntry(e) {
 /**
  * 一条日志拆成几条消息。cls：vrell 普通消息 / alert 红色的最后通牒 / sys 居中的系统提示。
  * wait：上一条出现后隔几秒再出现（真实时间）。ping：出现时响一声（警告和危机自己有音效，就不再响）。
+ * nth：同一条警告（危机）这一局里第几次了，第二次起换一句；again：不是第一局了，简报只发两句新的。
  */
-export function partsOf(e) {
+export function partsOf(e, { nth = 0, again = false, seed = '' } = {}) {
   // 这一局第一次有村落因为偏心不满：上司提醒一句。这条日志本身仍然留在地面日志里
   if (e.kind === 'envy') return e.first ? [{ gen: e.gen, cls: 'vrell', key: 'vrell.envy', wait: 1.4, ping: true }] : [];
   if (!isPhoneEntry(e)) return [];
@@ -27,6 +29,13 @@ export function partsOf(e) {
   switch (e.kind) {
     case 'intro': {
       const gens = Math.round((CONFIG.termCycles * CONFIG.cycle) / CONFIG.genSeconds);
+      if (again) {
+        // 玩过的人不用再听一遍规矩：从几句里按种子各挑一句
+        const pick = [...seed].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+        return [`a${(pick % AGAIN_LINES) + 1}`, `b${((pick >>> 5) % AGAIN_LINES) + 1}`].map((k, i) => ({
+          ...base, cls: 'vrell', key: `phone.again.${k}`, vars: { gens }, wait: i ? 2.2 : 0.8, ping: true,
+        }));
+      }
       return Array.from({ length: INTRO_PARTS }, (_, i) => ({
         ...base, cls: 'vrell', key: `phone.intro.${i + 1}`, vars: { gens }, wait: i ? 1.6 : 0.6, ping: true,
       }));
@@ -34,7 +43,7 @@ export function partsOf(e) {
     case 'crisis':
       return [
         // 进危机区时换一句更重的话，不把刚才那句警告原样再说一遍
-        { ...base, cls: 'vrell', key: `vrell.crisis.${e.stat}.${e.side}`, wait: 0 },
+        { ...base, cls: 'vrell', key: `vrell.crisis${nth % 2 ? '2' : ''}.${e.stat}.${e.side}`, wait: 0 },
         { ...base, cls: 'alert', key: `vrell.lastChance.${e.side}`, stat: e.stat, vars: { seconds: e.seconds ?? CONFIG.crisisSeconds }, wait: 0.9, ping: true },
       ];
     case 'calm':
@@ -43,8 +52,11 @@ export function partsOf(e) {
       return [{ ...base, cls: 'alert', key: e.key, strip: true, wait: 0 }];
     case 'vrell':
       return [{ ...base, cls: 'vrell', key: e.key, strip: true, wait: 0.4, ping: true }];
-    default:
-      return [{ ...base, cls: 'vrell', key: e.key, strip: true, wait: 0 }];
+    default: {
+      // 警告：第一次用引擎给的那句，再犯就换一句（vrell.warn2、vrell.warn3 轮着来）
+      const key = e.kind === 'warn' && nth ? e.key.replace('vrell.warn.', `vrell.warn${2 + ((nth - 1) % 2)}.`) : e.key;
+      return [{ ...base, cls: 'vrell', key, strip: true, wait: 0 }];
+    }
   }
 }
 

@@ -95,7 +95,7 @@ cd Uplift-Intern
 python tools/serve.py
 ```
 
-Then open <http://localhost:8123/>. On Windows you can double-click `play.bat` instead. Add `?debug=1` to the address (or use `play-debug.bat`) for a debug panel with seeds and auto-play.
+Then open <http://127.0.0.1:8123/>. On Windows you can double-click `play.bat` instead. Add `?debug=1` to the address (or use `play-debug.bat`) for a debug panel with seeds and auto-play.
 
 Use `tools/serve.py` rather than `python -m http.server`: it tells the browser not to cache, so you never play a stale file.
 
@@ -117,7 +117,7 @@ src/ui/planet/          the WebGL renderer, the procedural models, the villagers
 data/                   content: items, interpretations, combos, endings, eras, credits
 locales/                interface strings: English, Chinese, Japanese
 assets/                 the only media files: opening film and narration, 7 music tracks, 19 sound effects
-tools/                  local server, itch.io packaging, the audio and video pipelines
+tools/                  local server, automated tests, itch.io packaging, the audio and video pipelines
 itch/                   everything on the itch.io page, and the scripts that captured it
 ```
 

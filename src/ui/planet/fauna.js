@@ -3,19 +3,11 @@
 // 以及农耕时代以后养在村边的家畜。随机走独立的随机流（seed + '/fauna'）。
 import { makeRng, next } from '../../rng.js';
 import { TAU, C, clamp, dot, cross, anyPerp, tangentToward, moveAlong, angleBetween } from './glkit.js';
-import { PLANET_R, VILLAGE_RADIUS, polar, pushOut } from './sim.js';
+import { PLANET_R, U, VILLAGE_RADIUS, polar, rnd, randomDir } from './scale.js';
+import { pushOut } from './sim.js';
 
 const R = PLANET_R;
-const U = 1 / PLANET_R;
-const rnd = (rng, lo, hi) => lo + next(rng) * (hi - lo);
 const SCARE_COS = Math.cos(7 * U); // 居民走到这么近，野生动物就跑开
-
-function randomDir(rng) {
-  const z = rnd(rng, -1, 1);
-  const a = next(rng) * TAU;
-  const r = Math.sqrt(1 - z * z);
-  return [r * Math.cos(a), z, r * Math.sin(a)];
-}
 
 /** c 附近、距离 dist（长度单位）的随机一点 */
 function spotNear(rng, c, dist) {
@@ -67,7 +59,9 @@ export function createFauna(world) {
   const rng = makeRng(world.seed + '/fauna');
   const f = { rng, animals: [], flocks: [], fish: [], time: 0, era: -1, prowlersAway: false };
   const awayFromVillages = (p, extra) => world.villages.every((v) => angleBetween(p, v.c) > (VILLAGE_RADIUS + extra) * U);
-  const dry = (p, margin) => world.ponds.every((pond) => angleBetween(p, pond.c) > pond.r + margin * U);
+  // 能不能安家：离水、离山都够远
+  const dry = (p, margin) =>
+    world.ponds.every((pond) => angleBetween(p, pond.c) > pond.r + margin * U) && world.peaks.every((m) => angleBetween(p, m.p) > (m.r + margin) * U);
 
   // 食草兽：一群一群的，离村子远一些
   for (let tries = 0, herds = 0; tries < 500 && herds < 13; tries++) {
@@ -110,11 +104,11 @@ export function createFauna(world) {
     }
     f.flocks.push(flock);
   }
-  // 鱼：大一点的池塘里有，时不时跳出水面
+  // 鱼：海里和大一点的池塘里有，时不时跳出水面
   for (const pond of world.ponds) {
-    if (pond.r < 13 * U) continue;
+    if (pond.r < 12 * U) continue;
     const e1 = anyPerp(pond.c);
-    const n = pond.r > 19 * U ? 2 : 1;
+    const n = pond.sea ? 5 : 1;
     for (let i = 0; i < n; i++) f.fish.push({ pond, e1, e2: cross(pond.c, e1), next: rnd(rng, 1, 9), jump: null });
   }
   return f;
@@ -287,7 +281,9 @@ export function stepFauna(world, dt) {
         fish.next = f.time + rnd(f.rng, 4, 14);
       }
     } else if (f.time > fish.next) {
-      fish.jump = { t: 0, b: next(f.rng) * TAU, rho: next(f.rng) * 0.4, dir: next(f.rng) * TAU };
+      // 海中心有小岛，鱼在岛和岸之间跳
+      const rho = fish.pond.sea ? 0.3 + next(f.rng) * 0.35 : next(f.rng) * 0.4;
+      fish.jump = { t: 0, b: next(f.rng) * TAU, rho, dir: next(f.rng) * TAU };
     }
   }
 }
@@ -429,13 +425,13 @@ function fin(b, ax, ay, az, bx, by, bz, cx, cy, cz, col) {
   );
 }
 
-/** 画所有动物。facing(p, margin)：这个方向现在朝着镜头吗；lod：0 远 / 1 中 / 2 近 */
-export function drawFauna(dyn, alpha, world, { facing, time, lod }) {
+/** 画所有动物。facing(p, margin)：这个方向现在朝着镜头吗；inView(p, pad)：在不在画面里；lod：0 远 / 1 中 / 2 近 */
+export function drawFauna(dyn, alpha, world, { facing, inView, time, lod }) {
   const f = world.fauna;
   if (!f) return;
 
   for (const a of f.animals) {
-    if (a.scale < 0.03 || !facing(a.p, 0.06)) continue;
+    if (a.scale < 0.03 || !facing(a.p, 0.06) || !inView(a.p, 9)) continue;
     frame(dyn, a.p, a.h, R, a.size * a.scale);
     DRAW[a.kind](dyn, a, lod);
     frame(alpha, a.p, a.h, R * 1.0006, a.size * a.scale);
@@ -448,7 +444,7 @@ export function drawFauna(dyn, alpha, world, { facing, time, lod }) {
     for (const bird of flock.birds) {
       const ang = time * flock.w + bird.ph;
       const p = polar(flock.c, flock.e1, flock.e2, ang, (flock.radius + bird.dr) * U);
-      if (!facing(p, 0.1)) continue;
+      if (!facing(p, 0.1) || !inView(p, 40)) continue; // 鸟飞在离地二三十个单位高的地方，余量多留一些
       const ahead = polar(flock.c, flock.e1, flock.e2, ang + Math.sign(flock.w) * 0.1, (flock.radius + bird.dr) * U);
       const fwd = tangentToward(p, ahead);
       const flap = Math.sin(time * 9 + bird.flap) * 0.75;

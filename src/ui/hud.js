@@ -70,7 +70,7 @@ export function renderTopbar(el, s, { debug }) {
 export function refreshTopbar(el, s, ui) {
   const r = el._refs;
   if (!r) return;
-  setText(r.era, tx(ERAS[s.era].name));
+  setText(r.era, tx(ERAS[ui.eraHeld ?? s.era].name)); // 换时代的演出还在排队时，先不换名字
   setText(r.gen, s.phase === 'play' ? t('hud.gen', { n: generationOf(s) }) : t('hud.review'));
   // 一局结束后这里变成按钮：再打开评估表
   if (r.gen.disabled !== (s.phase === 'play')) r.gen.disabled = s.phase === 'play';
