@@ -1,6 +1,16 @@
 // 迷你 3D 工具箱：向量/四元数、网格构建器（用基础形体拼模型）、WebGL 渲染器。
-// 不依赖任何第三方库。顶点格式：位置 3 + 法线 3 + 颜色 4 = 10 个 float。
+// 不依赖任何第三方库。
+// 顶点格式：一个顶点 6 个 32 位的格子（24 字节）。0–2 是位置（float）；3 是法线，压成 3 个有符号字节；
+// 4–5 是颜色和透明度，压成 4 个 16 位整数，存的是数值的四分之一（透明度最大到 4，见片元着色器里的水面）。
+// 以前全用 float，要 40 字节：每帧往显卡传、显卡再读一遍的量多出六成多，画面看不出差别。
 // 法线为 (0,0,0) 的顶点不受光照影响（火焰、灯光、窗户用）。
+
+export const WORDS = 6; // 一个顶点占几格
+const BYTES = WORDS * 4;
+const packNormal = (x, y, z) => (Math.round(x * 127) & 255) | ((Math.round(y * 127) & 255) << 8) | ((Math.round(z * 127) & 255) << 16);
+const short = (v) => (v <= 0 ? 0 : v >= 4 ? 65535 : (v * 16383.75 + 0.5) | 0);
+/** 颜色的两个分量压进一格：红绿一格、蓝和透明度一格 */
+const packPair = (a, b) => short(a) | (short(b) << 16);
 
 export const TAU = Math.PI * 2;
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -198,7 +208,7 @@ function tubeIndex(sides) {
 // 约定模型局部坐标：x 右、y 上、z 前；大多数形体的原点在底面中心。
 export class Mesh {
   constructor(capVerts = 4096) {
-    this.data = new Float32Array(capVerts * 10);
+    this._hold(new Float32Array(capVerts * WORDS));
     this.n = 0; // 顶点数
     this.m = new Float64Array(12);
     this.stack = [];
@@ -295,12 +305,18 @@ export class Mesh {
     this.pop();
   }
 
+  /** 同一块内存的两种看法：data 按 float 写位置，bits 按整数写法线和颜色 */
+  _hold(data) {
+    this.data = data;
+    this.bits = new Uint32Array(data.buffer);
+  }
+
   _ensure(extraVerts) {
-    const need = (this.n + extraVerts) * 10;
+    const need = (this.n + extraVerts) * WORDS;
     if (need > this.data.length) {
-      const bigger = new Float32Array(Math.max(need, this.data.length * 2));
-      bigger.set(this.data.subarray(0, this.n * 10));
-      this.data = bigger;
+      const old = this.bits;
+      this._hold(new Float32Array(Math.max(need, this.data.length * 2)));
+      this.bits.set(old.subarray(0, this.n * WORDS)); // 按整数搬：压过的格子当成 float 搬可能会变样
     }
   }
 
@@ -310,17 +326,15 @@ export class Mesh {
   _wz(x, y, z) { return this.m[11] + this.m[2] * x + this.m[5] * y + this.m[8] * z; }
 
   _vert(px, py, pz, nx, ny, nz, col) {
-    const d = this.data;
-    let o = this.n * 10;
-    d[o++] = px; d[o++] = py; d[o++] = pz;
-    d[o++] = nx; d[o++] = ny; d[o++] = nz;
-    d[o++] = col[0]; d[o++] = col[1]; d[o++] = col[2]; d[o] = col[3];
-    this.n++;
+    this._put(px, py, pz, packNormal(nx, ny, nz), packPair(col[0], col[1]), packPair(col[2], col[3]));
   }
 
-  /** 把算好的一个点（位置 3 + 法线 3，从 g 的第 o 个数起）写成一个顶点 */
-  _put(g, o, col) {
-    this._vert(g[o], g[o + 1], g[o + 2], g[o + 3], g[o + 4], g[o + 5], col);
+  /** 写一个顶点。n、rg、ba 是已经压好的法线和颜色 */
+  _put(x, y, z, n, rg, ba) {
+    const o = this.n++ * WORDS;
+    const d = this.data, b = this.bits;
+    d[o] = x; d[o + 1] = y; d[o + 2] = z;
+    b[o + 3] = n; b[o + 4] = rg; b[o + 5] = ba;
   }
 
   /**
@@ -344,9 +358,10 @@ export class Mesh {
       const mz = (az + bz + qz) / 3 - cz;
       if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz; }
     }
-    this._vert(ax, ay, az, nx, ny, nz, col);
-    this._vert(bx, by, bz, nx, ny, nz, col);
-    this._vert(qx, qy, qz, nx, ny, nz, col);
+    const n = packNormal(nx, ny, nz), rg = packPair(col[0], col[1]), ba = packPair(col[2], col[3]);
+    this._put(ax, ay, az, n, rg, ba);
+    this._put(bx, by, bz, n, rg, ba);
+    this._put(qx, qy, qz, n, rg, ba);
   }
 
   /** 四边形（局部坐标的四个角，按环绕顺序），center 为局部坐标里的"内部点" */
@@ -492,28 +507,27 @@ export class Mesh {
     const yx = m[3] * ry, yy = m[4] * ry, yz = m[5] * ry;
     const zx = m[6] * rz, zy = m[7] * rz, zz = m[8] * rz;
     const ox = m[9], oy = m[10], oz = m[11];
-    const g = Mesh._ico; // 每个不重复的点：位置 3 + 法线 3
+    const g = Mesh._ico; // 每个不重复的点占 6 个数：位置 3、压好的法线 1，后两个空着
     for (let i = 0, o = 0; i < pts.length; i += 3, o += 6) {
       const x = pts[i], y = pts[i + 1], z = pts[i + 2];
       const nx = xx * x + yx * y + zx * z, ny = xy * x + yy * y + zy * z, nz = xz * x + yz * y + zz * z;
       g[o] = ox + nx; g[o + 1] = oy + ny; g[o + 2] = oz + nz;
       const k = unlit ? 0 : 1 / (len3(nx, ny, nz) || 1);
-      g[o + 3] = nx * k; g[o + 4] = ny * k; g[o + 5] = nz * k;
+      g[o + 3] = packNormal(nx * k, ny * k, nz * k);
     }
     this._write(g, idx, count, col);
   }
 
-  /** 按编号把算好的点（位置 3 + 法线 3）写进顶点数组，整段同一个颜色 */
+  /** 按编号把算好的点（位置 3 + 压好的法线 1）写进顶点数组，整段同一个颜色 */
   _write(g, idx, count, col) {
-    const d = this.data;
-    const r = col[0], gr = col[1], b = col[2], a = col[3];
-    let o = this.n * 10;
+    const d = this.data, b = this.bits;
+    const rg = packPair(col[0], col[1]), ba = packPair(col[2], col[3]);
+    let o = this.n * WORDS;
     for (let i = 0; i < count; i++) {
       const p = idx[i];
       d[o] = g[p]; d[o + 1] = g[p + 1]; d[o + 2] = g[p + 2];
-      d[o + 3] = g[p + 3]; d[o + 4] = g[p + 4]; d[o + 5] = g[p + 5];
-      d[o + 6] = r; d[o + 7] = gr; d[o + 8] = b; d[o + 9] = a;
-      o += 10;
+      b[o + 3] = g[p + 3]; b[o + 4] = rg; b[o + 5] = ba;
+      o += WORDS;
     }
     this.n += count;
   }
@@ -549,7 +563,7 @@ export class Mesh {
       const k = unlit ? 0 : 1 / (len3(ox, oy, oz) || 1);
       g[o] = p1x + ox * r1; g[o + 1] = p1y + oy * r1; g[o + 2] = p1z + oz * r1;
       g[o + 6] = p2x + ox * r2; g[o + 7] = p2y + oy * r2; g[o + 8] = p2z + oz * r2;
-      g[o + 3] = g[o + 9] = ox * k; g[o + 4] = g[o + 10] = oy * k; g[o + 5] = g[o + 11] = oz * k;
+      g[o + 3] = g[o + 9] = packNormal(ox * k, oy * k, oz * k);
     }
     this._write(g, tubeIndex(sides), sides * 6, col);
   }
@@ -583,17 +597,27 @@ export class Mesh {
         const qx = ex * nr + hx, qy = ey * nr + hy, qz = ez * nr + hz;
         const q = unlit ? 0 : 1 / (len3(qx, qy, qz) || 1);
         g[o] = ox + ex * r; g[o + 1] = oy + ey * r; g[o + 2] = oz + ez * r;
-        g[o + 3] = qx * q; g[o + 4] = qy * q; g[o + 5] = qz * q;
+        g[o + 3] = packNormal(qx * q, qy * q, qz * q);
       }
     }
     for (let k = 0; k < n - 1; k++) {
       const c0 = perRing ? col[k] : col;
       const c1 = perRing ? col[k + 1] : col;
+      const rg0 = packPair(c0[0], c0[1]), ba0 = packPair(c0[2], c0[3]);
+      const rg1 = packPair(c1[0], c1[1]), ba1 = packPair(c1[2], c1[3]);
       const down = profile[k][0] > 1e-5, up = profile[k + 1][0] > 1e-5; // 收成尖的那一头少一个三角形
       for (let i = 0; i < sides; i++) {
         const a = (k * W + i) * 6, b = a + 6, c = a + W * 6, d = c + 6;
-        if (down) { this._put(g, a, c0); this._put(g, b, c0); this._put(g, d, c1); }
-        if (up) { this._put(g, a, c0); this._put(g, d, c1); this._put(g, c, c1); }
+        if (down) {
+          this._put(g[a], g[a + 1], g[a + 2], g[a + 3], rg0, ba0);
+          this._put(g[b], g[b + 1], g[b + 2], g[b + 3], rg0, ba0);
+          this._put(g[d], g[d + 1], g[d + 2], g[d + 3], rg1, ba1);
+        }
+        if (up) {
+          this._put(g[a], g[a + 1], g[a + 2], g[a + 3], rg0, ba0);
+          this._put(g[d], g[d + 1], g[d + 2], g[d + 3], rg1, ba1);
+          this._put(g[c], g[c + 1], g[c + 2], g[c + 3], rg1, ba1);
+        }
       }
     }
     const cap = (k, dirY) => {
@@ -763,7 +787,7 @@ void main() {
     pos = dir * (uSwell.y + h + crest * 2.6);
   }
   vNor = uRot * aNor;
-  vCol = aCol;
+  vCol = aCol * 4.0; // 存的时候除过 4
   if (uSun.w > 0.5) {
     float len = length(pos);
     float s = dot(pos, uSun.xyz) / len;
@@ -919,14 +943,14 @@ export function createRenderer(canvas) {
   /** 只改缓冲区里的一小段：data 写到第 first 个顶点起的位置 */
   function patch(b, data, first) {
     gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, first * 40, data);
+    gl.bufferSubData(gl.ARRAY_BUFFER, first * BYTES, data);
   }
 
   /** 把网格数据传到显存。dynamic = 每帧都会变的网格 */
   function upload(b, mesh, dynamic = false) {
     gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
-    const bytes = mesh.n * 40;
-    const view = mesh.data.subarray(0, mesh.n * 10);
+    const bytes = mesh.n * BYTES;
+    const view = mesh.data.subarray(0, mesh.n * WORDS);
     if (dynamic && bytes <= b.cap) {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, view);
     } else {
@@ -941,9 +965,9 @@ export function createRenderer(canvas) {
     if (!b.count) return;
     if (pop !== popNow) gl.uniform1f(loc.uPop, (popNow = pop));
     gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
-    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 40, 0);
-    gl.vertexAttribPointer(loc.aNor, 3, gl.FLOAT, false, 40, 12);
-    gl.vertexAttribPointer(loc.aCol, 4, gl.FLOAT, false, 40, 24);
+    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, BYTES, 0);
+    gl.vertexAttribPointer(loc.aNor, 4, gl.BYTE, true, BYTES, 12); // 写成 4 个：3 个字节的格式有的显卡不直接支持，会绕慢路
+    gl.vertexAttribPointer(loc.aCol, 4, gl.UNSIGNED_SHORT, true, BYTES, 16);
     if (!b.cells || !cull) {
       gl.drawArrays(gl.TRIANGLES, 0, b.count);
       return;

@@ -37,6 +37,7 @@ import { isPhoneEntry, partsOf, partText, readSecs, heedParts, warnByKey, render
 import { newBoss, bossNote } from './boss.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from './lull.js';
 import { createPlanet } from './planet/index.js';
+import { isPinch, wheelZoom } from './planet/scale.js';
 import { createAudio } from './audio.js';
 import { applyMotion, calm, calmBySystem, setMotion } from './motion.js';
 import { makePace, slowDown } from './pace.js';
@@ -1562,6 +1563,28 @@ export function mountUI(root, { seed, debug }) {
     const el = ev.target.closest('[data-action]');
     if (!el || !root.contains(el) || el.disabled) return;
     actions[el.dataset.action]?.(el, ev);
+  });
+
+  // 触摸板捏合只缩放星球，指针停在哪儿都一样。不拦的话，停在侧栏上捏一下，浏览器会把整张网页放大，
+  // 顶栏和物品栏跑出屏幕，回到星球上再捏也缩不回来。真按着 Ctrl 滚鼠标是玩家自己要放大网页，不拦
+  const pinchBy = (k) => {
+    if (!ui.menu && !reviewOpen) planet.zoomBy(k);
+  };
+  window.addEventListener('wheel', (ev) => {
+    if (ev.defaultPrevented || !isPinch(ev)) return; // 指针在星球上时，画布自己已经处理了
+    ev.preventDefault();
+    pinchBy(wheelZoom(ev.deltaY, true));
+  }, { passive: false });
+  // Safari 的捏合不走滚轮，另有一套事件：scale 是从手指放上去起一共张开了几倍。触摸屏上这套事件也会来，但那边画布已经按两根手指算过了
+  let spread = 1;
+  window.addEventListener('gesturestart', (ev) => {
+    ev.preventDefault();
+    spread = 1;
+  });
+  window.addEventListener('gesturechange', (ev) => {
+    ev.preventDefault();
+    if (!navigator.maxTouchPoints && ev.scale > 0) pinchBy(ev.scale / spread);
+    spread = ev.scale || spread;
   });
 
   // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速

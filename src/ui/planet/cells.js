@@ -3,7 +3,7 @@
 // 用法：网格按块的顺序烤（cellMarks 记下每块从第几个顶点开始），再用 cellTable 量出每块伸出多远、多高，
 // 挂在缓冲区的 cells 上；画之前用 cullFor 算这一帧的镜头看得见哪些块（glkit.js 的 draw 会用）。
 // 判断全部往宽里放：宁可多画一块，不能少画一棵树。
-import { clamp, dot, icoSphere, len3, norm } from './glkit.js';
+import { WORDS, clamp, dot, icoSphere, len3, norm } from './glkit.js';
 import { PLANET_R } from './scale.js';
 
 const R = PLANET_R;
@@ -55,7 +55,7 @@ export function cellTable(mesh, starts, shadow = false) {
   for (let i = 0; i < CELLS; i++) {
     const [cx, cy, cz] = CENTERS[i];
     let near = 1, top = 0;
-    for (let o = starts[i] * 10; o < starts[i + 1] * 10; o += 10) {
+    for (let o = starts[i] * WORDS; o < starts[i + 1] * WORDS; o += WORDS) {
       const x = d[o], y = d[o + 1], z = d[o + 2];
       const len = len3(x, y, z); // 不用 Math.hypot：这里开局要算几十万次，它会让启动慢三分之一秒
       const cos = (x * cx + y * cy + z * cz) / len;

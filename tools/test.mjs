@@ -23,7 +23,7 @@ import { envyAfter } from '../src/ui/lines.js';
 import { scaleFor, UI_SIZES } from '../src/ui/uiscale.js';
 import { makePace, slowDown } from '../src/ui/pace.js';
 import { readSecs } from '../src/ui/phone.js';
-import { wheelZoom } from '../src/ui/planet/scale.js';
+import { isPinch, wheelZoom } from '../src/ui/planet/scale.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
 import { BODY_TYPES, BODY_IDS, EXPRESSION, VILLAGE_COUNT, VILLAGE_FOUNDED, MAX_SCANS } from '../data/villages.js';
@@ -934,9 +934,38 @@ test('村民的回应：看得见的人才有反应，围着礼物的不分心�
   }
 });
 
+test('顶点压过之后：位置一点不变，法线和颜色的误差小到看不出，不受光的面还是不受光', async () => {
+  const { Mesh, WORDS } = await import('../src/ui/planet/glkit.js');
+  const rng = makeRng('pack');
+  const mesh = new Mesh(2); // 故意给得很小，中途要扩容好几次
+  const want = [];
+  for (let i = 0; i < 3000; i++) {
+    const n = [next(rng) * 2 - 1, next(rng) * 2 - 1, next(rng) * 2 - 1], l = Math.hypot(...n) || 1;
+    const lit = i % 7 !== 0;
+    const v = {
+      p: [next(rng) * 400 - 200, next(rng) * 400 - 200, next(rng) * 400 - 200],
+      n: lit ? n.map((x) => x / l) : [0, 0, 0],
+      c: [next(rng) * 1.2, next(rng), next(rng), i % 5 ? next(rng) : 2 + next(rng) * 2], // 透明度 2–4 是水面的写法
+    };
+    mesh._ensure(1);
+    mesh._vert(...v.p, ...v.n, v.c);
+    want.push(v);
+  }
+  // 照显卡的读法读回来
+  const bytes = new DataView(mesh.data.buffer);
+  want.forEach((v, i) => {
+    const o = i * WORDS * 4;
+    v.p.forEach((x, k) => assert.equal(bytes.getFloat32(o + k * 4, true), Math.fround(x), `第 ${i} 个顶点的位置`));
+    const n = [0, 1, 2].map((k) => Math.max(-1, bytes.getInt8(o + 12 + k) / 127));
+    v.n.forEach((x, k) => assert.ok(Math.abs(n[k] - x) < 0.0045, `第 ${i} 个顶点的法线 ${v.n} 变成 ${n}`));
+    if (!v.n.some(Boolean)) assert.deepEqual(n, [0, 0, 0]);
+    v.c.forEach((x, k) => assert.ok(Math.abs((bytes.getUint16(o + 16 + k * 2, true) / 65535) * 4 - x) < 0.0001, `第 ${i} 个顶点的颜色`));
+  });
+});
+
 test('裁剪：画面里看得见的点，所在的那一块一定会画；背面和画面外的确实省掉了', async () => {
   const { CELLS, byCell, cellMarks, cellTable, cullFor, cellOf } = await import('../src/ui/planet/cells.js');
-  const { perspective } = await import('../src/ui/planet/glkit.js');
+  const { perspective, WORDS } = await import('../src/ui/planet/glkit.js');
   const R = 160, rng = makeRng('cells');
   const dir = () => {
     for (;;) {
@@ -946,12 +975,12 @@ test('裁剪：画面里看得见的点，所在的那一块一定会画；背�
   };
   // 假装成网格：五千个点，有的贴地，有的高到 14
   const pts = Array.from({ length: 5000 }, () => ({ p: dir(), h: next(rng) < 0.5 ? 0 : next(rng) * 14 }));
-  const mesh = { n: 0, data: new Float32Array(pts.length * 10) };
+  const mesh = { n: 0, data: new Float32Array(pts.length * WORDS) };
   const marks = cellMarks(mesh);
   const cells = [];
   for (const [cell, q] of byCell(pts)) {
     marks.enter(cell);
-    q.p.forEach((x, k) => (mesh.data[mesh.n * 10 + k] = x * (R + q.h)));
+    q.p.forEach((x, k) => (mesh.data[mesh.n * WORDS + k] = x * (R + q.h)));
     cells.push([cell, q]);
     mesh.n++;
   }
@@ -1055,6 +1084,10 @@ test('缩放：触摸板捏合张开几倍，星球就放大几倍；滚轮一�
   assert.ok(Math.abs(wheelZoom(-100) - 1.15) < 0.01);
   assert.ok(wheelZoom(-100, true) < 1.25 && wheelZoom(-100, true) > 1.1);
   assert.ok(Math.abs(wheelZoom(-100) * wheelZoom(100) - 1) < 1e-9);
+  // 侧栏上只拦捏合：平常滚动要能滚，按着 Ctrl 滚鼠标是玩家自己要放大网页
+  const wheel = (ctrlKey, deltaY, deltaMode = 0) => ({ ctrlKey, deltaY, deltaMode });
+  assert.ok(isPinch(wheel(true, -3.2)) && isPinch(wheel(true, 18)));
+  assert.ok(!isPinch(wheel(false, -3.2)) && !isPinch(wheel(false, 100)) && !isPinch(wheel(true, -100)) && !isPinch(wheel(true, 3, 1)));
 });
 
 test('手机通知条：每句话都留够读完的时间，短的不拖、长的不赶', () => {

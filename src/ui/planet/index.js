@@ -1,7 +1,7 @@
 // 3D 小星球场景：真正的球体，可以朝任意方向拖动旋转、滚轮/双指/按钮缩放。
 // 两层画布：sky（2D，星空和光晕）在下，planet（WebGL）在上。星球画在 stage 元素所占区域的正中。
 import {
-  TAU, clamp, dot, cross, norm, anyPerp, tangentToward, moveAlong, angleBetween,
+  TAU, WORDS, clamp, dot, cross, norm, anyPerp, tangentToward, moveAlong, angleBetween,
   qAxisAngle, qMul, qNorm, qToMat3, mat3Apply, perspective, C, Mesh, createRenderer,
 } from './glkit.js';
 import {
@@ -1230,7 +1230,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       if (visible === part.shown) continue;
       part.shown = visible;
       for (const [buffer, mesh, [start, count]] of [[buffers.deco, decoMesh, part.at], [buffers.shade, shadeMesh, part.foot], [buffers.castDeco, castDecoMesh, part.cast]]) {
-        renderer.patch(buffer, visible ? mesh.data.subarray(start * 10, (start + count) * 10) : new Float32Array(count * 10), start);
+        renderer.patch(buffer, visible ? mesh.data.subarray(start * WORDS, (start + count) * WORDS) : new Float32Array(count * WORDS), start);
       }
     }
   }
@@ -1424,8 +1424,6 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     }
 
     // 云和它们落在地上的影子
-    const cloudWant = clamp(1 - (zoomNow - 1.6) / 1.4, 0, 1) * (zones || hover ? 0.25 : 1) * (show ? 0 : 1);
-    cloudFade += (cloudWant - cloudFade) * 0.08;
     const eye = eyeAt(); // 云的软边要按镜头的位置算
     if (cloudFade > 0.02) {
       drawClouds(alphaMesh, clouds, time, cloudFade, facing, eye);
@@ -1627,6 +1625,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
 
     updateCamera(dt);
     holdZoomAnchor();
+    const cloudWant = clamp(1 - (zoomNow - 1.6) / 1.4, 0, 1) * (zones || hover ? 0.25 : 1) * (show ? 0 : 1);
+    cloudFade += (cloudWant - cloudFade) * (1 - Math.exp(-dt * 5)); // 按时间算，不按画了几帧算：屏幕刷新率不同，淡出要一样快
 
     for (const f of falling) {
       f.t += sdt;

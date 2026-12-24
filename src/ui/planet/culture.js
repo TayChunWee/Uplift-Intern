@@ -2,7 +2,7 @@
 //   第一档（认成同一类 2 次）：中心地标周围立起一圈东西：战旗 / 金盘立石 / 彩旗和气球 / 吊架和路灯
 //   第二档（4 次）：家家房顶上也挂出来，村外再添上栅栏 / 立石 / 木箱
 // 一个村只显出最常见的那一类。和房子、树、地上的礼物撞上的位置就空着；新礼物落在上面时，它让开。
-import { TAU, C, Mesh, cross, norm, tangentToward, angleBetween } from './glkit.js';
+import { TAU, WORDS, C, Mesh, cross, norm, tangentToward, angleBetween } from './glkit.js';
 import { PLANET_R, U, polar } from './scale.js';
 import { FOOTPRINT } from './sim.js';
 import { buildBuilding } from './models.js';
@@ -48,7 +48,7 @@ export function roofTop(plot, era) {
   let top = 0;
   for (let i = 0; i < ruler.n; i += 3) {
     // 这个三角形被中轴线（x = z = 0，错开一点免得正好压在边上）穿过的话，交点有多高
-    const a = i * 10, b = a + 10, c = a + 20, x = 0.01, z = 0.013;
+    const a = i * WORDS, b = a + WORDS, c = b + WORDS, x = 0.01, z = 0.013;
     const area = (d[b + 2] - d[c + 2]) * (d[a] - d[c]) + (d[c] - d[b]) * (d[a + 2] - d[c + 2]);
     if (Math.abs(area) < 1e-9) continue;
     const u = ((d[b + 2] - d[c + 2]) * (x - d[c]) + (d[c] - d[b]) * (z - d[c + 2])) / area;

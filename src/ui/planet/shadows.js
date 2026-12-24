@@ -2,7 +2,7 @@
 // 画影子时由着色器把它顺着光压扁在地面上（glkit.js 的 renderer.shadows）。
 // 直接拿原来的模型去压也行，但那要把六十万个顶点再画一遍，一帧多花十几毫秒；
 // 影子只看得出轮廓，换成替身几乎看不出差别（2026-12-24 实测过两种）。
-import { TAU, cross, anyPerp } from './glkit.js';
+import { TAU, WORDS, cross, anyPerp } from './glkit.js';
 import { PLANET_R } from './scale.js';
 
 const R = PLANET_R;
@@ -16,8 +16,8 @@ const SIN = Array.from({ length: SIDES }, (_, k) => Math.sin((k / SIDES) * TAU))
 function eachVertex(mesh, from, count, p, fwd, fn) {
   const side = cross(p, fwd);
   const d = mesh.data;
-  for (let o = from * 10, end = (from + count) * 10; o < end; o += 10) {
-    if (!d[o + 3] && !d[o + 4] && !d[o + 5]) continue;
+  for (let o = from * WORDS, end = (from + count) * WORDS; o < end; o += WORDS) {
+    if (!mesh.bits[o + 3]) continue; // 法线是 0
     const x = d[o], y = d[o + 1], z = d[o + 2];
     fn(x * side[0] + y * side[1] + z * side[2], x * fwd[0] + y * fwd[1] + z * fwd[2], x * p[0] + y * p[1] + z * p[2] - R);
   }

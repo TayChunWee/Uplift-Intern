@@ -15,6 +15,9 @@ export const DROP_ZONE = VILLAGE_RADIUS + 12; // 离村中心这么远以内可�
  */
 export const wheelZoom = (deltaY, pinch = false) => Math.exp(pinch ? -clamp(deltaY, -20, 20) / 100 : -deltaY * 0.0014);
 
+/** 这个滚轮事件是捏合，还是真按着 Ctrl 滚鼠标：捏合一次只有几个像素，鼠标一格至少一百（Firefox 按行数算，单位都不一样） */
+export const isPinch = (ev) => ev.ctrlKey && ev.deltaMode === 0 && Math.abs(ev.deltaY) < 50;
+
 export const rnd = (rng, lo, hi) => lo + next(rng) * (hi - lo);
 
 /** 球面上均匀的随机方向 */
