@@ -16,7 +16,7 @@ import { autoRun, makeStrategyRng } from '../autoplay.js';
 import { randomSeedString } from '../rng.js';
 import { CONFIG } from '../../data/config.js';
 import { ERAS } from '../../data/eras.js';
-import { ITEM_BY_ID } from '../../data/items.js';
+import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
 import { MIRACLE_BY_ID } from '../../data/miracles.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
@@ -497,8 +497,40 @@ export function mountUI(root, { seed, debug }) {
     armTip.style.transform = `translate(${x}px, ${y}px) translate(-50%, -160%)`;
   }
 
+  const IDLE_WAIT = 2500; // 没东西可投持续这么久才开口（毫秒），免得一闪一闪
+  let idleSince = 0;
+  let nudged = null; // 正在轻轻发亮的那个格子
+
+  /**
+   * 等冷却的空当：手上没有能投的东西时，说清现在能做什么。样本够了就去解锁，不够就去采，挑最快能凑齐的那一件。
+   * 只是提示行换一句话、对应的格子轻轻发亮，不改规则。有引导、有倒计时、手上拿着东西时都不说。
+   */
+  function idleTip() {
+    const busy = state.phase !== 'play' || ui.menu || ui.speed === 0 || COACH[coach] || ui.armed || drag || Object.keys(state.crisis).length;
+    if (busy || state.unlocked.some((id) => canDropItem(state, id))) return void (idleSince = 0);
+    idleSince ||= performance.now();
+    if (performance.now() - idleSince < IDLE_WAIT) return null;
+    const total = (id) => Object.values(missingFor(state, id)).reduce((n, x) => n + x, 0);
+    // 超前两级以上的不推荐：他们多半会看走眼
+    const next = ITEMS.filter((i) => !isUnlocked(state, i.id) && i.tier <= state.era + 2).sort((x, y) => total(x.id) - total(y.id) || x.tier - y.tier)[0];
+    if (!next) return null;
+    if (canUnlock(state, next.id)) return { text: t('stage.idleUnlock', { name: next.name }), tile: `.tile[data-kind="item"][data-id="${next.id}"]` };
+    if (!canGather(state)) return null;
+    const need = Object.entries(missingFor(state, next.id)).map(([k, n]) => t('stage.idleNeed', { n, what: SAMPLE_BY_ID[k].short })).join(listSep());
+    return { text: t('stage.idleGather', { need, name: next.name }), tile: '[data-action="tile-gather"]' };
+  }
+
+  function nudge(sel) {
+    if (nudged?.sel === sel && (!sel || nudged.el?.isConnected)) return;
+    nudged?.el?.classList.remove('nudge');
+    nudged = { sel, el: sel ? els.cargo.querySelector(sel) ?? root.querySelector(sel) : null };
+    nudged.el?.classList.add('nudge');
+  }
+
   function renderHint() {
     const a = ui.armed;
+    const idle = idleTip();
+    nudge(idle?.tile ?? '');
     if (armTip && a?.kind !== 'item' && (a?.kind !== 'gather' || !canGather(state))) armedHover(-1, -1); // 已经不在点选状态了：收起提醒
     const carrying = !!drag?.started && drag.kind !== 'miracle';
     const text = carrying
@@ -509,9 +541,10 @@ export function mountUI(root, { seed, debug }) {
           ? t('stage.armedObserve')
           : a?.kind === 'gather'
             ? t('stage.armedGather')
-            : t('stage.dragHint');
+            : idle?.text ?? t('stage.dragHint');
     if (els.hint.textContent !== text) els.hint.textContent = text;
     els.hint.classList.toggle('armed', !!a || carrying);
+    els.hint.classList.toggle('idle', !!idle);
   }
 
   function toast(text, ms = 9000) {
@@ -850,6 +883,7 @@ export function mountUI(root, { seed, debug }) {
     root.classList.add('carding'); // 引导的气泡先让开
     root.style.setProperty('--card-top', `${els.quote.offsetTop}px`); // 时代的大字停在卡片上头，卡片多高都不压住
     card = { left: secs, age: 0 };
+    root.classList.toggle('cramped', crampedCard()); // 大字正演着，来了一张高卡片：上头没地方了，大字让开，不然会顶到顶栏上
   }
 
   function closeCard() {
@@ -1029,7 +1063,8 @@ export function mountUI(root, { seed, debug }) {
     const r = tipTile.getBoundingClientRect();
     const w = els.tip.offsetWidth;
     const h = els.tip.offsetHeight;
-    let x = r.left - w - 10; // 投放仓在右边，提示默认出现在格子左侧
+    // 投放仓在右边：说明放到整块面板的左边，不盖住旁边的格子（窄窗口里以前会盖住半边神迹）
+    let x = (tipTile.closest('.card') ?? tipTile).getBoundingClientRect().left - w - 10;
     if (x < 8) x = Math.min(window.innerWidth - w - 8, r.right + 10);
     // 停在神迹上时数值条正在预告会推到哪里：说明让到数值条上面，不能盖住它
     const bars = els.stats.getBoundingClientRect();
@@ -1318,16 +1353,20 @@ export function mountUI(root, { seed, debug }) {
       render();
       audio.play('tick');
     },
-    'tile-observe': () => {
+    'tile-observe': (el) => {
       if (state.phase !== 'play') return;
       ui.armed = ui.armed?.kind === 'observe' ? null : { kind: 'observe', id: 'observe' };
       audio.play('tick');
+      mutedTile = el; // 点过就不用再看说明：鼠标停在原处也别挡着画面
+      hideTip();
       refresh();
     },
-    'tile-gather': () => {
+    'tile-gather': (el) => {
       if (state.phase !== 'play') return;
       ui.armed = ui.armed?.kind === 'gather' ? null : { kind: 'gather', id: 'gather' };
       audio.play('tick');
+      mutedTile = el; // 点过就不用再看说明：鼠标停在原处也别挡着画面
+      hideTip();
       refresh();
     },
     'tile-miracle': (el) => {

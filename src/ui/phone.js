@@ -43,7 +43,9 @@ export function partsOf(e, { nth = 0, again = false, seed = '', after = null, he
         // 玩过的人不用再听一遍规矩：从几句里按种子各挑一句
         const pick = [...seed].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
         const first = after === 'same' ? 'after.same' : ENDING_BY_ID[after] ? `after.${ENDING_BY_ID[after].grade === 'F' ? after : 'done'}` : `again.a${(pick % AGAIN_LINES) + 1}`;
-        return [first, `again.b${((pick >>> 5) % AGAIN_LINES) + 1}`].map((k, i) => ({
+        const second = `again.b${((pick >>> 5) % AGAIN_LINES) + 1}`;
+        // 提到上一局的那句放在后面说：通知条上会一直留到下一件事发生，不会两秒就被换掉
+        return (first.startsWith('after.') ? [second, first] : [first, second]).map((k, i) => ({
           ...base, cls: 'vrell', key: `phone.${k}`, vars: { gens }, wait: i ? 2.2 : 0.8, ping: true,
         }));
       }
