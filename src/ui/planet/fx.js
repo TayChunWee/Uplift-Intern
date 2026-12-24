@@ -7,6 +7,7 @@ import { TAU, C, clamp, cross, norm, anyPerp } from './glkit.js';
 import { PLANET_R, VILLAGE_RADIUS, polar, activeVillages } from './sim.js';
 import { patch } from './ground.js';
 import { drawRainCloud } from './clouds.js';
+import { calm } from '../motion.js';
 
 const R = PLANET_R;
 const U = 1 / PLANET_R;
@@ -71,8 +72,7 @@ function rainbow(mesh, foot, side, up, r, w, alpha) {
 
 const STRIKES = [0.34, 0.5, 0.64]; // 天雷：三道闪电各在什么进度落下
 // 系统开了"减少动态效果"时天雷不闪：画面不忽然变亮，落点没有光球，闪电出现后留到云散而不是一闪就没
-const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-const striking = (k) => !calm?.matches && STRIKES.some((s) => k >= s && k < s + 0.08);
+const striking = (k) => !calm() && STRIKES.some((s) => k >= s && k < s + 0.08);
 
 export const MIRACLE_FX = {
   // 降雨：天阴下来，云从四周聚到村子上空，一场看得见的大雨；居民先仰头接着，再跳起舞来；
@@ -265,11 +265,11 @@ export const MIRACLE_FX = {
         const p = polar(c.center, c.e1, c.e2, i * 2.4 + 0.6, (3 + i * 5) * U);
         const foot = p.map((v) => v * R);
         const a = anyPerp(p), q = cross(p, a);
-        const on = calm?.matches ? k < 0.86 : d < 0.13;
+        const on = calm() ? k < 0.86 : d < 0.13;
         if (on) {
           // 闪电：从云到地分六段，左右拐着落下来；亮一下之后变细、熄掉
-          const thick = (calm?.matches ? 0.8 : 1.5 * (1 - (d / 0.13) ** 2)) * Math.max(1, c.px * 3);
-          const jag = calm?.matches || d < 0.03 ? 0 : d < 0.07 ? 5 : 9; // 换两次形状，像真的在闪（减少动态效果时不换）
+          const thick = (calm() ? 0.8 : 1.5 * (1 - (d / 0.13) ** 2)) * Math.max(1, c.px * 3);
+          const jag = calm() || d < 0.03 ? 0 : d < 0.07 ? 5 : 9; // 换两次形状，像真的在闪（减少动态效果时不换）
           c.dyn.identity();
           let at = foot;
           for (let j = 1; j <= 6; j++) {
@@ -282,7 +282,7 @@ export const MIRACLE_FX = {
             }
             at = to;
           }
-          if (!calm?.matches) patch(c.alpha, p, a, q, 0, 20, R + 0.5, C('#fff7c2', 0.9 * (1 - d / 0.13)), { soft: true, seg: 20 });
+          if (!calm()) patch(c.alpha, p, a, q, 0, 20, R + 0.5, C('#fff7c2', 0.9 * (1 - d / 0.13)), { soft: true, seg: 20 });
         }
         // 落地：一圈往外推的亮边，一块烧焦的地，几缕烟
         const out = d / 0.16;

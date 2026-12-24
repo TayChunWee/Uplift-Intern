@@ -38,6 +38,7 @@ import { newBoss, bossNote } from './boss.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from './lull.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
+import { applyMotion, calm, calmBySystem, setMotion } from './motion.js';
 import { applyUiScale, setUiSize, uiScale, uiSize, uiSizeMatters } from './uiscale.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
@@ -109,6 +110,7 @@ const atMouse = (x, y) => `translate(${x / uiScale()}px, ${y / uiScale()}px) tra
 
 export function mountUI(root, { seed, debug }) {
   applyUiScale();
+  applyMotion();
   root.innerHTML = LAYOUT;
   const $ = (id) => root.querySelector('#' + id);
   const els = {
@@ -154,7 +156,6 @@ export function mountUI(root, { seed, debug }) {
   let arriving = 0; // 开新局的入场动画还剩多久（秒）；这期间游戏时间不走
   let crisisHold = 0; // 危机的曲子还要放多久（秒）
   const ARRIVE_TIME = 2.6;
-  const calmMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let coach = -1; // 新手引导讲到第几步；-1 = 不显示
   let coachClock = 0; // 当前这一步已经显示了多久（秒）
   let tipTile = null; // 悬停提示正挂在哪个格子上
@@ -384,7 +385,7 @@ export function mountUI(root, { seed, debug }) {
 
   // ───── 开新局的入场动画：星球从远处飞近，界面从四边滑进来。只是演出，这期间游戏时间不走 ─────
   function beginArrival() {
-    if (calmMotion) return endArrival();
+    if (calm()) return endArrival();
     arriving = ARRIVE_TIME;
     root.classList.add('arriving');
     planet.arrive(t('stage.arrive'));
@@ -605,6 +606,8 @@ export function mountUI(root, { seed, debug }) {
       muted: audio.isMuted(),
       volumes: audio.volumes(),
       uiSize: uiSizeMatters() ? uiSize() : null,
+      calm: calm(),
+      calmBySystem: calmBySystem(),
     });
     planet.setAttract(inTitle());
     syncPlanetSpeed();
@@ -1048,7 +1051,7 @@ export function mountUI(root, { seed, debug }) {
       excuse = EXCUSES[fails++ % EXCUSES.length];
       const line = excuse.en;
       endTimers.push(setTimeout(() => audio.speak(line), 1300)); // 等失败的音效先落下
-      reviewOpen = calmMotion || !planet.showTime();
+      reviewOpen = calm() || !planet.showTime();
       if (!reviewOpen) downfallAt = performance.now(); // 演完由 tick 收尾
       return;
     }
@@ -1343,6 +1346,11 @@ export function mountUI(root, { seed, debug }) {
     'set-size': (el) => {
       setUiSize(el.dataset.size);
       renderDossier(els.dossier, state, ui.lastSeen); // 左栏能放下几个村变了，重排一次
+      drawMenu();
+      audio.play('tick');
+    },
+    'set-motion': (el) => {
+      setMotion(el.dataset.motion);
       drawMenu();
       audio.play('tick');
     },

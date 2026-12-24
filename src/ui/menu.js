@@ -33,6 +33,7 @@ function titleHtml(m) {
         <button class="btn big" data-action="menu-credits">${esc(t('menu.credits'))}</button>
       </div>
       <p class="title-foot">${esc(t(m.running ? 'menu.runNote' : 'menu.foot'))}</p>
+      ${m.calmBySystem ? `<p class="title-foot calm-note">${esc(t('menu.motionNote'))}</p>` : ''}
     </div>`;
 }
 
@@ -48,6 +49,9 @@ function settingsHtml(m) {
     .join('');
   const sizes = UI_SIZES.map(
     (id) => `<button class="seg-btn${m.uiSize === id ? ' on' : ''}" data-action="set-size" data-size="${id}">${esc(t(`menu.uiSize.${id}`))}</button>`
+  ).join('');
+  const motion = ['full', 'less'].map(
+    (id) => `<button class="seg-btn${m.calm === (id === 'less') ? ' on' : ''}" data-action="set-motion" data-motion="${id}">${esc(t(`menu.motion.${id}`))}</button>`
   ).join('');
   const sliders = VOLUMES.map(
     (k) => `
@@ -68,6 +72,10 @@ function settingsHtml(m) {
         <span class="set-name">${esc(t('menu.uiSize'))}</span>
         <div class="seg">${sizes}</div>
       </div>` : ''}
+      <div class="set-row">
+        <span class="set-name">${esc(t('menu.motion'))}</span>
+        <div class="seg">${motion}</div>
+      </div>
       <div class="set-row">
         <span class="set-name">${esc(t('menu.sound'))}</span>
         <div class="seg">${sound}</div>

@@ -799,10 +799,8 @@ body {
     transform: scale(0);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .stat.tilted .stat-tilt {
-    animation: none;
-  }
+:where(:root.calm) .stat.tilted .stat-tilt {
+  animation: none;
 }
 
 .stat-marker {
@@ -1543,12 +1541,10 @@ body.dragging-item * {
   opacity: 0.75;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .stat-marker,
-  .tech-fill,
-  .tile {
-    transition: none;
-  }
+:where(:root.calm) .stat-marker,
+:where(:root.calm) .tech-fill,
+:where(:root.calm) .tile {
+  transition: none;
 }
 
 /* 神迹的名字：小一号、靠上，不挡住星球上的演出 */
@@ -1963,12 +1959,10 @@ body.dragging-item * {
   background: var(--relic);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tile.locked.can,
-  .stat.crisis .stat-track,
-  .entry.fresh {
-    animation: none;
-  }
+:where(:root.calm) .tile.locked.can,
+:where(:root.calm) .stat.crisis .stat-track,
+:where(:root.calm) .entry.fresh {
+  animation: none;
 }
 
 /* 滚动条：细一点、暗一点，不抢眼 */
@@ -2071,15 +2065,13 @@ body.dragging-item * {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-coach='drop'] .tile[data-kind='item'][data-id='ember'],
-  [data-coach='gather'] .tile.gather,
-  [data-coach='unlock'] .tile.can,
-  [data-coach='stats'] .tile.miracle,
-  #stats[data-coach='stats'] {
-    animation: none;
-    outline: 2px solid var(--sun);
-  }
+:where(:root.calm) [data-coach='drop'] .tile[data-kind='item'][data-id='ember'],
+:where(:root.calm) [data-coach='gather'] .tile.gather,
+:where(:root.calm) [data-coach='unlock'] .tile.can,
+:where(:root.calm) [data-coach='stats'] .tile.miracle,
+:where(:root.calm) #stats[data-coach='stats'] {
+  animation: none;
+  outline: 2px solid var(--sun);
 }
 
 /* 窗口窄的时候顶栏放不下：收起种子，间距缩小 */
@@ -2385,10 +2377,8 @@ body.dragging-item * {
     transform: translateY(6px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .quote-foot .chip {
-    animation: none;
-  }
+:where(:root.calm) .quote-foot .chip {
+  animation: none;
 }
 /* 这件礼物惹了别的村：代价单独一行，和礼物自己的变化分开 */
 .quote-foot.others {
@@ -2680,14 +2670,12 @@ body.dragging-item * {
   opacity: 0.7;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .signal-wave i,
-  .stage-1 .l1,
-  .stage-2 .l2,
-  .stage-3 .l3,
-  .stage-4 .l4 {
-    animation: none;
-  }
+:where(:root.calm) .signal-wave i,
+:where(:root.calm) .stage-1 .l1,
+:where(:root.calm) .stage-2 .l2,
+:where(:root.calm) .stage-3 .l3,
+:where(:root.calm) .stage-4 .l4 {
+  animation: none;
 }
 
 /* ───── 顶栏底板、主页面、设置（2026-12-12） ───── */
@@ -2747,11 +2735,9 @@ body.dragging-item * {
     box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.7);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .tile.nudge {
-    animation: none;
-    box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.7);
-  }
+:where(:root.calm) .tile.nudge {
+  animation: none;
+  box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.7);
 }
 
 /* 菜单开着时，界面和村名都收起来，只留星球 */
@@ -2854,6 +2840,9 @@ body.dragging-item * {
   margin: 26px 0 0;
   color: var(--dim);
   font-size: clamp(13px, 0.95vw, 17px);
+}
+.title-foot.calm-note {
+  margin-top: 8px;
 }
 
 /* 设置：居中的一张卡片 */
@@ -3364,13 +3353,11 @@ body.dragging-item * {
   from { opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .phone-bar.unread,
-  .phone.on,
-  .ph-msg.fresh,
-  .ph-dots i {
-    animation: none;
-  }
+:where(:root.calm) .phone-bar.unread,
+:where(:root.calm) .phone.on,
+:where(:root.calm) .ph-msg.fresh,
+:where(:root.calm) .ph-dots i {
+  animation: none;
 }
 
 /* ───── 地面日志压成一行、危机倒计时、趋势箭头和悬停说明（2026-12-12） ───── */
@@ -3740,11 +3727,9 @@ body.dragging-item * {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .stat.crisis .stat-alarm,
-  #app.danger::after {
-    animation: none;
-  }
+:where(:root.calm) .stat.crisis .stat-alarm,
+:where(:root.calm) #app.danger::after {
+  animation: none;
 }
 
 /* 数值被某件事改动时，在条上跳出来的小数字（2026-12-12） */
@@ -4136,30 +4121,28 @@ body.dragging-item * {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .story-stage,
-  .story-text.in,
-  .st-star,
-  .st-quiet,
-  .st-wave,
-  .st-win,
-  .st-float,
-  .st-hover,
-  .st-bob,
-  .st-flame,
-  .st-smoke,
-  .st-gift,
-  .st-blink,
-  .st-dash,
-  .st-sweat {
-    animation: none;
-    opacity: 1;
-  }
+:where(:root.calm) .story-stage,
+:where(:root.calm) .story-text.in,
+:where(:root.calm) .st-star,
+:where(:root.calm) .st-quiet,
+:where(:root.calm) .st-wave,
+:where(:root.calm) .st-win,
+:where(:root.calm) .st-float,
+:where(:root.calm) .st-hover,
+:where(:root.calm) .st-bob,
+:where(:root.calm) .st-flame,
+:where(:root.calm) .st-smoke,
+:where(:root.calm) .st-gift,
+:where(:root.calm) .st-blink,
+:where(:root.calm) .st-dash,
+:where(:root.calm) .st-sweat {
+  animation: none;
+  opacity: 1;
+}
 
-  .st-fly {
-    animation: none;
-    transform: translate(424px, 176px) rotate(24deg);
-  }
+:where(:root.calm) .st-fly {
+  animation: none;
+  transform: translate(424px, 176px) rotate(24deg);
 }
 
 /* ───── 制作名单（GDD 第 11.15 节）：通关后像电影结尾那样的黑幕，名单从下往上滚 ───── */
@@ -4743,33 +4726,31 @@ body,
   opacity: 0.78;
 }
 /* 打开报告时，曲线从头画到出事那一刻，圆点跟着冒出来 */
-@media (prefers-reduced-motion: no-preference) {
-  .incident .line {
-    stroke-dasharray: 1 1;
-    stroke-dashoffset: 1;
-    animation: curve-draw calc(var(--left) * 1.5s) 0.25s linear forwards;
-  }
-  .review-stats svg .line {
-    stroke-dasharray: 1 1;
-    stroke-dashoffset: 1;
-    animation: curve-draw 1.5s 0.25s linear forwards;
-  }
-  .review-stats svg circle {
-    opacity: 0;
-    animation: curve-dot 0.2s 1.7s forwards;
-  }
-  .incident .line.out {
-    animation-duration: calc((1 - var(--left)) * 1.5s);
-    animation-delay: calc(0.25s + var(--left) * 1.5s);
-  }
-  .incident circle {
-    opacity: 0;
-    animation: curve-dot 0.2s calc(0.25s + var(--at) * 1.5s) forwards;
-  }
-  .incident .end {
-    opacity: 0;
-    animation: curve-dot 0.2s 1.8s forwards;
-  }
+:where(:root:not(.calm)) .incident .line {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: curve-draw calc(var(--left) * 1.5s) 0.25s linear forwards;
+}
+:where(:root:not(.calm)) .review-stats svg .line {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: curve-draw 1.5s 0.25s linear forwards;
+}
+:where(:root:not(.calm)) .review-stats svg circle {
+  opacity: 0;
+  animation: curve-dot 0.2s 1.7s forwards;
+}
+:where(:root:not(.calm)) .incident .line.out {
+  animation-duration: calc((1 - var(--left)) * 1.5s);
+  animation-delay: calc(0.25s + var(--left) * 1.5s);
+}
+:where(:root:not(.calm)) .incident circle {
+  opacity: 0;
+  animation: curve-dot 0.2s calc(0.25s + var(--at) * 1.5s) forwards;
+}
+:where(:root:not(.calm)) .incident .end {
+  opacity: 0;
+  animation: curve-dot 0.2s 1.8s forwards;
 }
 @keyframes curve-draw {
   to {
@@ -4902,10 +4883,8 @@ body,
     clip-path: inset(0);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .redact.open span {
-    animation: none;
-  }
+:where(:root.calm) .redact.open span {
+  animation: none;
 }
 @media (max-width: 1000px) {
   .review-desk {

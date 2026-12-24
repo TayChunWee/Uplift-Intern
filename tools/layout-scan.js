@@ -74,7 +74,34 @@ function visibleTexts() {
       out.push({ p, l: c.l, r: c.r, t: c.t + h * 0.14, b: c.b - h * 0.14, text: n.data.trim().slice(0, 24) });
     }
   }
+  for (const e of document.querySelectorAll('body *')) for (const w of ['::before', '::after']) {
+    const t = pseudoText(e, w);
+    if (t && visible(e)) out.push(t);
+  }
   return out;
+}
+
+/**
+ * 写在 ::before / ::after 里的字（例如投放仓格子上的冷却秒数）。网页不给它们的位置，只能照样式算，
+ * 所以只管绝对定位的那种。以前漏了这一类：秒数压在英文名字第二行上，扫描报的是没问题
+ */
+function pseudoText(e, which) {
+  const s = getComputedStyle(e, which);
+  if (s.position !== 'absolute' || s.display === 'none' || !/^"[^"]*[\p{L}\p{N}]/u.test(s.content)) return null;
+  const box = e.getBoundingClientRect();
+  if (!box.width || !e.offsetWidth) return null;
+  const k = box.width / e.offsetWidth; // 界面放大了几倍（uiscale.js）
+  const num = (v) => parseFloat(v) || 0;
+  const l = box.left + (e.clientLeft + num(s.left)) * k;
+  const t = box.top + (e.clientTop + num(s.top)) * k;
+  const h = num(s.height) * k;
+  const text = s.content.replace(/^"|"$/g, '');
+  // 盒子可能横跨整个格子而字居中：按字数估一下字有多宽，免得把两边的空白也算进去
+  const w = Math.min(num(s.width), [...text].reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 1 : 0.6), 0) * num(s.fontSize)) * k;
+  const x = s.textAlign === 'center' ? l + (num(s.width) * k - w) / 2 : l;
+  const c = clipped(e, { left: x, top: t, right: x + w, bottom: t + h });
+  if (c.r - c.l < 3 || c.b - c.t < h * 0.5) return null;
+  return { p: e, l: c.l, r: c.r, t: c.t + h * 0.14, b: c.b - h * 0.14, text: `${text}（${which}）`, own: true };
 }
 
 export function scan() {
@@ -84,6 +111,7 @@ export function scan() {
   texts.forEach((a, i) => {
     for (const b of texts.slice(i + 1)) {
       if (a.p === b.p) continue;
+      if ((a.own && b.p.closest('.cd')) || (b.own && a.p.closest('.cd'))) continue;
       const w = Math.min(a.r, b.r) - Math.max(a.l, b.l);
       const h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
       if (w < 3 || h < 2) continue;

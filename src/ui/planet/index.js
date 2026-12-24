@@ -30,6 +30,7 @@ import { DOWNFALLS } from './downfall.js';
 import { openFestival, stepFestival, drawFestival, closeFestival } from './festival.js';
 import { FAIL_ENDINGS } from '../../../data/endings.js';
 import { crisisLeft } from '../../resolve.js';
+import { calm } from '../motion.js';
 import { uiScale } from '../uiscale.js';
 
 const R = PLANET_R;
@@ -69,7 +70,6 @@ const DECO_FOOT = { tree: 2.5, pine: 2.5, shrub: 1.7, rock: 1.75 }; // 树石脚
 export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick, canJump, onLabel }) {
   const renderer = createRenderer(canvas);
   const sctx = sky.getContext('2d');
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!renderer) console.error('WebGL is not available: the planet view is disabled.');
 
   const buffers = renderer && {
@@ -312,7 +312,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   function eraUp(s, text, line = '', village = -1) {
     banner = { text, line, t: 0, time: line ? ERA_BANNER : BANNER_TIME, cls: 'era' };
     if (!world) return;
-    if (!renderer || lost || reduceMotion) {
+    if (!renderer || lost || calm()) {
       sync(s);
       return;
     }
@@ -762,7 +762,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     artDirty = true;
     if (show.cut.length) decoDirty = true;
     stepShow(0);
-    if (reduceMotion) {
+    if (calm()) {
       // 不做推镜头的动画，直接就位
       zoomNow = zoom;
       show.lean = 1;
@@ -842,7 +842,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     if (show.hold) aimShow(1 - Math.exp(-dt * (show.pace + 0.4)));
     aimShip();
     ship.dir = moveAlong(ship.dir, tangentToward(ship.dir, show.ship), angleBetween(ship.dir, show.ship) * (1 - Math.exp(-dt * 3)));
-    if (reduceMotion && dt === 0) ship.dir = show.ship;
+    if (calm() && dt === 0) ship.dir = show.ship;
   }
 
   /** 村落名牌。list[i] = { text, tag } 或 null（还没建立） */
@@ -1490,7 +1490,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
 
     if (show) {
       drawShow({
-        dyn: dynMesh, alpha: alphaMesh, world, time, shipAlt: ship.alt, tint, still: reduceMotion, screenRight: [m3[0], m3[3], m3[6]],
+        dyn: dynMesh, alpha: alphaMesh, world, time, shipAlt: ship.alt, tint, still: calm(), screenRight: [m3[0], m3[3], m3[6]],
         right: [mView[0], mView[3], mView[6]], up: [mView[1], mView[4], mView[7]], out: [mView[2], mView[5], mView[8]], // 屏幕右、上、朝外在星球坐标系里的方向
       }, show);
     }
@@ -1606,8 +1606,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       }
       if (attract) {
         // 玩家刚拖过它的话，先等一会儿再接着巡视
-        if (!reduceMotion || !tour) { if (idleFor > 5 || !tour) stepTour(reduceMotion ? 0 : dt); }
-      } else if (idleFor > 6 && zoom < 1.25 && !reduceMotion) Q = qMul(qAxisAngle([0, 1, 0], 0.03 * dt), Q); // 没人动它、也没拉近时，慢慢自转
+        if (!calm() || !tour) { if (idleFor > 5 || !tour) stepTour(calm() ? 0 : dt); }
+      } else if (idleFor > 6 && zoom < 1.25 && !calm()) Q = qMul(qAxisAngle([0, 1, 0], 0.03 * dt), Q); // 没人动它、也没拉近时，慢慢自转
     }
     Q = qNorm(Q);
     qToMat3(Q, m3);
@@ -1711,7 +1711,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
         renderer.upload(buffers.dyn, dynMesh, true);
         renderer.upload(buffers.alpha, alphaMesh, true);
         // 画中画要在主场景之前画（借画布的一角，画完拷走再清掉）
-        const waves = reduceMotion ? 0 : time;
+        const waves = calm() ? 0 : time;
         pip?.render({ renderer, glCanvas: canvas, buffers, world, time, waves, tint, light: LIGHT, dpr, culled });
         const lens = {
           proj: perspective(FOV, w / h, Math.max(1.5, cam.d * 0.3), cam.d + R * 2.6),
