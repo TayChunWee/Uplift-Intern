@@ -22,7 +22,7 @@ import { EPILOGUES } from '../data/epilogues.js';
 import { envyAfter } from '../src/ui/lines.js';
 import { scaleFor, UI_SIZES } from '../src/ui/uiscale.js';
 import { makePace, slowDown } from '../src/ui/pace.js';
-import { readSecs } from '../src/ui/phone.js';
+import { cardSecs, readSecs } from '../src/ui/reading.js';
 import { isPinch, wheelZoom } from '../src/ui/planet/scale.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
@@ -1118,6 +1118,31 @@ test('手机通知条：每句话都留够读完的时间，短的不拖、长�
     }
   }
   assert.ok(readSecs('大概吧。') < readSecs('仓里缺的东西，就从星球上采点样本来造，尽量别让他们看见。'));
+});
+
+test('揭晓的卡片：每一句台词按平常的默读速度都读得完才收走，也才轮到排在后面的', () => {
+  // 默读速度：英文每分钟 240 词，中文 420 字，日文 550 字
+  const pace = {
+    en: (s) => s.split(/\s+/).length / 4,
+    zh: (s) => s.replace(/[\s，。、：！？“”]/g, '').length / 7,
+    ja: (s) => s.replace(/[\s、。：！？「」]/g, '').length / 9.2,
+  };
+  const texts = [];
+  const walk = (v) => {
+    if (!v || typeof v !== 'object') return;
+    if (typeof v.en === 'string' && typeof v.zh === 'string') texts.push(v);
+    else Object.values(v).forEach(walk);
+  };
+  for (const it of ITEMS) walk([it.lines, it.more, it.early, it.again]);
+  assert.ok(texts.length > 200);
+  for (const lang of ['en', 'zh', 'ja']) {
+    const head = JSON.parse(read(`locales/${lang}.json`))['report.itemHeadAt'].replace(/\{\w+\}/g, lang === 'en' ? 'Kelmo' : '种子袋');
+    for (const x of texts) {
+      const s = cardSecs(head, x[lang]);
+      assert.ok(s.line >= pace[lang](x[lang]) + 0.8, `${lang}「${x[lang]}」要读 ${pace[lang](x[lang]).toFixed(1)} 秒，${s.line.toFixed(1)} 秒就轮到下一张`);
+      assert.ok(s.all >= s.line && s.all <= 12);
+    }
+  }
 });
 
 test('平衡（快）：乱按 25 局全败；会看数值的 25 局里有输有赢', () => {

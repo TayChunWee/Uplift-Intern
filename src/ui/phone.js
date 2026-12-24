@@ -89,12 +89,6 @@ export function partText(p) {
   return p.strip ? speakerless(text) : text;
 }
 
-/** 这句话在通知条上要留几秒才读得完：一个汉字、假名算两个字母 */
-export function readSecs(text) {
-  const units = [...text].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e7f ? 2 : 1), 0);
-  return Math.min(5.5, Math.max(2.4, 1.4 + units * 0.04));
-}
-
 const tagHtml = (p) => (p?.tag ? `<i class="ph-tag">${esc(t(`phone.tag.${p.tag.side}`, { stat: statLabel(p.tag.stat) }))}</i>` : '');
 
 // Vrell 的头像：板着脸的主管，代码画的 SVG

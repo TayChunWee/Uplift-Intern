@@ -33,7 +33,8 @@ import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
 import { storyPlan, updateStory, holdStory, storyReady } from './story.js';
 import { CREDITS_SECONDS, updateCredits } from './credits.js';
-import { isPhoneEntry, partsOf, partText, readSecs, heedParts, warnByKey, renderPhoneBar, renderPhone } from './phone.js';
+import { isPhoneEntry, partsOf, partText, heedParts, warnByKey, renderPhoneBar, renderPhone } from './phone.js';
+import { cardSecs, readSecs } from './reading.js';
 import { newBoss, bossNote } from './boss.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from './lull.js';
 import { createPlanet } from './planet/index.js';
@@ -936,7 +937,7 @@ export function mountUI(root, { seed, debug }) {
    * deltas：这一下让哪些数值变了多少；why：为什么会这样；others：{ text, deltas }，别的村因此不高兴，又变了多少。
    * 都写在卡片最下面，让人把"投了什么"和"变了什么"连起来
    */
-  function showCard({ kind, head, text, stamp = null, deltas = null, why = '', others = null, secs = 6.5 }) {
+  function showCard({ kind, head, text, stamp = null, deltas = null, why = '', others = null }) {
     if (card) coachDone('reveal'); // 上一张已经给人看过了
     clearTimeout(cardFade);
     const body = els.quote.querySelector('.quote-body');
@@ -949,7 +950,8 @@ export function mountUI(root, { seed, debug }) {
     els.quote.className = `quote-pop ${kind} on`;
     root.classList.add('carding'); // 引导的气泡先让开
     root.style.setProperty('--card-top', `${els.quote.offsetTop}px`); // 时代的大字停在卡片上头，卡片多高都不压住
-    card = { left: secs, age: 0 };
+    const secs = cardSecs(head, text, why + (others?.text ?? ''));
+    card = { left: secs.all + (ui.firstGame ? 1.5 : 0), age: 0, line: secs.line }; // 第一局多留一会儿：地面镜头、台词、数值都是头一回见
     root.classList.toggle('cramped', crampedCard()); // 大字正演着，来了一张高卡片：上头没地方了，大字让开，不然会顶到顶栏上
   }
 
@@ -974,8 +976,6 @@ export function mountUI(root, { seed, debug }) {
       deltas: e.deltas,
       why: whyLine(state, e),
       others: envy && { text: t('report.envyLead', { village: state.villages[e.village]?.name, n: envy.lead }), deltas: envy.deltas },
-      // 第一局多留一会儿：三样东西要看。同一件东西又被认成同一种，看过了，早点收
-      secs: (ui.firstGame ? 9 : 7.5) - (state.log.some((x) => x.kind === 'item' && x.itemId === e.itemId && x.interp === e.interp && x.seq < e.seq) ? 2.5 : 0),
     });
   }
 
@@ -986,7 +986,7 @@ export function mountUI(root, { seed, debug }) {
     while (index > 0 && !(state.artifacts[index].itemId === e.itemId && state.artifacts[index].rediscovered)) index--;
     planet.peekGift(index);
     audio.play('sparkle');
-    showCard({ kind: 'redis', head: t('report.rediscoverHead', { item: ITEM_BY_ID[e.itemId].name }), text: rediscoverLine(e), deltas: e.deltas, secs: 7 });
+    showCard({ kind: 'redis', head: t('report.rediscoverHead', { item: ITEM_BY_ID[e.itemId].name }), text: rediscoverLine(e), deltas: e.deltas });
     return 1;
   }
 
@@ -1053,8 +1053,9 @@ export function mountUI(root, { seed, debug }) {
     const next = stageQueue[0];
     if (!next || stageHold > 0) return;
     if (state.phase !== 'play' || (urgent && next.kind === 'card')) return;
-    // 刚揭晓的那张卡片先让人看完。换时代要收掉卡片再演：大字、光波、新房子都在舞台中间，和卡片挤在一起两边都看不清
-    if (card && card.age < (next.kind === 'era' && ui.firstGame ? 5.5 : 4.2)) return;
+    // 刚揭晓的那张卡片，至少等那句台词读得完。换时代要收掉卡片再演：大字、光波、新房子都在舞台中间，和卡片挤在一起两边都看不清
+    // 换时代是大事，日志里又已经写了，最多等 5.5 秒
+    if (card && card.age < (next.kind === 'era' ? Math.min(card.line, 5.5) : card.line)) return;
     if (next.kind === 'era') closeCard();
     stageQueue.shift();
     stageHold = next.run();
