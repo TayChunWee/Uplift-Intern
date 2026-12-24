@@ -583,7 +583,7 @@ test('下次的建议：同一类原因合起来比，没有专门建议的占�
 test('好斗类的建议和"信仰·神物"都要带上"过了 70 先压下来再投"：同种子对照里只有这一条真的管用', () => {
   for (const lang of ['en', 'zh', 'ja']) {
     const dict = JSON.parse(read(`locales/${lang}.json`));
-    const keys = Object.keys(dict).filter((k) => k.startsWith('review.next.aggression.high') || k === 'review.next.faith.high.relic');
+    const keys = Object.keys(dict).filter((k) => k.startsWith('review.next.aggression.high') || k.startsWith('review.next.contentment.high') || k === 'review.next.faith.high.relic' || k === 'review.next.faith.high.miracle');
     assert.ok(keys.length >= 6);
     for (const k of keys) assert.match(dict[k], /70/, `${lang} ${k}`);
   }
@@ -611,6 +611,14 @@ test('轮到我们了：只有偏心发生过、又投给了收得最少的村�
   assert.deepEqual([0, 0, 0, 0].map((v) => !!give(g, v)), [false, false, false, false], '一直给同一个');
   assert.equal(!!give(g, 1), true, '补给被冷落的村');
   assert.equal(!!give(g, 0), false);
+});
+
+test('写给人看的整数不跨界：写着 90 就一定在倒计时，写着 89 就一定没有', () => {
+  for (let k = 0; k <= 1000; k++) {
+    const v = k / 10;
+    assert.equal(S.zoneOf(S.shownStat(v)), S.zoneOf(v), String(v));
+    assert.ok(Math.abs(S.shownStat(v) - v) < 1.01 && Number.isInteger(S.shownStat(v)), String(v));
+  }
 });
 
 test('警告按原因说：礼物全给一个村时，好斗变黄的主要原因是别的村眼红；日志里记着领先几件', async () => {

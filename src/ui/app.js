@@ -1155,7 +1155,7 @@ export function mountUI(root, { seed, debug }) {
       wake();
       planet.castMiracle(id, t('stage.miracle', { name: MIRACLE_BY_ID[id].name }), p);
       audio.play('miracle');
-      if (crampedCard()) closeCard();
+      if (card && (crampedCard() || card.age > 2.5)) closeCard(); // 别让上一件礼物的卡片和神迹抢着说话，分不清数值是谁动的
       coachDone('stats');
     } else {
       toast(whyNot('miracle', id), 2600);

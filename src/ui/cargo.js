@@ -130,11 +130,12 @@ function setTile(node, { off, armed = false, cd = 0, can = false, left = 0, poor
   node.querySelector('.cd')?.style.setProperty('--cd', cd.toFixed(2));
 }
 
-/** 倒计时里，能把那条数值往回拉的按钮上挂一个小标："好斗 −8"。都是提示里本来就写着的数字，危急的时候不用一个个去翻 */
-function setAid(node, text) {
+/** 倒计时里，会动到那条数值的按钮都描边、挂一个小标：绿的往回拉，红的帮倒忙（bad）。例如"好斗 −8"。都是提示里本来就写着的数字，危急的时候不用一个个去翻 */
+function setAid(node, text, bad = false) {
   if ((node._aid ?? '') === text) return;
   node._aid = text;
   node.classList.toggle('aided', !!text);
+  node.classList.toggle('worse', !!text && bad);
   let tag = node.querySelector('.aid');
   if (!text) return void tag?.remove();
   if (!tag) node.append((tag = Object.assign(document.createElement('span'), { className: 'aid' })));
@@ -169,15 +170,17 @@ export function refreshCargo(el, s, ui) {
   // 倒计时最紧的那条数值；往哪边拉是救
   const urgent = playing ? Object.keys(s.crisis).sort((a, b) => crisisLeft(s, a) - crisisLeft(s, b))[0] : null;
   const pull = urgent ? (s.crisis[urgent].side === 'high' ? -1 : 1) : 0;
-  const aid = (effects) => ((effects[urgent] ?? 0) * pull > 0 ? `${statLabel(urgent)} ${fmtDelta(effects[urgent])}` : '');
+  const push = (effects) => (urgent ? (effects[urgent] ?? 0) * pull : 0); // 大于 0 = 往回拉
   for (const node of r.miracles) {
     const id = node.dataset.id;
     const left = cooldownLeft(s, `miracle:${id}`);
     setTile(node, { off: !canCastMiracle(s, id), cd: left / CONFIG.miracleCooldown, left, poor: playing && s.energy < MIRACLE_BY_ID[id].cost });
-    setAid(node, urgent ? aid(MIRACLE_BY_ID[id].effects) : '');
+    const fx = MIRACLE_BY_ID[id].effects;
+    setAid(node, push(fx) ? `${statLabel(urgent)} ${fmtDelta(fx[urgent])}` : '', push(fx) < 0);
   }
-  const best = urgent && SAMPLES.filter((k) => aid(k.local)).sort((a, b) => Math.abs(b.local[urgent]) - Math.abs(a.local[urgent]))[0];
-  setAid(r.gather, best ? `${tx(best.short)} · ${aid(best.local)}` : '');
+  // 采集只有在村边、被人看见时才动数值，小标上要写明
+  const best = SAMPLES.filter((k) => push(k.local) > 0).sort((a, b) => push(b.local) - push(a.local))[0];
+  setAid(r.gather, best ? t('aid.gather', { what: best.short, n: fmtDelta(best.local[urgent]) }) : '');
   setTile(r.observe, { off: !playing || s.energy < OBSERVE_COST, armed: armed?.kind === 'observe' });
   setTile(r.gather, { off: !canGather(s), armed: armed?.kind === 'gather' });
   r.more.hidden = hidden === 0;

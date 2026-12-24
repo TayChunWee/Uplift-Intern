@@ -108,7 +108,7 @@ export const FAIL_ENDINGS = [
     name: { en: 'Eternal Picnic', zh: '永恒野餐', ja: '永遠のピクニック' },
     text: {
       en: 'They are perfectly happy. They have stopped inventing things, including tomorrow.',
-      zh: '他们幸福极了。他们不再发明任何东西，包括明天。',
+      zh: '他们幸福极了，什么都懒得发明了，连明天也懒得想。',
       ja: '彼らは完璧に幸せだ。発明するのをやめてしまった。明日も含めて。',
     },
   },

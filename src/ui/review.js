@@ -3,7 +3,7 @@ import { ENDING_BY_ID } from '../../data/endings.js';
 import { ERAS } from '../../data/eras.js';
 import { CONFIG } from '../../data/config.js';
 import { STATS } from '../../data/stats.js';
-import { zoneOf, canRollback, rollbackPoint, generationOf, foundedVillages } from '../state.js';
+import { zoneOf, shownStat, canRollback, rollbackPoint, generationOf, foundedVillages } from '../state.js';
 import { gradeOf, breadthOf } from '../resolve.js';
 import { incidentOf, closestCall } from '../incident.js';
 import { rescueOf, lessonOf } from '../hindsight.js';
@@ -26,8 +26,8 @@ function whyNotS(s) {
   const why = [];
   const sent = s.era >= CONFIG.signalEra;
   if (!sent) why.push(t('review.why.era', { era: tx(ERAS[CONFIG.signalEra].name) }));
-  if (sent && s.stats.aggression >= 70) why.push(t('review.why.aggression', { n: Math.round(s.stats.aggression) }));
-  if (sent && s.stats.faith >= 75) why.push(t('review.why.faith', { n: Math.round(s.stats.faith) }));
+  if (sent && s.stats.aggression >= 70) why.push(t('review.why.aggression', { n: shownStat(s.stats.aggression) }));
+  if (sent && s.stats.faith >= 75) why.push(t('review.why.faith', { n: shownStat(s.stats.faith) }));
   const unsafe = STATS.filter((d) => zoneOf(s.stats[d.id]) !== 'safe').map((d) => tx(d.name));
   if (sent && !why.length && unsafe.length) why.push(t('review.why.unsafe', { stats: unsafe.join(listSep()) }));
   const kinds = breadthOf(s);
@@ -79,6 +79,9 @@ function incidentView(s, r) {
   const band = (cls, a, b) => `<rect class="${cls}" x="0" width="${CURVE_W}" y="${Y(b)}" height="${(curveY(a) - curveY(b)).toFixed(1)}"/>`;
   const bands = r.up > 0 ? band('warn', 80, 90) + band('crisis', 90, 100) : band('warn', 10, 20) + band('crisis', 0, 10);
 
+  // 纵轴只写两个数：黄区、红区从几点开始
+  const ticks = (r.up > 0 ? [80, 90] : [10, 20]).map((v) => `<text class="tick" x="3" y="${(curveY(v) + (r.up > 0 ? -2 : 9)).toFixed(1)}">${v}</text>`).join('');
+
   // 时代：竖着的虚线隔开，写得下名字的才写
   const eras = [{ tick: 0, era: 0 }, ...s.log.filter((e) => e.kind === 'era')];
   const ages = eras
@@ -105,14 +108,21 @@ function incidentView(s, r) {
 
   const title = t('review.incident', { stat: STATS.find((d) => d.id === r.stat).name, n: generationOf({ tick: r.leftAt }) });
   const [endX, endY] = [curveX(s.tick, s.tick), curveY(r.points[r.points.length - 1][1])];
-  const causes = top
-    .map((c) => `<li class="by ${c.kind} ${c.id ?? ''}"><i></i>${esc(causeName(c, r.up))} <b>${r.up > 0 ? '+' : '−'}${Math.max(1, Math.round(c.sum))}</b></li>`)
-    .join('');
+  const amount = (n) => `<b>${n * r.up > 0 ? '+' : '−'}${Math.max(1, Math.round(Math.abs(n)))}</b>`;
+  // 列不下的合成"其他"，往回拉的也写出来：不然几项加起来超过 100，看着像算错了
+  const sum = (list) => list.reduce((n, c) => n + c.sum, 0);
+  const start = r.points.find((p) => p[0] === r.from)[1];
+  const rest = sum(r.causes) - sum(top);
+  const eased = sum(r.causes) - (r.points[r.points.length - 1][1] - start) * r.up;
+  const causes =
+    top.map((c) => `<li class="by ${c.kind} ${c.id ?? ''}"><i></i>${esc(causeName(c, r.up))} ${amount(c.sum)}</li>`).join('') +
+    (rest >= 3 ? `<li class="plain">${esc(t('review.by.rest'))} ${amount(rest)}</li>` : '') +
+    (eased >= 3 ? `<li class="plain">${esc(t('review.by.eased'))} ${amount(-eased)}</li>` : '');
   return `<div class="incident" style="--left:${(r.leftAt / s.tick).toFixed(3)}"><b>${esc(title)}</b>
-      <svg viewBox="0 0 ${CURVE_W} ${CURVE_H + 12}" role="img" aria-label="${esc(title)}">${bands}${ages}
+      <svg viewBox="0 0 ${CURVE_W} ${CURVE_H + 12}" role="img" aria-label="${esc(title)}">${bands}${ticks}${ages}
         ${path('line', r.points.filter((p) => p[0] <= r.leftAt))}${path('line out', r.points.filter((p) => p[0] >= r.leftAt))}${dots}
         <path class="end" d="M${endX - 5} ${endY - 5}l10 10m0 -10l-10 10"/></svg>
-      <ul>${r.from > 0 ? `<li class="since">${esc(t('review.since', { n: generationOf({ tick: r.from }), v: Math.round(r.points.find((p) => p[0] === r.from)[1]) }))}</li>` : ''}${causes}</ul></div>`;
+      <ul>${r.from > 0 ? `<li class="since">${esc(t('review.since', { n: generationOf({ tick: r.from }), v: shownStat(start) }))}</li>` : ''}${causes}</ul></div>`;
 }
 
 // ───── 走完的一局（评估表）─────
@@ -132,7 +142,7 @@ function statsView(s, curve) {
     const line = pts.length > 2
       ? `<svg viewBox="0 0 ${SPARK_W} ${SPARK_H}" aria-hidden="true">${bands}${ages}<path class="line" pathLength="1" d="M${pts.map(([tick, v]) => `${X(tick)} ${Y(v)}`).join('L')}"/><circle cx="${X(s.tick)}" cy="${Y(now)}" r="3"/></svg>`
       : '';
-    return `<span class="${zoneOf(now)}">${esc(tx(def.name))} <b>${Math.round(now)}</b>${line}</span>`;
+    return `<span class="${zoneOf(now)}">${esc(tx(def.name))} <b>${shownStat(now)}</b>${line}</span>`;
   }).join('');
 }
 
@@ -161,7 +171,7 @@ function hindsightView(s, r, brink) {
   let left = '';
   if (json) {
     const then = JSON.parse(json);
-    const at = { n: generationOf(then), v: Math.round(then.stats[stat]) };
+    const at = { n: generationOf(then), v: shownStat(then.stats[stat]) };
     const way = rescueOf(json, stat, side);
     const ico = way ? icon(way.plan[0].kind, way.plan[0].kind === 'miracle' ? way.plan[0].id : 'gather') : '';
     left = way
@@ -292,7 +302,7 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
         t('review.gifts', { n: s.artifacts.length, k: breadthOf(s) }),
         combos && t('review.combosWere', { list: combos }),
         rediscovered && t('review.by.rediscover', { n: rediscovered }),
-        `${t('review.seed')} ${s.seed}`,
+        !s.failed && `${t('review.seed')} ${s.seed}`, // 失败通知里地方紧，种子写在"再去同一颗星球"的悬停说明里（顶栏也有）
       ]
         .filter(Boolean)
         .map((f) => `<span>${esc(f)}</span>`)
@@ -302,7 +312,7 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
       <div class="review-actions">
         ${canRollback(s) ? `<button class="btn primary" data-action="rollback" title="${esc(t('review.rollbackTip'))}">${esc(t('review.rollback', { n: generationOf(JSON.parse(rollbackPoint(s))) }))}</button>` : ''}
         <button class="btn ${canRollback(s) ? '' : 'primary'}" data-action="new-run">${esc(t('review.newRun'))}</button>
-        <button class="btn" data-action="replay-seed">${esc(t('review.replay'))}</button>
+        <button class="btn" data-action="replay-seed" title="${esc(`${t('review.seed')} ${s.seed}`)}">${esc(t('review.replay'))}</button>
         <button class="btn" data-action="close-review">${esc(t('review.close'))}</button>
       </div>
     </div>${villageSheet(s, uncovered)}</div>`;

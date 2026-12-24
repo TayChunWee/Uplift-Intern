@@ -90,6 +90,13 @@ export function zoneOf(v) {
   return 'safe';
 }
 
+/** 给人看的整数：四舍五入，但不跨过黄区、红区的界线。89.6 写成 89：写 90 的话，同样是"90"，有时在倒计时有时没有 */
+export function shownStat(v) {
+  const n = Math.round(v);
+  if (zoneOf(n) === zoneOf(v)) return n;
+  return n > v ? n - 1 : n + 1;
+}
+
 // ───── 时间 ─────
 export const secondsOf = (state) => state.tick / CONFIG.tps;
 export const ticksOf = (seconds) => Math.round(seconds * CONFIG.tps);

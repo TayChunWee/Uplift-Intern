@@ -4,7 +4,7 @@
 import { CONFIG } from '../../data/config.js';
 import { ERAS, MAX_ERA } from '../../data/eras.js';
 import { STATS, ZONES } from '../../data/stats.js';
-import { zoneOf, generationOf, TERM_GENS } from '../state.js';
+import { zoneOf, shownStat, generationOf, TERM_GENS } from '../state.js';
 import { crisisLeft, computeDrift } from '../resolve.js';
 import { FAIL_ENDINGS } from '../../data/endings.js';
 import { MIRACLES } from '../../data/miracles.js';
@@ -256,11 +256,11 @@ export function refreshStats(el, s, preview = null) {
       r.node.classList.add(zone);
       r.node._zone = zone;
     }
-    const shown = String(Math.round(v));
+    const shown = String(shownStat(v));
     if (r.node.getAttribute('aria-valuenow') !== shown) r.node.setAttribute('aria-valuenow', shown);
     const push = preview?.[def.id] ?? 0;
     const to = Math.max(0, Math.min(100, v + push));
-    setText(r.val, push ? `${shown} → ${Math.round(to)}` : shown);
+    setText(r.val, push ? `${shown} → ${shownStat(to)}` : shown);
     const ghost = push ? `${Math.min(v, to).toFixed(1)}|${Math.abs(to - v).toFixed(1)}|${zoneOf(to)}` : '';
     if (r.ghost._k !== ghost) {
       r.ghost._k = ghost;

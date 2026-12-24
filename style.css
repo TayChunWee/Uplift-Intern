@@ -724,7 +724,7 @@ body {
   position: absolute;
   left: 50%;
   bottom: calc(100% + 6px);
-  z-index: 5;
+  z-index: 6; /* 压在 +8 这类小数字上头 */
   width: max-content;
   max-width: 230px;
   padding: 5px 12px;
@@ -1641,6 +1641,18 @@ body.dragging-item * {
 /* 倒计时里能救的那几个按钮。小标骑在上边框上，所以这时不能裁切 */
 .tile.aided {
   overflow: visible;
+  border-color: var(--teal);
+}
+.tile.aided.worse {
+  border-color: var(--red);
+}
+.tile.worse .aid {
+  color: #fff;
+  background: #d64545;
+}
+/* 现在用不了的，小标和边框也跟着淡，但字要看得清 */
+.tile.aided.off {
+  opacity: 0.6;
 }
 .tile.aided .cd {
   border-radius: inherit;
@@ -4396,6 +4408,12 @@ body,
   fill: var(--paper-ink);
   opacity: 0.72;
 }
+.incident .tick {
+  font-size: 9.5px;
+}
+.incident li.plain {
+  padding-left: 9px;
+}
 .incident .warn {
   fill: rgba(224, 150, 40, 0.2);
 }
@@ -5039,6 +5057,9 @@ body,
   .review-card .excuse {
     padding-block: 5px 6px;
     margin-bottom: 7px;
+  }
+  .review-card .excuse span {
+    display: none; /* 矮窗口里省一行：引号已经说明是在说话 */
   }
   .hindsight {
     margin-top: 6px;
