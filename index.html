@@ -79,6 +79,22 @@
   <body>
     <div id="app">
       <div class="boot">
+        <!-- 飞船绕着小星球转（style.css 的 .boot）：两艘叠着走，后面那艘会被星球挡住 -->
+        <div class="boot-scene" aria-hidden="true">
+          <div class="boot-track"><i><b><svg viewBox="0 0 36 21"><path d="M9.5 10.5a8.5 9.5 0 0 1 17 0z" fill="#7cc4ff"/><path d="M12.5 8.5a6 6 0 0 1 4-5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><ellipse cx="18" cy="13.2" rx="17" ry="6.8" fill="#8f79d1"/><ellipse cx="18" cy="11.8" rx="17" ry="5.8" fill="#d9ccff"/><g fill="#ffb347"><circle cx="6" cy="12.3" r="1.5"/><circle cx="14" cy="15" r="1.5"/><circle cx="22" cy="15" r="1.5"/><circle cx="30" cy="12.3" r="1.5"/></g></svg></b></i></div>
+          <svg class="boot-planet" viewBox="-40 -40 80 80">
+            <clipPath id="boot-disc"><circle r="38" /></clipPath>
+            <circle r="38" fill="#5fb8e8" />
+            <g clip-path="url(#boot-disc)">
+              <path d="M-44-22C-26-40-4-36 0-22S-12-2-20 6-46 8-46-8z" fill="#7ccf6a" />
+              <path d="M6 6C20-6 42-4 44 12S24 44 10 38-4 16 6 6z" fill="#7ccf6a" />
+              <path d="M12-30c8-2 16 2 16 8s-12 6-16 2-6-8 0-10z" fill="#8fd97c" />
+              <g fill="#4fae62"><circle cx="-22" cy="-16" r="4.5" /><circle cx="-14" cy="-20" r="3.4" /><circle cx="20" cy="14" r="4.5" /><circle cx="27" cy="19" r="3.4" /></g>
+              <path d="M-60-60H60V60H-60zM-50-10a42 42 0 1 0 84 0 42 42 0 1 0-84 0z" fill="#2b2566" fill-rule="evenodd" opacity="0.22" />
+            </g>
+          </svg>
+          <div class="boot-track near"><i><b><svg viewBox="0 0 36 21"><path d="M9.5 10.5a8.5 9.5 0 0 1 17 0z" fill="#7cc4ff"/><path d="M12.5 8.5a6 6 0 0 1 4-5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><ellipse cx="18" cy="13.2" rx="17" ry="6.8" fill="#8f79d1"/><ellipse cx="18" cy="11.8" rx="17" ry="5.8" fill="#d9ccff"/><g fill="#ffb347"><circle cx="6" cy="12.3" r="1.5"/><circle cx="14" cy="15" r="1.5"/><circle cx="22" cy="15" r="1.5"/><circle cx="30" cy="12.3" r="1.5"/></g></svg></b></i></div>
+        </div>
         <p>Entering orbit… · 正在进入轨道… · 軌道に進入中…</p>
       </div>
     </div>
@@ -86,6 +102,15 @@
     <!-- 这段不放在模块里：某个模块文件没下载到时，模块里的代码一行都不会执行，只能靠它告诉玩家 -->
     <script>
       (function () {
+        // 加载时就用玩家的语言，也照他选的动态效果来（和 src/i18n.js、src/ui/motion.js 是同一套判断）
+        function saved(key) { try { return localStorage.getItem('upliftIntern.' + key); } catch (e) { return null; } }
+        var LINE = { en: 'Entering orbit…', zh: '正在进入轨道…', ja: '軌道に進入中…' };
+        var lang = saved('lang');
+        if (!LINE[lang]) lang = (navigator.language || '').toLowerCase().slice(0, 2);
+        document.querySelector('.boot p').textContent = LINE[lang] || LINE.en;
+        var motion = saved('motion');
+        if (motion ? motion === 'less' : window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('calm');
+
         function fail() {
           var boot = document.querySelector('#app .boot');
           if (!boot || boot.getAttribute('data-failed')) return;
