@@ -1171,15 +1171,17 @@ export function buildArtifact(b, art) {
 }
 
 // ───── 飞船 ─────
+// 镜头几乎总在它正上方：从上面看要认得出是飞碟，不能只是白圈里一个蓝点（像只眼睛）。
+// 所以盘面分成深浅几圈，灯放在盘面上
 export function buildShip(b, t) {
-  b.lathe([[0, -0.5], [2.2, -0.2], [5.6, 0.9], [5.7, 1.2], [3.0, 2.0], [1.6, 2.2]], 14,
-    [KX.lavD, KX.lavD, KX.lav, K.white, K.white, K.white], true);
-  b.at(0, 2, 0, () => b.egg(2.3, 2.1, 2.3, K.skyBlue, 1));
-  b.at(-0.7, 3.1, 1.3, () => b.egg(0.5, 0.35, 0.2, K.white, 0, true));
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TAU;
+  b.lathe([[0, -0.5], [2.2, -0.2], [5.6, 0.7], [6.0, 1.05], [5.5, 1.35], [3.9, 1.6], [3.6, 1.9], [2.4, 2.2]], 18,
+    [KX.lavD, KX.lavD, KX.lavD, KX.lavD, KX.lav, KX.lavD, K.white, K.white], true);
+  b.at(0, 2, 0, () => b.egg(2.0, 2.1, 2.0, K.skyBlue, 1));
+  b.at(-0.8, 3.3, 1.1, () => b.egg(0.55, 0.4, 0.3, K.white, 0, true));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
     const on = Math.sin(t * 5 + i * 2.1) > 0;
-    b.at(Math.cos(a) * 4.7, 0.75, Math.sin(a) * 4.7, () => b.egg(0.42, 0.34, 0.42, on ? K.gold : K.coral, 0, true));
+    b.at(Math.cos(a) * 4.7, 1.5, Math.sin(a) * 4.7, () => b.egg(0.62, 0.36, 0.62, on ? K.gold : K.coral, 0, true));
   }
 }
 

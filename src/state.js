@@ -95,6 +95,8 @@ export const secondsOf = (state) => state.tick / CONFIG.tps;
 export const ticksOf = (seconds) => Math.round(seconds * CONFIG.tps);
 /** 现在是第几代人（从 1 开始） */
 export const generationOf = (state) => 1 + Math.floor(secondsOf(state) / CONFIG.genSeconds);
+/** 议会的耐心有多少代人那么长：到这时还没发出信号，就按当时的进度结算 */
+export const TERM_GENS = Math.round((CONFIG.termCycles * CONFIG.cycle) / CONFIG.genSeconds);
 export const generationsBetween = (fromTick, toTick) => Math.max(1, Math.round((toTick - fromTick) / CONFIG.tps / CONFIG.genSeconds));
 
 export function pushLog(state, entry) {
@@ -273,15 +275,22 @@ export function saveCheckpoint(state) {
 export const canRollback = (state) => state.failed && !state.rollbackUsed && state.checkpoints.length > 0;
 
 /**
- * 特批回退：全局只能用一次。从最新那份之外的存档里，挑最近一份“没有任何数值在危机区”的回去；
+ * 特批回退会回到哪一份存档：从最新那份之外的里面，挑最近一份“没有任何数值在危机区”的；
  * 危机要停满一个周期多才会失败，紧挨着的那份常常已经在危机里。实在没有就回最早那份。
+ */
+export function rollbackPoint(state) {
+  const older = state.checkpoints.length > 1 ? state.checkpoints.slice(0, -1) : state.checkpoints;
+  const calm = (json) => Object.keys(JSON.parse(json).crisis).length === 0;
+  return [...older].reverse().find(calm) ?? older[0];
+}
+
+/**
+ * 特批回退：全局只能用一次。回到哪里见 rollbackPoint。
  * 随机序列会被打乱，所以同样的操作不一定得到同样的结果。
  */
 export function rollback(state) {
   if (!canRollback(state)) return false;
-  const older = state.checkpoints.length > 1 ? state.checkpoints.slice(0, -1) : state.checkpoints;
-  const calm = (json) => Object.keys(JSON.parse(json).crisis).length === 0;
-  const text = [...older].reverse().find(calm) ?? older[0];
+  const text = rollbackPoint(state);
   const saved = JSON.parse(text);
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, saved);

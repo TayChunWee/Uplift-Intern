@@ -4,7 +4,7 @@
 import { CONFIG } from '../../data/config.js';
 import { ERAS, MAX_ERA } from '../../data/eras.js';
 import { STATS, ZONES } from '../../data/stats.js';
-import { zoneOf, generationOf } from '../state.js';
+import { zoneOf, generationOf, TERM_GENS } from '../state.js';
 import { crisisLeft, computeDrift } from '../resolve.js';
 import { FAIL_ENDINGS } from '../../data/endings.js';
 import { MIRACLES } from '../../data/miracles.js';
@@ -76,7 +76,8 @@ export function refreshTopbar(el, s, ui) {
   const r = el._refs;
   if (!r) return;
   setText(r.era, tx(ERAS[ui.eraHeld ?? s.era].name)); // 换时代的演出还在排队时，先不换名字
-  setText(r.gen, s.phase === 'play' ? t('hud.gen', { n: generationOf(s) }) : t('hud.review'));
+  setText(r.gen, s.phase === 'play' ? t('hud.gen', { n: Math.min(TERM_GENS, generationOf(s)), max: TERM_GENS }) : t('hud.review'));
+  if (r.gen._tip !== s.phase) r.gen.title = (r.gen._tip = s.phase) === 'play' ? t('hud.genTip', { max: TERM_GENS }) : '';
   // 一局结束后这里变成按钮：再打开评估表
   if (r.gen.disabled !== (s.phase === 'play')) r.gen.disabled = s.phase === 'play';
   fillPips(r.pips, s.energy);

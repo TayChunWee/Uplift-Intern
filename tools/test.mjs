@@ -531,7 +531,6 @@ test('事故曲线：列出的原因加起来等于真的涨了多少；回退�
     assert.equal(r.stat, end.stat, why);
     assert.ok(r.causes.length && r.causes.every((c) => c.sum > 0), why);
     assert.ok(r.leftAt >= r.from && r.leftAt < s.tick, `${why}：先爬后离开安全区`);
-    assert.ok(r.late.length && r.late.every((c) => c.sum > 0) && r.late.reduce((x, c) => x + c.sum, 0) <= r.causes.reduce((x, c) => x + c.sum, 0) + 1e-6 + 1, `${why}：离开安全区之后的原因只会是全部原因的一部分`);
     // 离开安全区之后，曲线真的再没回去过
     for (const [tick, v] of r.points) if (tick > r.leftAt) assert.ok(r.up > 0 ? v > ZONES.safeMax : v < ZONES.safeMin, `${why} 第 ${tick} 步又回到了安全区`);
     // 往坏处推的减去往回拉的，等于这一路的净变化
@@ -588,6 +587,12 @@ test('好斗类的建议和"信仰·神物"都要带上"过了 70 先压下来�
     assert.ok(keys.length >= 6);
     for (const k of keys) assert.match(dict[k], /70/, `${lang} ${k}`);
   }
+});
+
+test('倒计时里总有按钮能救：每条数值、每一头，都至少有一种神迹或采集能往回拉（上司会叫人去看按钮上的小标）', async () => {
+  const { SAMPLES } = await import('../data/samples.js');
+  const all = [...MIRACLES.map((m) => m.effects), ...SAMPLES.map((k) => k.local)];
+  for (const stat of ['contentment', 'faith', 'aggression']) for (const sign of [1, -1]) assert.ok(all.some((e) => (e[stat] ?? 0) * sign > 0), `${stat} ${sign}`);
 });
 
 test('警告按原因说：礼物全给一个村时，好斗变黄的主要原因是别的村眼红；日志里记着领先几件', async () => {
@@ -730,11 +735,18 @@ test('为什么被这么看：原因对得上当时的局面，而且不碰随�
   assert.equal(whyRead(s, ITEM_BY_ID.rope, 'toy', at)[0], 'harvest');
   assert.equal(JSON.stringify(s.rng), rng);
   // 真打几局：每件礼物的日志都带着原因，只会出现认识的那几种
-  const known = new Set(['ahead', 'looks', 'aggression', 'faith', 'contentment', 'harvest', 'eclipse', 'village', 'ready', 'old', 'luck']);
+  const known = new Set(['ahead', 'still', 'looks', 'aggression', 'faith', 'contentment', 'harvest', 'eclipse', 'village', 'ready', 'old', 'luck']);
   for (let i = 0; i < 6; i++) {
     const g = S.createGame(`why${i}`);
     autoPlayToEnd(g, makeStrategyRng(g), i % 2 ? 'random' : 'careful');
     for (const e of g.log) if (e.kind === 'item') assert.ok(Array.isArray(e.why) && e.why.every((w) => known.has(w)), JSON.stringify(e.why));
+    // 说"没见过这么早的东西"和"已经有一件了"不能弄反
+    const had = new Set();
+    for (const e of g.log) if (e.kind === 'item') {
+      const key = `${e.village}/${e.itemId}`;
+      if (e.why[0] === 'ahead' || e.why[0] === 'still') assert.equal(e.why[0] === 'still', had.has(key), `why${i} ${key}`);
+      had.add(key);
+    }
   }
 });
 
@@ -754,7 +766,7 @@ test('当时还来得及：报出来的救法照着做一遍，倒计时真的�
     failed++;
     const { stat, side } = ENDING_BY_ID[s.ending];
     assert.ok(brink[stat], `${s.seed}：没记下进红区的那一刻`);
-    assert.ok(LESSON_KEYS.includes(lessonOf(s.ending, incidentOf(s, curve).late)));
+    assert.ok(LESSON_KEYS.includes(lessonOf(s.ending, incidentOf(s, curve).causes)));
     const way = rescueOf(brink[stat], stat, side);
     if (!way) continue;
     saved++;

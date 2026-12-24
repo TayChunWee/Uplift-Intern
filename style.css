@@ -627,6 +627,10 @@ body {
   color: var(--sun);
 }
 
+/* 倒计时里，变化的小数字让到框外头，别压住还剩几秒 */
+.stat.crisis .stat-pop {
+  bottom: 24px;
+}
 .stat.crisis .stat-val {
   color: var(--red);
 }
@@ -2305,7 +2309,7 @@ body.dragging-item * {
   transition: top 0.25s ease;
 }
 #app.carding .year-label {
-  top: 41%;
+  top: min(41%, calc(var(--card-top, 999px) - 62px));
 }
 .entry-text.quote small {
   display: block;
@@ -2880,6 +2884,28 @@ body.dragging-item * {
 .pb-text b {
   font-size: 12px;
   color: var(--sun);
+}
+
+/* 这句话说的是哪条数值 */
+.ph-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--space-1);
+  background: var(--sun);
+}
+.pb-text .ph-tag {
+  margin-left: 6px;
+}
+.ph-msg .ph-tag {
+  margin-bottom: 3px;
+}
+.phone-bar.alert .ph-tag {
+  background: var(--red);
 }
 
 /* 最新一条消息：平时最多两行，刚到的那条把话说完 */

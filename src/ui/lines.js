@@ -1,6 +1,6 @@
 // 台词挑选：同一件东西在不同时代、第几次被认成同一种时说不同的话。只读游戏状态，不影响结算。
 import { COMBO_BY_ID } from '../../data/combos.js';
-import { INTERPS } from '../../data/interpretations.js';
+import { INTERPS, STAT_WEIGHT_MODS } from '../../data/interpretations.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { MIRACLE_BY_ID } from '../../data/miracles.js';
 import { SAMPLE_BY_ID } from '../../data/samples.js';
@@ -33,7 +33,9 @@ export function whyLine(s, e) {
   const [first, second] = e.why ?? [];
   const known = isVillageRevealed(s, e.village);
   const id = first === 'village' && !known ? 'unsure' : first ?? second ?? 'chance';
-  return t('report.why', { text: t(`why.${id}`, { village: s.villages[e.village]?.name }) });
+  // 太超前：把物品格子上的 T 和他们的时代对着说；风气：说出是哪条数值过了多少
+  const n = (STAT_WEIGHT_MODS.find((m) => m.stat === id)?.min ?? 1) - 1;
+  return t('report.why', { text: t(`why.${id}`, { village: s.villages[e.village]?.name, tier: ITEM_BY_ID[e.itemId]?.tier, era: e.era, n }) });
 }
 
 /** e：kind 为 'miracle' 的日志条目 */

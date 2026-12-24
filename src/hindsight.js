@@ -74,7 +74,7 @@ const LESSONS = {
   'contentment.low': { 'item/weapon': 'weapon', envy: 'envy', 'gather/flora': 'flora', miracle: 'miracle' },
 };
 
-/** 下次该注意什么：最主要的那个原因对应哪句建议。causes 是 incidentOf 给的 late（离开安全区之后的原因），从大到小。返回 locales 里 review.next. 后面的部分 */
+/** 下次该注意什么：最主要的那个原因对应哪句建议。causes 就是报告里列给玩家看的那几条（incidentOf 给的），这样建议和列出来的原因总对得上。返回 locales 里 review.next. 后面的部分 */
 export function lessonOf(endingId, causes) {
   const end = ENDING_BY_ID[endingId];
   const where = `${end.stat}.${end.side}`;

@@ -82,7 +82,6 @@ export function pushedBy(s, history, stat, side, until = s.tick) {
  * up：1 = 冲过头，-1 = 掉到底；points：[第几步, 数值]；leftAt：从哪一步起离开安全区就没再回来；
  * from：从哪一步开始算原因（最后一次还在中间那会儿，0 = 从开局算起）；
  * causes：把它往坏的方向推的原因，从大到小，{ kind, id, n 次, sum 一共推了多少 }，kind 是 'drift' 的那条是没人管时自己变的；
- * late：只算离开安全区之后的原因，也就是让它没能回来的那些（"下次"的建议看这个）；
  * marks：每一次推的那一下在曲线上的位置 [第几步, 原因]。
  */
 export function incidentOf(s, history) {
@@ -94,7 +93,7 @@ export function incidentOf(s, history) {
   const from = lastBefore(50);
   const marks = [];
   const causes = causesFrom(from, marks);
-  return { stat: end.stat, up, points, from: points[from][0], leftAt: points[left][0], causes, late: causesFrom(left), marks };
+  return { stat: end.stat, up, points, from: points[from][0], leftAt: points[left][0], causes, marks };
 }
 
 /**

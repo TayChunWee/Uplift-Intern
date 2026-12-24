@@ -3,7 +3,7 @@ import { ENDING_BY_ID } from '../../data/endings.js';
 import { ERAS } from '../../data/eras.js';
 import { CONFIG } from '../../data/config.js';
 import { STATS } from '../../data/stats.js';
-import { zoneOf, canRollback, generationOf, foundedVillages } from '../state.js';
+import { zoneOf, canRollback, rollbackPoint, generationOf, foundedVillages } from '../state.js';
 import { gradeOf, breadthOf } from '../resolve.js';
 import { incidentOf, closestCall } from '../incident.js';
 import { rescueOf, lessonOf } from '../hindsight.js';
@@ -112,7 +112,7 @@ function incidentView(s, r) {
       <svg viewBox="0 0 ${CURVE_W} ${CURVE_H + 12}" role="img" aria-label="${esc(title)}">${bands}${ages}
         ${path('line', r.points.filter((p) => p[0] <= r.leftAt))}${path('line out', r.points.filter((p) => p[0] >= r.leftAt))}${dots}
         <path class="end" d="M${endX - 5} ${endY - 5}l10 10m0 -10l-10 10"/></svg>
-      <ul>${r.from > 0 ? `<li class="since">${esc(t('review.since', { n: generationOf({ tick: r.from }) }))}</li>` : ''}${causes}</ul></div>`;
+      <ul>${r.from > 0 ? `<li class="since">${esc(t('review.since', { n: generationOf({ tick: r.from }), v: Math.round(r.points.find((p) => p[0] === r.from)[1]) }))}</li>` : ''}${causes}</ul></div>`;
 }
 
 // ───── 走完的一局（评估表）─────
@@ -160,15 +160,17 @@ function hindsightView(s, r, brink) {
   const json = brink?.[stat];
   let left = '';
   if (json) {
+    const then = JSON.parse(json);
+    const at = { n: generationOf(then), v: Math.round(then.stats[stat]) };
     const way = rescueOf(json, stat, side);
     const ico = way ? icon(way.plan[0].kind, way.plan[0].kind === 'miracle' ? way.plan[0].id : 'gather') : '';
     left = way
       ? `<div class="rescue"><span class="hs-ico">${ico}</span><div><b>${esc(t('review.rescue.title'))}</b><p>${esc(
-          t(way.after <= 2 ? 'review.rescue.now' : 'review.rescue.text', { plan: way.plan.map(stepName).join(t('review.rescue.then')), s: way.after })
+          t(way.after <= 2 ? 'review.rescue.now' : 'review.rescue.text', { ...at, plan: way.plan.map(stepName).join(t('review.rescue.then')), s: way.after })
         )}</p></div></div>`
       : `<div><div><b>${esc(t('review.rescue.lateTitle'))}</b><p>${esc(t('review.rescue.late'))}</p></div></div>`;
   }
-  return `<div class="hindsight">${left}<div><div><b>${esc(t('review.next'))}</b><p>${esc(t(`review.next.${lessonOf(s.ending, r.late)}`))}</p></div></div></div>`;
+  return `<div class="hindsight">${left}<div><div><b>${esc(t('review.next'))}</b><p>${esc(t(`review.next.${lessonOf(s.ending, r.causes)}`))}</p></div></div></div>`;
 }
 
 /** 和上一局比：走得更远、差不多、还是更早停下。没有上一局就是空的 */
@@ -298,7 +300,7 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
       ${versus(s, last)}
       ${s.rollbackUsed ? `<p class="review-note">${esc(t('review.rollbackUsed'))}</p>` : ''}
       <div class="review-actions">
-        ${canRollback(s) ? `<button class="btn primary" data-action="rollback" title="${esc(t('review.rollbackTip'))}">${esc(t('review.rollback'))}</button>` : ''}
+        ${canRollback(s) ? `<button class="btn primary" data-action="rollback" title="${esc(t('review.rollbackTip'))}">${esc(t('review.rollback', { n: generationOf(JSON.parse(rollbackPoint(s))) }))}</button>` : ''}
         <button class="btn ${canRollback(s) ? '' : 'primary'}" data-action="new-run">${esc(t('review.newRun'))}</button>
         <button class="btn" data-action="replay-seed">${esc(t('review.replay'))}</button>
         <button class="btn" data-action="close-review">${esc(t('review.close'))}</button>

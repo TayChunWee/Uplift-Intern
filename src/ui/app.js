@@ -276,13 +276,15 @@ export function mountUI(root, { seed, debug }) {
   const phoneTyping = () => phone.queue.length > 0 && !ui.menu && arriving <= 0;
 
   function drawPhoneBar() {
+    const last = phone.parts[phone.parts.length - 1];
+    // 倒计时里只有说这条数值的话才先让人看几秒，别的话（比如信仰变黄）留在手机里，通知条一直是倒计时
+    const now = last?.about === phone.stat && performance.now() - phone.at < (last.key === 'phone.help' ? 10000 : 4500);
     renderPhoneBar(els.phonebar, {
-      last: phone.parts[phone.parts.length - 1],
+      last,
       unread: phone.unread,
       typing: phoneTyping(),
       alert: phone.alert,
-      // 刚收到的话先让人看几秒，再换成倒计时（数值条上一直有倒计时）
-      alertText: phone.alert && performance.now() - phone.at > (phone.parts.at(-1)?.key === 'phone.help' ? 10000 : 4500) ? t('phone.alert', { stat: statLabel(phone.stat), s: phone.secs }) : '',
+      alertText: phone.alert && !now ? t('phone.alert', { stat: statLabel(phone.stat), s: phone.secs }) : '',
       open: phone.open,
     });
   }
@@ -335,7 +337,16 @@ export function mountUI(root, { seed, debug }) {
     phone.queue.push(...parts);
   }
 
-  const phoneEnqueue = (e) => phoneQueue(phoneParts(e));
+  /** 危机不排队：前面还没说完的闲话一次放进手机里，马上说这一条 */
+  function phoneEnqueue(e) {
+    const parts = phoneParts(e);
+    if (e.kind === 'crisis' && parts.length) {
+      phone.parts.push(...phone.queue);
+      if (!phone.open) phone.unread += phone.queue.length;
+      phone.queue = [];
+    }
+    phoneQueue(parts);
+  }
 
   /** 每帧：到时间了就让下一条消息出现。主页面开着、入场动画还没完的时候先不发 */
   function phoneTick(dt) {
@@ -662,7 +673,7 @@ export function mountUI(root, { seed, debug }) {
   /** 这一局是怎么出的事、该注意什么：下一局（或回退之后）同一条数值再变黄时，上司会提起 */
   function lessonLearned(from) {
     const r = state.failed && incidentOf(state, ui.curve);
-    return r ? { stat: r.stat, side: r.up > 0 ? 'high' : 'low', lesson: lessonOf(state.ending, r.late), from } : null;
+    return r ? { stat: r.stat, side: r.up > 0 ? 'high' : 'low', lesson: lessonOf(state.ending, r.causes), from } : null;
   }
 
   function newGame(newSeed) {
@@ -833,6 +844,7 @@ export function mountUI(root, { seed, debug }) {
     if (others) body.querySelector('.others b').textContent = others.text;
     els.quote.className = `quote-pop ${kind} on`;
     root.classList.add('carding'); // 引导的气泡先让开
+    root.style.setProperty('--card-top', `${els.quote.offsetTop}px`); // 时代的大字停在卡片上头，卡片多高都不压住
     card = { left: secs, age: 0 };
   }
 
@@ -906,6 +918,9 @@ export function mountUI(root, { seed, debug }) {
     if (cards.length > 3) stageQueue.splice(stageQueue.indexOf(cards[0]), 1);
   }
 
+  /** 窄窗口里卡片很高，上头放不下大字：要先收掉卡片，再演大字 */
+  const crampedCard = () => !!card && els.quote.offsetTop < 170;
+
   function stageTick(dt) {
     // 暂停时舞台也停住，正好慢慢看（一局结束之后没有暂停这回事）
     if (ui.menu || arriving > 0 || (state.phase === 'play' && ui.speed === 0)) return;
@@ -919,7 +934,9 @@ export function mountUI(root, { seed, debug }) {
     if (!next || stageHold > 0) return;
     if (state.phase !== 'play') return;
     // 刚揭晓的那张卡片先让人看完
-    if (card && card.age < (next.kind === 'era' ? 2.4 : 4.2)) return;
+    const cramped = next.kind === 'era' && crampedCard();
+    if (card && card.age < (next.kind === 'era' && !cramped ? 2.4 : 4.2)) return;
+    if (cramped) closeCard();
     stageQueue.shift();
     stageHold = next.run();
   }
@@ -1133,6 +1150,7 @@ export function mountUI(root, { seed, debug }) {
       wake();
       planet.castMiracle(id, t('stage.miracle', { name: MIRACLE_BY_ID[id].name }), p);
       audio.play('miracle');
+      if (crampedCard()) closeCard();
       coachDone('stats');
     } else {
       toast(whyNot('miracle', id), 2600);

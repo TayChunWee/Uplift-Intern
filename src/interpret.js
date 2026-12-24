@@ -44,7 +44,7 @@ export function rollInterpretation(state, item, village) {
 
 /**
  * 事后解释：这一次为什么被认成了 interp。把各个因素挨个拿掉，看这种看法的机会掉多少，掉得最多的就是主因。
- * 返回最多两条，从大到小：'ahead' 太超前 / 'looks' 东西本来就像 / 'aggression' 'faith' 'contentment' 当时的风气 /
+ * 返回最多两条，从大到小：'ahead' 太超前 / 'still' 太超前，而且以前就收过一件 / 'looks' 东西本来就像 / 'aggression' 'faith' 'contentment' 当时的风气 /
  * 'harvest' 'eclipse' 神迹刚过 / 'village' 这个村的脾气 / 'ready' 正好用得上 / 'old' 早就有了，帮不上多少 / 'luck' 超前很多却看懂了。
  * 没有哪条说得上是原因（碰巧）就返回空数组。要在数值变化之前调。只读，不掷随机数，不影响结果。
  */
@@ -70,6 +70,7 @@ export function whyRead(state, item, interp, village) {
   // 被当成工具是"看懂了"：没有特别大的助力时，要么正好到了用得上的时候，要么是运气好
   const enough = interp === 'tool' ? 1.3 : 1.15;
   const out = found.filter(([, lift]) => lift >= enough).sort((a, b) => b[1] - a[1]).map(([why]) => why);
+  if (out[0] === 'ahead' && state.artifacts.some((a) => a.itemId === item.id && a.village === village)) out[0] = 'still';
   if (interp === 'tool') out.push(gap >= 3 ? 'luck' : obsoleteMult(state, item) < 1 ? 'old' : 'ready');
   return out.slice(0, 2);
 }
