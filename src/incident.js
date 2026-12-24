@@ -34,36 +34,25 @@ function causeOf(e) {
   return { kind: e.kind, id: null }; // combo / envy / rediscover
 }
 
-/**
- * 失败的这一局出了什么事。没有失败（或不是数值出的事）返回 null。
- * up：1 = 冲过头，-1 = 掉到底；points：[第几步, 数值]；leftAt：从哪一步起离开安全区就没再回来；
- * causes：把它往坏的方向推的原因，从大到小，{ kind, id, n 次, sum 一共推了多少 }，kind 是 'drift' 的那条是没人管时自己变的；
- * late：只算离开安全区之后的原因，也就是让它没能回来的那些（"下次"的建议看这个）；
- * marks：每一次推的那一下在曲线上的位置 [第几步, 原因]。
- */
-export function incidentOf(s, history) {
-  const end = ENDING_BY_ID[s.ending];
-  if (!s.failed || !end?.stat || history.length < 2) return null;
-  const up = end.side === 'high' ? 1 : -1;
-  const at = 1 + STATS.findIndex((d) => d.id === end.stat);
-  const points = history.filter((h) => h[0] < s.tick).map((h) => [h[0], h[at]]);
-  points.push([s.tick, s.stats[end.stat]]);
+/** 一条数值到第 until 步为止的走势，和从其中某个点往后各种原因推了多少。up：1 = 往高里看，-1 = 往低里看 */
+function trace(s, history, stat, up, until = s.tick) {
+  const at = 1 + STATS.findIndex((d) => d.id === stat);
+  const points = history.filter((h) => h[0] < until).map((h) => [h[0], h[at]]);
+  points.push([until, until < s.tick ? (history.find((h) => h[0] >= until)?.[at] ?? s.stats[stat]) : s.stats[stat]]);
 
+  /** 最后一次还没越过 edge 是第几个点 */
   const lastBefore = (edge) => {
     let i = points.length - 1;
     while (i > 0 && (points[i][1] - edge) * up > 0) i--;
     return i;
   };
-  const left = lastBefore(up > 0 ? ZONES.safeMax : ZONES.safeMin);
-  const from = lastBefore(50); // 这一路是从哪儿开始爬的：最后一次还在中间那会儿
-
-  /** 从第 i 个点往后，各种原因一共推了多少，从大到小 */
-  function causesFrom(i, marks) {
+  /** 从第 i 个点往后，各种原因一共推了多少，从大到小；marks 里记下每一下推在哪一步 */
+  const causesFrom = (i, marks) => {
     const found = new Map();
     let counted = 0;
     for (const e of s.log) {
-      const d = e.deltas?.[end.stat];
-      if (!d || e.tick <= points[i][0]) continue;
+      const d = e.deltas?.[stat];
+      if (!d || e.tick <= points[i][0] || e.tick > until) continue;
       counted += d;
       if (d * up <= 0) continue;
       const c = causeOf(e);
@@ -78,7 +67,31 @@ export function incidentOf(s, history) {
     const causes = [...found.values()];
     if (drift >= 1) causes.push({ kind: 'drift', id: null, n: 0, sum: drift });
     return causes.sort((a, b) => b.sum - a.sum);
-  }
+  };
+  return { points, lastBefore, causesFrom };
+}
+
+/** 到第 until 步为止，这条数值从上次在中间算起是被什么推过去的，从大到小。上司警告时用它挑说法 */
+export function pushedBy(s, history, stat, side, until = s.tick) {
+  const { lastBefore, causesFrom } = trace(s, history, stat, side === 'high' ? 1 : -1, until);
+  return causesFrom(lastBefore(50));
+}
+
+/**
+ * 失败的这一局出了什么事。没有失败（或不是数值出的事）返回 null。
+ * up：1 = 冲过头，-1 = 掉到底；points：[第几步, 数值]；leftAt：从哪一步起离开安全区就没再回来；
+ * from：从哪一步开始算原因（最后一次还在中间那会儿，0 = 从开局算起）；
+ * causes：把它往坏的方向推的原因，从大到小，{ kind, id, n 次, sum 一共推了多少 }，kind 是 'drift' 的那条是没人管时自己变的；
+ * late：只算离开安全区之后的原因，也就是让它没能回来的那些（"下次"的建议看这个）；
+ * marks：每一次推的那一下在曲线上的位置 [第几步, 原因]。
+ */
+export function incidentOf(s, history) {
+  const end = ENDING_BY_ID[s.ending];
+  if (!s.failed || !end?.stat || history.length < 2) return null;
+  const up = end.side === 'high' ? 1 : -1;
+  const { points, lastBefore, causesFrom } = trace(s, history, end.stat, up);
+  const left = lastBefore(up > 0 ? ZONES.safeMax : ZONES.safeMin);
+  const from = lastBefore(50);
   const marks = [];
   const causes = causesFrom(from, marks);
   return { stat: end.stat, up, points, from: points[from][0], leftAt: points[left][0], causes, late: causesFrom(left), marks };

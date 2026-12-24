@@ -90,6 +90,16 @@ export function refreshTopbar(el, s, ui) {
 /** 这条数值高到多少以后，礼物会更容易被当成哪一种（规则见 interpret.js）。这条线比黄区早，不画出来玩家看不见 */
 const TILT = Object.fromEntries(STAT_WEIGHT_MODS.map((m) => [m.stat, m]));
 
+/** 刚越过那条线：在数值条上方弹一句话，把名字旁那个小标是什么意思说出来 */
+function sayTilt(node, stat) {
+  node._tiltAt = performance.now();
+  const pop = document.createElement('span');
+  pop.className = `tilt-pop ${TILT[stat].interp}`;
+  pop.textContent = t('stat.tilt', { n: TILT[stat].min - 1, as: INTERPS[TILT[stat].interp].name });
+  node.append(pop);
+  setTimeout(() => pop.remove(), 6000);
+}
+
 /** 哪些事能把这条数值往一个方向推，从最有力的排起。都是效果确定的事：神迹和在村边采集 */
 function helpers(stat, sign) {
   return [
@@ -231,7 +241,9 @@ export function refreshStats(el, s, preview = null) {
     if (r.node._tilted !== tilted) {
       r.node._tilted = tilted;
       r.node.classList.toggle('tilted', tilted);
+      if (tilted && r.node._seen && performance.now() - (r.node._tiltAt ?? -1e9) > 45000) sayTilt(r.node, def.id);
     }
+    r.node._seen = true; // 刚搭好界面（换语言、回退）时本来就在线上，不算"刚刚越过"
     const side = v >= 50 ? 'down' : 'up';
     if (r.help && r.help._k !== side) {
       r.help._k = side;
@@ -262,6 +274,7 @@ export function refreshStats(el, s, preview = null) {
     }
     const cl = s.phase === 'play' ? crisisLeft(s, def.id) : null;
     setText(r.alarm, cl == null ? '' : t('stat.crisis', { s: Math.ceil(cl) }));
+    if (cl != null) r.alarm.dataset.short = t('cd.left', { s: Math.ceil(cl) }); // 窄窗口里只写秒数
   }
   el._era.forEach((node, i) => {
     const fill = i < s.era ? 1 : i === s.era ? Math.min(1, s.tech / CONFIG.techPerEra) : 0;

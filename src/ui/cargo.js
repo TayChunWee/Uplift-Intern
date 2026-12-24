@@ -10,9 +10,10 @@ import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { SAMPLES, SAMPLE_BY_ID } from '../../data/samples.js';
 import { REDISCOVERY } from '../../data/combos.js';
 import { canDropItem, canCastMiracle, canUnlock, isUnlocked, recipeOf, cooldownLeft, canGather } from '../state.js';
+import { crisisLeft } from '../resolve.js';
 import { interpretProbabilities, obsoleteMult } from '../interpret.js';
 import { t, tx } from '../i18n.js';
-import { esc, deltaChips, deltaText } from './dom.js';
+import { esc, deltaChips, deltaText, fmtDelta, statLabel } from './dom.js';
 import { setText, fillPips } from './hud.js';
 import { icon } from './icons.js';
 
@@ -112,8 +113,10 @@ export function renderCargo(el, s, ui) {
   });
 }
 
-function setTile(node, { off, armed = false, cd = 0, can = false }) {
-  const key = `${off ? 1 : 0}${armed ? 1 : 0}${can ? 1 : 0}${cd.toFixed(2)}`;
+/** left：冷却还剩几秒（写在能量点的位置上）；poor：不在冷却，只是能量不够 */
+function setTile(node, { off, armed = false, cd = 0, can = false, left = 0, poor = false }) {
+  const secs = Math.ceil(left);
+  const key = `${off ? 1 : 0}${armed ? 1 : 0}${can ? 1 : 0}${poor ? 1 : 0}${secs}|${cd.toFixed(2)}`;
   if (node._k === key) return;
   node._k = key;
   node.classList.toggle('off', off);
@@ -121,7 +124,21 @@ function setTile(node, { off, armed = false, cd = 0, can = false }) {
   node.classList.toggle('can', can);
   node.setAttribute('aria-disabled', off ? 'true' : 'false');
   node.setAttribute('aria-pressed', armed ? 'true' : 'false');
+  node.classList.toggle('poor', poor);
+  node.classList.toggle('cooling', secs > 0);
+  if (secs > 0) node.dataset.left = t('cd.left', { s: secs });
   node.querySelector('.cd')?.style.setProperty('--cd', cd.toFixed(2));
+}
+
+/** 倒计时里，能把那条数值往回拉的按钮上挂一个小标："好斗 −8"。都是提示里本来就写着的数字，危急的时候不用一个个去翻 */
+function setAid(node, text) {
+  if ((node._aid ?? '') === text) return;
+  node._aid = text;
+  node.classList.toggle('aided', !!text);
+  let tag = node.querySelector('.aid');
+  if (!text) return void tag?.remove();
+  if (!tag) node.append((tag = Object.assign(document.createElement('span'), { className: 'aid' })));
+  tag.textContent = text;
 }
 
 export function refreshCargo(el, s, ui) {
@@ -145,12 +162,22 @@ export function refreshCargo(el, s, ui) {
       off: !canDropItem(s, id),
       armed: armed?.kind === 'item' && armed.id === id,
       cd: cooldownLeft(s, `item:${id}`) / CONFIG.itemCooldown,
+      left: cooldownLeft(s, `item:${id}`),
+      poor: playing && s.energy < ITEM_BY_ID[id].cost,
     });
   }
+  // 倒计时最紧的那条数值；往哪边拉是救
+  const urgent = playing ? Object.keys(s.crisis).sort((a, b) => crisisLeft(s, a) - crisisLeft(s, b))[0] : null;
+  const pull = urgent ? (s.crisis[urgent].side === 'high' ? -1 : 1) : 0;
+  const aid = (effects) => ((effects[urgent] ?? 0) * pull > 0 ? `${statLabel(urgent)} ${fmtDelta(effects[urgent])}` : '');
   for (const node of r.miracles) {
     const id = node.dataset.id;
-    setTile(node, { off: !canCastMiracle(s, id), cd: cooldownLeft(s, `miracle:${id}`) / CONFIG.miracleCooldown });
+    const left = cooldownLeft(s, `miracle:${id}`);
+    setTile(node, { off: !canCastMiracle(s, id), cd: left / CONFIG.miracleCooldown, left, poor: playing && s.energy < MIRACLE_BY_ID[id].cost });
+    setAid(node, urgent ? aid(MIRACLE_BY_ID[id].effects) : '');
   }
+  const best = urgent && SAMPLES.filter((k) => aid(k.local)).sort((a, b) => Math.abs(b.local[urgent]) - Math.abs(a.local[urgent]))[0];
+  setAid(r.gather, best ? `${tx(best.short)} · ${aid(best.local)}` : '');
   setTile(r.observe, { off: !playing || s.energy < OBSERVE_COST, armed: armed?.kind === 'observe' });
   setTile(r.gather, { off: !canGather(s), armed: armed?.kind === 'gather' });
   r.more.hidden = hidden === 0;

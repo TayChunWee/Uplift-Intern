@@ -121,11 +121,15 @@ export function giftCounts(state) {
   return Object.fromEntries(vs.map((v) => [v.id, state.gifts[v.id] ?? floor]));
 }
 
+/** 这个村比收得最少的村多收了几件 */
+export function leadOf(state, village) {
+  const counts = giftCounts(state);
+  return counts[village] == null ? 0 : counts[village] - Math.min(...Object.values(counts));
+}
+
 /** 现在再给这个村一件礼物，别的村会有多不满：返回满足要扣、好斗要加的量（0 = 没人有意见） */
 export function envyOf(state, village) {
-  const counts = giftCounts(state);
-  if (counts[village] == null) return 0;
-  const lead = counts[village] - Math.min(...Object.values(counts));
+  const lead = leadOf(state, village);
   const { gap, base, step, max } = CONFIG.envy;
   return lead < gap ? 0 : Math.min(max, base + (lead - gap) * step);
 }

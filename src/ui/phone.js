@@ -9,6 +9,11 @@ const AGAIN_LINES = 3; // 第二局起的两句开场白，各有几种说法（
 const INTRO_PARTS = 7; // 开局简报拆成几条（locales 里的 phone.intro.1 … 7）
 const PHONE_KINDS = new Set(['intro', 'vrell', 'warn', 'crisis', 'fail', 'calm']);
 
+// 警告时，主要原因是这几种就直说（vrell.warnBy.数值.哪头.原因），不说通用的那句：
+// 好斗明明是别的村眼红推上去的，还劝人"别递棍子"，等于指错了路
+const WARN_BY = { 'aggression.high': ['envy', 'gather'], 'contentment.low': ['envy', 'gather'], 'faith.high': ['miracle'] };
+export const warnByKey = (e, by) => (e.kind === 'warn' && WARN_BY[`${e.stat}.${e.side}`]?.includes(by) ? `vrell.warnBy.${e.stat}.${e.side}.${by}` : null);
+
 /** 去掉句子开头的"Vrell 主管："：聊天界面上已经有名字了 */
 const speakerless = (text) => text.replace(/^[^:：]{1,24}[:：]\s*/, '');
 
@@ -21,9 +26,9 @@ export function isPhoneEntry(e) {
  * 一条日志拆成几条消息。cls：vrell 普通消息 / alert 红色的最后通牒 / sys 居中的系统提示。
  * wait：上一条出现后隔几秒再出现（真实时间）。ping：出现时响一声（警告和危机自己有音效，就不再响）。
  * nth：同一条警告（危机）这一局里第几次了，第二次起换一句；again：不是第一局了，简报只发两句新的；
- * help：第一局第一次进红区，多说一句去哪儿看怎么救；after：上一局的结局（同一次打开页面里），第一句就拿它说事；'same' 是又来了同一颗星球。
+ * by：警告换成按原因说的那一句（warnByKey 给的键）；help：第一局第一次进红区，多说一句去哪儿看怎么救；after：上一局的结局（同一次打开页面里），第一句就拿它说事；'same' 是又来了同一颗星球。
  */
-export function partsOf(e, { nth = 0, again = false, seed = '', after = null, help = false } = {}) {
+export function partsOf(e, { nth = 0, again = false, seed = '', after = null, help = false, by = null } = {}) {
   // 这一局第一次有村落因为偏心不满：上司提醒一句。这条日志本身仍然留在地面日志里
   if (e.kind === 'envy') return e.first ? [{ gen: e.gen, cls: 'vrell', key: 'vrell.envy', wait: 1.4, ping: true }] : [];
   if (!isPhoneEntry(e)) return [];
@@ -57,6 +62,7 @@ export function partsOf(e, { nth = 0, again = false, seed = '', after = null, he
     case 'vrell':
       return [{ ...base, cls: 'vrell', key: e.key, strip: true, wait: 0.4, ping: true }];
     default: {
+      if (by) return [{ ...base, cls: 'vrell', key: by, wait: 0 }];
       // 警告：第一次用引擎给的那句，再犯就换一句（vrell.warn2、vrell.warn3 轮着来）
       const key = e.kind === 'warn' && nth ? e.key.replace('vrell.warn.', `vrell.warn${2 + ((nth - 1) % 2)}.`) : e.key;
       return [{ ...base, cls: 'vrell', key, strip: true, wait: 0 }];

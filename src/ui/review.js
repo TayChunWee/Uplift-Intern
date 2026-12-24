@@ -112,7 +112,7 @@ function incidentView(s, r) {
       <svg viewBox="0 0 ${CURVE_W} ${CURVE_H + 12}" role="img" aria-label="${esc(title)}">${bands}${ages}
         ${path('line', r.points.filter((p) => p[0] <= r.leftAt))}${path('line out', r.points.filter((p) => p[0] >= r.leftAt))}${dots}
         <path class="end" d="M${endX - 5} ${endY - 5}l10 10m0 -10l-10 10"/></svg>
-      <ul>${causes}</ul></div>`;
+      <ul>${r.from > 0 ? `<li class="since">${esc(t('review.since', { n: generationOf({ tick: r.from }) }))}</li>` : ''}${causes}</ul></div>`;
 }
 
 // ───── 走完的一局（评估表）─────
@@ -199,7 +199,10 @@ function villageSheet(s, uncovered) {
     const habit = habitOf(s, v.id);
     const lines = EPILOGUES[habit];
     const line = lines[(start + (used[habit] = (used[habit] ?? -1) + 1)) % lines.length];
-    const chips = s.artifacts.filter((a) => a.village === v.id).slice(-11).map((a) => giftChip(a, 0, true)).join('');
+    // 排不下的写成"+6"，不然看着像少了几件
+    const got = s.artifacts.filter((a) => a.village === v.id);
+    const over = got.length > 11 ? got.length - 10 : 0;
+    const chips = (over ? `<span class="vmore">+${over}</span>` : '') + got.slice(over).map((a) => giftChip(a, 0, true)).join('');
     const known = v.scans >= MAX_SCANS || uncovered?.has(v.id);
     return `<li><div class="vhead"><b>${esc(tx(v.name))}</b><span class="vgift-row">${chips}</span></div>
       <button class="redact${known ? ' open' : ''}" data-action="unredact" data-village="${v.id}" style="--bar: ${[62, 48, 70, 55, 66, 50][i % 6]}%"${known ? ' disabled' : ` title="${esc(t('review.uncover'))}" aria-label="${esc(t('review.uncover'))}"`}><span>${esc(villageNote(s, v, 'reveal'))}</span></button>
@@ -295,7 +298,7 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
       ${versus(s, last)}
       ${s.rollbackUsed ? `<p class="review-note">${esc(t('review.rollbackUsed'))}</p>` : ''}
       <div class="review-actions">
-        ${canRollback(s) ? `<button class="btn primary" data-action="rollback">${esc(t('review.rollback'))}</button>` : ''}
+        ${canRollback(s) ? `<button class="btn primary" data-action="rollback" title="${esc(t('review.rollbackTip'))}">${esc(t('review.rollback'))}</button>` : ''}
         <button class="btn ${canRollback(s) ? '' : 'primary'}" data-action="new-run">${esc(t('review.newRun'))}</button>
         <button class="btn" data-action="replay-seed">${esc(t('review.replay'))}</button>
         <button class="btn" data-action="close-review">${esc(t('review.close'))}</button>

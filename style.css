@@ -715,6 +715,48 @@ body {
   color: var(--tilt);
   font-weight: 700;
 }
+/* 刚越过那条线时弹的一句话 */
+.tilt-pop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  width: max-content;
+  max-width: 230px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--space-1);
+  background: var(--tilt);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: tilt-pop 6s ease both;
+}
+.tilt-pop.weapon {
+  --tilt: var(--weapon);
+}
+.tilt-pop.relic {
+  --tilt: var(--relic);
+}
+.tilt-pop.toy {
+  --tilt: var(--toy);
+}
+@keyframes tilt-pop {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  6%,
+  92% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
 /* 危机时那一格要让给倒计时 */
 .stat.crisis .stat-tilt {
   display: none;
@@ -1555,6 +1597,58 @@ body.dragging-item * {
 .tile .cd[style*='--cd: 0.00'],
 .tile .cd:not([style]) {
   border-right: 0;
+}
+
+/* 冷却中：能量点的位置写还剩几秒。灰掉的格子要分得清是在冷却，还是能量不够（那时能量点变橙） */
+.tile.cooling .cost {
+  position: relative;
+}
+.tile.cooling .cost .pip {
+  visibility: hidden;
+}
+.tile.cooling::after {
+  content: attr(data-left);
+  position: absolute;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  pointer-events: none;
+}
+.tile.icon-tile.cooling::after {
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  text-align: center;
+}
+.tile.mini.cooling::after {
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.tile.poor:not(.cooling) .cost .pip {
+  background: var(--coral);
+}
+/* 倒计时里能救的那几个按钮。小标骑在上边框上，所以这时不能裁切 */
+.tile.aided {
+  overflow: visible;
+}
+.tile.aided .cd {
+  border-radius: inherit;
+}
+.tile .aid {
+  position: absolute;
+  top: -12px;
+  right: 8px;
+  z-index: 2;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--space-1);
+  background: var(--teal);
+  pointer-events: none;
 }
 
 .needs {
@@ -4306,6 +4400,11 @@ body,
   border-radius: 999px;
   background: rgba(43, 37, 64, 0.08);
 }
+/* 从哪一代算起：前面的不在这几个数里 */
+.incident li.since {
+  padding: 2px 0;
+  background: none;
+}
 .incident li i {
   display: inline-block;
   width: 9px;
@@ -4538,6 +4637,13 @@ body,
   background: rgba(43, 37, 64, 0.72);
   cursor: default;
 }
+/* 排不下的那几件 */
+.review-sheet .vmore {
+  align-self: center;
+  padding-right: 2px;
+  font-size: 12px;
+  font-weight: 700;
+}
 .review-sheet .vgift:hover {
   transform: none;
 }
@@ -4740,6 +4846,17 @@ body,
   }
   .quote-foot {
     margin-top: 6px;
+  }
+  /* 倒计时的字太长会把旁边一列挤出去：只写秒数 */
+  .statsbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat.crisis .stat-alarm {
+    font-size: 0;
+  }
+  .stat.crisis .stat-alarm::after {
+    content: attr(data-short);
+    font-size: 14px;
   }
   /* 神迹和工具：能量点竖着排，省下的宽度给名字，不然英文会截成"Bount…" */
   .tile.mini .cost,

@@ -27,7 +27,7 @@ import * as S from '../src/state.js';
 import { stepGame, advance, gradeOf, crisisLeft, pickFinalEnding } from '../src/resolve.js';
 import { interpretProbabilities, interpretationEffects, whyRead } from '../src/interpret.js';
 import { makeStrategyRng, autoPlayToEnd, autoRun } from '../src/autoplay.js';
-import { record, incidentOf, recentPushes, closestCall } from '../src/incident.js';
+import { record, incidentOf, recentPushes, closestCall, pushedBy } from '../src/incident.js';
 import { freeze, rescueOf, lessonOf, LESSON_KEYS } from '../src/hindsight.js';
 import { preloadBlock } from './preload.mjs';
 import { makeRng, next } from '../src/rng.js';
@@ -149,6 +149,7 @@ test('文字：代码里用到的键都存在（包括按编号拼出来的）',
   for (const e of FAIL_ENDINGS) need.add(`phone.after.${e.id}`);
   for (const k of ['done', 'same']) need.add(`phone.after.${k}`);
   need.add('phone.heed');
+  for (const k of ['aggression.high.envy', 'aggression.high.gather', 'contentment.low.envy', 'contentment.low.gather', 'faith.high.miracle']) need.add(`vrell.warnBy.${k}`);
   need.add('phone.help');
   for (const s2 of SAMPLE_IDS) need.add(`review.rescue.${s2}`);
   for (const w of ['ahead', 'looks', 'aggression', 'faith', 'contentment', 'harvest', 'eclipse', 'village', 'unsure', 'ready', 'old', 'luck', 'chance']) need.add(`why.${w}`);
@@ -587,6 +588,39 @@ test('好斗类的建议和"信仰·神物"都要带上"过了 70 先压下来�
     assert.ok(keys.length >= 6);
     for (const k of keys) assert.match(dict[k], /70/, `${lang} ${k}`);
   }
+});
+
+test('警告按原因说：礼物全给一个村时，好斗变黄的主要原因是别的村眼红；日志里记着领先几件', async () => {
+  const { warnByKey } = await import('../src/ui/phone.js');
+  let seen = 0;
+  for (const seed of ['WB1', 'WB2', 'WB3', 'WB4']) {
+    const s = S.createGame(seed);
+    const curve = [];
+    while (s.phase === 'play' && s.tick < 6000) {
+      if (s.tick % 10 === 0) record(curve, s);
+      s.stats.contentment = 50; // 只看好斗
+      s.stats.faith = 50;
+      if (s.tick % 60 === 0) {
+        s.energy = 6;
+        for (const k of Object.keys(s.ready)) s.ready[k] = 0;
+        S.dropItem(s, ['rope', 'ember', 'pot'][(s.tick / 60) % 3], 0);
+      }
+      stepGame(s);
+      const w = s.log.find((e) => e.kind === 'warn' && e.stat === 'aggression' && e.side === 'high');
+      if (!w) continue;
+      const why = pushedBy(s, curve, 'aggression', 'high', w.tick);
+      assert.ok(why.length && why.every((c, i) => !i || c.sum <= why[i - 1].sum), '原因要从大到小');
+      if (why[0].kind === 'envy') {
+        seen++;
+        assert.equal(warnByKey(w, 'envy'), 'vrell.warnBy.aggression.high.envy');
+      }
+      break;
+    }
+    for (const e of s.log.filter((x) => x.kind === 'envy')) assert.ok(e.lead >= 3, `领先 ${e.lead} 件`);
+  }
+  assert.ok(seen >= 2, `只有 ${seen} 局是眼红推上去的`);
+  assert.equal(warnByKey({ kind: 'warn', stat: 'aggression', side: 'high' }, 'item'), null);
+  assert.equal(warnByKey({ kind: 'crisis', stat: 'aggression', side: 'high' }, 'envy'), null);
 });
 
 test('旧教训：同一条数值、同一头、回退之后的警告才提；提的那句三种语言都有', async () => {

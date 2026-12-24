@@ -10,7 +10,7 @@ import { interpretProbabilities } from '../interpret.js';
 import { envyAfter, itemLine, rediscoverLine, villageNote, whyLine } from './lines.js';
 import { showcaseOf } from './showcase.js';
 import { stepGame, crisisLeft } from '../resolve.js';
-import { record, dueToRecord, incidentOf } from '../incident.js';
+import { record, dueToRecord, incidentOf, pushedBy } from '../incident.js';
 import { freeze, lessonOf } from '../hindsight.js';
 import { autoRun, makeStrategyRng } from '../autoplay.js';
 import { randomSeedString } from '../rng.js';
@@ -33,7 +33,7 @@ import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
 import { storyPlan, updateStory, holdStory, storyReady } from './story.js';
 import { CREDITS_SECONDS, updateCredits } from './credits.js';
-import { isPhoneEntry, partsOf, heedParts, renderPhoneBar, renderPhone } from './phone.js';
+import { isPhoneEntry, partsOf, heedParts, warnByKey, renderPhoneBar, renderPhone } from './phone.js';
 import { newBoss, bossNote } from './boss.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
@@ -282,7 +282,7 @@ export function mountUI(root, { seed, debug }) {
       typing: phoneTyping(),
       alert: phone.alert,
       // 刚收到的话先让人看几秒，再换成倒计时（数值条上一直有倒计时）
-      alertText: phone.alert && performance.now() - phone.at > 4500 ? t('phone.alert', { stat: statLabel(phone.stat), s: phone.secs }) : '',
+      alertText: phone.alert && performance.now() - phone.at > (phone.parts.at(-1)?.key === 'phone.help' ? 10000 : 4500) ? t('phone.alert', { stat: statLabel(phone.stat), s: phone.secs }) : '',
       open: phone.open,
     });
   }
@@ -299,7 +299,10 @@ export function mountUI(root, { seed, debug }) {
     const nth = e.kind === 'warn' || e.kind === 'crisis' ? (phone.told[e.kind + e.key] = (phone.told[e.kind + e.key] ?? -1) + 1) : 0;
     const help = e.kind === 'crisis' && ui.firstGame && !phone.told.help;
     if (help) phone.told.help = true;
-    const parts = partsOf(e, { nth, help, again: !ui.firstGame, seed: state.seed, after: ui.last?.seed === state.seed ? 'same' : ui.last?.ending });
+    let by = e.kind === 'warn' ? warnByKey(e, pushedBy(state, ui.curve, e.stat, e.side, e.tick)[0]?.kind) : null;
+    if (by && phone.told[by]) by = null; // 同一个原因一局只说一次
+    if (by) phone.told[by] = 1;
+    const parts = partsOf(e, { nth, help, by, again: !ui.firstGame, seed: state.seed, after: ui.last?.seed === state.seed ? 'same' : ui.last?.ending });
     const heed = phone.told.heed ? [] : heedParts(e, ui.heed);
     if (heed.length) phone.told.heed = true; // 一局只提一次
     return [...parts, ...heed, ...(note ? [{ gen: e.gen, cls: 'vrell', ...note, wait: 2.6, ping: true }] : [])];
@@ -815,19 +818,19 @@ export function mountUI(root, { seed, debug }) {
   // ───── 舞台底部的卡片：左边是地面镜头（planet/pip.js 画在里面），右边是一句话 ─────
   /**
    * kind：'item' 揭晓 / 'combo' 组合 / 'redis' 重新发现，决定边框颜色。stamp：{ text, cls }，像盖章一样砸下来。
-   * deltas：这一下让哪些数值变了多少；why：为什么会这样；others：别的村因此不高兴，又变了多少。
+   * deltas：这一下让哪些数值变了多少；why：为什么会这样；others：{ text, deltas }，别的村因此不高兴，又变了多少。
    * 都写在卡片最下面，让人把"投了什么"和"变了什么"连起来
    */
   function showCard({ kind, head, text, stamp = null, deltas = null, why = '', others = null, secs = 6.5 }) {
     if (card) coachDone('reveal'); // 上一张已经给人看过了
     clearTimeout(cardFade);
     const body = els.quote.querySelector('.quote-body');
-    body.innerHTML = `<div class="quote-head"><span></span>${stamp ? `<b class="stamp big ${stamp.cls}"></b>` : ''}</div><p></p>${deltas || why ? `<div class="quote-foot">${deltaChips(deltas)}<small></small></div>` : ''}${others ? `<div class="quote-foot others"><b></b>${deltaChips(others)}</div>` : ''}`;
+    body.innerHTML = `<div class="quote-head"><span></span>${stamp ? `<b class="stamp big ${stamp.cls}"></b>` : ''}</div><p></p>${deltas || why ? `<div class="quote-foot">${deltaChips(deltas)}<small></small></div>` : ''}${others ? `<div class="quote-foot others"><b></b>${deltaChips(others.deltas)}</div>` : ''}`;
     body.querySelector('.quote-head span').textContent = head;
     if (stamp) body.querySelector('.stamp').textContent = stamp.text;
     body.querySelector('p').innerHTML = sentences(text);
     if (why) body.querySelector('small').textContent = why;
-    if (others) body.querySelector('.others b').textContent = t('report.envyRow');
+    if (others) body.querySelector('.others b').textContent = others.text;
     els.quote.className = `quote-pop ${kind} on`;
     root.classList.add('carding'); // 引导的气泡先让开
     card = { left: secs, age: 0 };
@@ -845,6 +848,7 @@ export function mountUI(root, { seed, debug }) {
   /** 物品被认定的那一刻：居民说的那句话 */
   function showQuote(e) {
     lastVillage = e.village;
+    const envy = envyAfter(state, e);
     showCard({
       kind: 'item',
       head: t('report.itemHeadAt', { item: ITEM_BY_ID[e.itemId].name, village: state.villages[e.village]?.name }),
@@ -852,7 +856,7 @@ export function mountUI(root, { seed, debug }) {
       text: itemLine(state, e),
       deltas: e.deltas,
       why: whyLine(state, e),
-      others: envyAfter(state, e)?.deltas,
+      others: envy && { text: t('report.envyLead', { village: state.villages[e.village]?.name, n: envy.lead }), deltas: envy.deltas },
       secs: ui.firstGame ? 9 : 7.5, // 第一局多留一会儿：三样东西要看
     });
   }
