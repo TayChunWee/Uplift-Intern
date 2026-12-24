@@ -65,7 +65,7 @@
   "report.why": "Why: {text}",
   "why.ahead": "Too far ahead. It is a T{tier}, and they are still at T{era}.",
   "why.still": "They already have one. It is still ahead of its time.",
-  "why.looks": "It looks the part.",
+  "why.looks": "To them it already looks like a {as}.",
   "why.aggression": "Aggression is past {n}. Everyone is spoiling for a fight.",
   "why.faith": "Faith is past {n}. They see signs in everything.",
   "why.contentment": "Contentment is past {n}. Everything is a game.",

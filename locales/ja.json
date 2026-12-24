@@ -65,7 +65,7 @@
   "report.why": "なぜ：{text}",
   "why.ahead": "進みすぎていた。物は T{tier}、彼らはまだ T{era}。",
   "why.still": "もう一つ持っているのに、彼らにはまだ早い。",
-  "why.looks": "見た目がそれらしい。",
+  "why.looks": "彼らの目には、はじめから{as}に見える。",
   "why.aggression": "闘争心が {n} を超え、誰もがけんか腰だ。",
   "why.faith": "信仰が {n} を超え、何を見てもお告げに見える。",
   "why.contentment": "満足が {n} を超え、何でも遊びになる。",

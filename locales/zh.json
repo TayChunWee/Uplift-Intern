@@ -65,7 +65,7 @@
   "report.why": "为什么：{text}",
   "why.ahead": "太超前了。东西是 T{tier}，他们还在 T{era}。",
   "why.still": "他们已经有一件了，可这东西对他们来说还是太早。",
-  "why.looks": "它看着就像。",
+  "why.looks": "在他们眼里，这东西本来就像{as}。",
   "why.aggression": "好斗过了 {n}，眼下人人想打架。",
   "why.faith": "信仰过了 {n}，他们看什么都像天意。",
   "why.contentment": "满足过了 {n}，日子太好过，什么都拿来玩。",

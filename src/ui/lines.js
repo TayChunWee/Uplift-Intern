@@ -37,7 +37,7 @@ export function whyLine(s, e) {
   if (id === 'ready' && tier > e.era) id = 'close'; // 用得上有两种：他们已经到了那个时代，或者只超前一点
   // 太超前：把物品格子上的 T 和他们的时代对着说；风气：说出是哪条数值过了多少
   const n = (STAT_WEIGHT_MODS.find((m) => m.stat === id)?.min ?? 1) - 1;
-  return t('report.why', { text: t(`why.${id}`, { village: s.villages[e.village]?.name, tier, era: e.era, n }) });
+  return t('report.why', { text: t(`why.${id}`, { village: s.villages[e.village]?.name, tier, era: e.era, n, as: INTERPS[e.interp].name }) });
 }
 
 /** e：kind 为 'miracle' 的日志条目 */
