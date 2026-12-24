@@ -20,6 +20,7 @@ import { ERAS, MAX_ERA } from '../data/eras.js';
 import { INTERP_IDS, INTERPS, GAP_WEIGHTS, OBSOLETE, STAT_WEIGHT_MODS } from '../data/interpretations.js';
 import { EPILOGUES } from '../data/epilogues.js';
 import { envyAfter } from '../src/ui/lines.js';
+import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
 import { BODY_TYPES, BODY_IDS, EXPRESSION, VILLAGE_COUNT, VILLAGE_FOUNDED, MAX_SCANS } from '../data/villages.js';
 import { FAIL_ENDINGS, FINAL_ENDINGS, ENDING_BY_ID } from '../data/endings.js';
@@ -526,6 +527,43 @@ test('空当提示：推荐的不超前、还没解锁、缺得最少；数值�
     }
   }
   assert.ok(said > 50, `只推荐了 ${said} 次`);
+});
+
+// ───────────────────────── 村里的节日 ─────────────────────────
+
+test('节日：只在安静的时候办，倒计时里不办；用的是真送过、真被认成那一类的礼物；类型轮着来；不碰结算', () => {
+  let held = 0;
+  const kinds = {};
+  for (let i = 0; i < 20; i++) {
+    const s = S.createGame(`fest-${i}`);
+    const rs = makeStrategyRng(s, 'careful');
+    const m = newLull(s.log, s.tick);
+    let idx = s.log.length;
+    let inEra = 0;
+    let era = 0;
+    let last = -Infinity;
+    while (s.phase === 'play') {
+      autoRun(s, rs, 0.5, 'careful');
+      for (; idx < s.log.length; idx++) noteLull(m, s.log[idx]);
+      if (s.era !== era) [era, inEra] = [s.era, 0];
+      const before = JSON.stringify(s);
+      const due = festivalsDue(m, s, S.foundedVillages(s).map((v) => v.id));
+      assert.equal(JSON.stringify(s), before, '挑节日时改动了游戏状态');
+      if (!due.length) continue;
+      const f = due[0];
+      assert.deepEqual(Object.keys(s.crisis), [], `fest-${i}：倒计时里还在过节`);
+      assert.ok(s.artifacts.some((a) => a.village === f.village && a.itemId === f.itemId && a.interp === f.kind), `fest-${i}：${f.itemId} 没被 ${f.village} 村认成 ${f.kind}`);
+      assert.ok(s.tick - last >= 28 * CONFIG.tps, `fest-${i}：两场隔得太近`);
+      assert.ok(f.kind !== 'tool' || s.era >= 3, '气球出现得太早');
+      heldFestival(m, s, f);
+      last = s.tick;
+      assert.ok(++inEra <= 2, `fest-${i}：时代 ${era} 办了 ${inEra} 场`);
+      kinds[f.kind] = (kinds[f.kind] ?? 0) + 1;
+      held++;
+    }
+  }
+  assert.ok(held >= 60, `20 局一共只办了 ${held} 场`);
+  for (const k of INTERP_IDS) assert.ok(kinds[k] >= held * 0.1, `${k} 类的节日太少：${JSON.stringify(kinds)}`);
 });
 
 // ───────────────────────── 事故曲线 ─────────────────────────

@@ -1266,6 +1266,11 @@ function poseTarget(r) {
     if (r.walkProp === 'load') {
       p.armL = p.armR = 2.75;
       p.spreadL = p.spreadR = 0.3;
+    } else if (r.walkProp === 'litter') {
+      p.armL = p.armR = 2.35; // 两手扶着肩上的抬杆（杆子和架子在 festival.js 里画）
+    } else if (r.walkProp === 'candle') {
+      p.armL = p.armR = 1.35;
+      p.spreadL = p.spreadR = -0.25;
     } else {
       p.armL = -s * 0.65;
       p.armR = r.walkProp === 'spear' ? 0.95 : RAISED.has(r.walkProp) ? 2.5 : s * 0.65;
@@ -1775,6 +1780,12 @@ function drawProp(b, prop, hx, hy, hz, ang, t) {
       const f = 0.85 + Math.sin(t * 17) * 0.15;
       b.at(hx, hy + 1.9, hz, () => b.egg(0.42 * f, 0.7 * f, 0.42 * f, FLAME_O, 0, true));
       b.at(hx, hy + 1.8, hz, () => b.egg(0.22, 0.4 * f, 0.22, FLAME_Y, 0, true));
+      break;
+    }
+    case 'candle': {
+      const f = 0.85 + Math.sin(t * 13) * 0.15;
+      b.tube(hx - 0.3, hy - 0.2, hz + 0.1, hx - 0.3, hy + 0.9, hz + 0.1, 0.16, 0.15, 6, K.cream);
+      b.at(hx - 0.3, hy + 1.2, hz + 0.1, () => b.egg(0.17 * f, 0.36 * f, 0.17 * f, FLAME_Y, 0, true));
       break;
     }
     case 'rod': {

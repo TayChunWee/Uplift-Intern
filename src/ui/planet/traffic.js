@@ -114,6 +114,13 @@ function drawBalloon(dyn, bl, { facing, time }) {
   const p = moveAlong(bl.a, tangentToward(bl.a, bl.b), angleBetween(bl.a, bl.b) * (0.12 + 0.76 * k));
   if (!facing(p, 0.25)) return;
   frameAt(dyn, p, tangentToward(p, bl.b), R + bl.h + Math.sin(time * 0.5 + bl.ph) * 1.2, 1.15);
+  buildBalloon(dyn, bl.colors);
+}
+
+/** 画一个热气球：坐标系在球的底口。k 是鼓起来几成（村里自己做气球时从瘪的开始，见 festival.js） */
+export function buildBalloon(dyn, colors, k = 1) {
+  dyn.push();
+  dyn.scale(0.35 + 0.65 * k, k, 0.35 + 0.65 * k);
   const segs = 10;
   dyn._ensure(segs * (ENVELOPE.length - 1) * 6);
   const at = (x, y, z) => [dyn._wx(x, y, z), dyn._wy(x, y, z), dyn._wz(x, y, z)];
@@ -124,12 +131,13 @@ function drawBalloon(dyn, bl, { facing, time }) {
   };
   const rings = ENVELOPE.map(([r, y]) => Array.from({ length: segs + 1 }, (_, i) => at(Math.cos((i / segs) * TAU) * r, y, Math.sin((i / segs) * TAU) * r)));
   for (let i = 0; i < segs; i++) {
-    const col = bl.colors[i % 2];
+    const col = colors[i % 2];
     for (let j = 0; j + 1 < rings.length; j++) {
       const a = rings[j][i], b = rings[j][i + 1], d = rings[j + 1][i + 1], e = rings[j + 1][i];
       for (const q of [a, b, d, a, d, e]) put(q, col);
     }
   }
+  dyn.pop();
   for (const [x, z] of [[0.42, 0.42], [-0.42, 0.42], [0.42, -0.42], [-0.42, -0.42]]) dyn.tube(x, -1.3, z, x * 1.1, 0.1, z * 1.1, 0.04, 0.04, 3, MAST);
   dyn.at(0, -2.0, 0, () => dyn.cyl(0.55, 0.68, 0.8, 8, BASKET));
 }

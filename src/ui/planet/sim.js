@@ -761,7 +761,7 @@ export function stepWorld(world, dt) {
         r.state = 'act';
         r.act = c.act;
         r.tool = c.tool ?? null;
-        if (c.face) facing = tangentToward(r.p, c.face);
+        if (c.face) facing = tangentToward(r.p, typeof c.face === 'function' ? c.face(world.time) : c.face);
       }
     } else if (omen && !(omen.spare && r.target?.ref === omen.spare) && (r.seed * 7.31) % 1 < omen.share && (!omen.p || dot(r.p, omen.p) > omen.cos)) {
       // 神迹：停下手里的事，一起仰望 / 祈祷 / 跳舞

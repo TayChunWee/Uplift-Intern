@@ -35,6 +35,7 @@ import { storyPlan, updateStory, holdStory, storyReady } from './story.js';
 import { CREDITS_SECONDS, updateCredits } from './credits.js';
 import { isPhoneEntry, partsOf, heedParts, warnByKey, renderPhoneBar, renderPhone } from './phone.js';
 import { newBoss, bossNote } from './boss.js';
+import { newLull, noteLull, festivalsDue, heldFestival } from './lull.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
 
@@ -169,6 +170,7 @@ export function mountUI(root, { seed, debug }) {
   let tickErrors = 0;
   let toastTimer = null;
   let seen = 0; // state.log 里已经显示到第几条
+  let lull = newLull(); // 多久没有新鲜事了（lull.js），决定村里什么时候过节
   let acc = 0; // 还没凑够一步的时间
   let lastNow = performance.now();
   let detailClock = 0;
@@ -501,6 +503,16 @@ export function mountUI(root, { seed, debug }) {
   let idleSince = 0;
   let nudged = null; // 正在轻轻发亮的那个格子
 
+  /** 好一阵没有新鲜事时，让一个村拿玩家送的礼物过个节（只有画面；什么时候办见 lull.js） */
+  function feast() {
+    // 手里拿着东西、卡片开着、引导没走完时不打扰
+    if (state.phase !== 'play' || ui.menu || ui.speed === 0 || arriving > 0 || COACH[coach] || ui.armed || drag || card || stageQueue.length) return;
+    const due = festivalsDue(lull, state, planet.inFront());
+    if (!due.length) return;
+    const held = due.find((h) => planet.festival(h.village, h.kind, h.itemId, t(`stage.fest.${h.kind}`, { item: ITEM_BY_ID[h.itemId].name })));
+    heldFestival(lull, state, held ?? null);
+  }
+
   /**
    * 等冷却的空当：手上没有能投的东西时，说清现在能做什么。样本够了就去解锁，不够就去采（挑哪一件见 suggestUnlock）。
    * 只是提示行换一句话、对应的格子轻轻发亮，不改规则。有引导、有倒计时、手上拿着东西时都不说。
@@ -757,6 +769,7 @@ export function mountUI(root, { seed, debug }) {
     applyStaticI18n(root);
     renderFeed(els.chronicle, state);
     seen = state.log.length;
+    lull = newLull(state.log, state.tick);
     phoneLoad(false);
     render();
   }
@@ -773,6 +786,7 @@ export function mountUI(root, { seed, debug }) {
     planet.sync(state);
     renderFeed(els.chronicle, state);
     seen = state.log.length;
+    lull = newLull(state.log, state.tick);
     phoneLoad(true);
     if (state.phase !== 'play') reviewOpen = true;
     setSpeed(ui.speed);
@@ -804,6 +818,7 @@ export function mountUI(root, { seed, debug }) {
       const e = state.log[seen];
       // 上司的话进手机，星球上的事进地面日志
       phoneEnqueue(e); // 不进手机的条目在这里什么也不做
+      noteLull(lull, e);
       if (!isPhoneEntry(e)) appendFeed(els.chronicle, state, e);
       if (e.deltas) popStats(els.stats, e.deltas);
       switch (e.kind) {
@@ -1116,6 +1131,7 @@ export function mountUI(root, { seed, debug }) {
     if (detailClock > 0.5) {
       detailClock = 0;
       coachCheck(0.5);
+      feast();
       updateTip(); // 概率、样本数量和冷却会随时间变
     }
   }
