@@ -309,7 +309,7 @@ export function mountUI(root, { seed, debug }) {
     const parts = partsOf(e, { nth, help, by, again: !ui.firstGame, seed: state.seed, after: ui.last?.seed === state.seed ? 'same' : ui.last?.ending });
     const heed = phone.told.heed ? [] : heedParts(e, ui.heed);
     if (heed.length) phone.told.heed = true; // 一局只提一次
-    return [...parts, ...heed, ...(note ? [{ gen: e.gen, cls: 'vrell', ...note, wait: 2.6, ping: true }] : [])];
+    return [...parts, ...heed, ...(note ? [{ gen: e.gen, cls: 'vrell', ...note, vars: { ...note.vars, village: state.villages[e.village]?.name }, wait: 2.6, ping: true }] : [])];
   }
 
   /** 照着 state.log 重建手机里的消息。instant：全部直接显示（回退、调试之后）；否则排队一条条来（开局） */
@@ -537,9 +537,15 @@ export function mountUI(root, { seed, debug }) {
     nudged.el?.classList.add('nudge');
   }
 
+  /** 有村子在过节时，提示行说是谁、拿什么在过，点哪儿能看 */
+  function festTip() {
+    const f = !ui.menu && state.phase === 'play' && planet.feasting();
+    return f ? { text: t(`stage.festHint.${f.kind}`, { village: state.villages[f.village].name, item: ITEM_BY_ID[f.itemId].name }), tile: '' } : null;
+  }
+
   function renderHint() {
     const a = ui.armed;
-    const idle = idleTip();
+    const idle = idleTip() ?? festTip();
     nudge(idle?.tile ?? '');
     if (armTip && a?.kind !== 'item' && (a?.kind !== 'gather' || !canGather(state))) armedHover(-1, -1); // 已经不在点选状态了：收起提醒
     const carrying = !!drag?.started && drag.kind !== 'miracle';
@@ -920,7 +926,8 @@ export function mountUI(root, { seed, debug }) {
       deltas: e.deltas,
       why: whyLine(state, e),
       others: envy && { text: t('report.envyLead', { village: state.villages[e.village]?.name, n: envy.lead }), deltas: envy.deltas },
-      secs: ui.firstGame ? 9 : 7.5, // 第一局多留一会儿：三样东西要看
+      // 第一局多留一会儿：三样东西要看。同一件东西又被认成同一种，看过了，早点收
+      secs: (ui.firstGame ? 9 : 7.5) - (state.log.some((x) => x.kind === 'item' && x.itemId === e.itemId && x.interp === e.interp && x.seq < e.seq) ? 2.5 : 0),
     });
   }
 
@@ -935,10 +942,19 @@ export function mountUI(root, { seed, debug }) {
     return 1;
   }
 
+  /** 组合是哪几件凑出来的："凑齐了：火种 + 陶罐（工具）" */
+  function comboFrom(id) {
+    const w = COMBO_BY_ID[id].when;
+    const list = w.items.map((x) => tx(ITEM_BY_ID[x].name));
+    if (w.minInterpCount) list.push(`${tx(INTERPS[w.minInterpCount.interp].name)} ×${w.minInterpCount.n}`);
+    const text = list.join(' + ');
+    return t('why.combo', { list: w.allInterp ? t('why.comboAs', { list: text, as: INTERPS[w.allInterp].name }) : text });
+  }
+
   const comboCard = (e, index) => () => {
     planet.peekGift(index);
     audio.play('sparkle');
-    showCard({ kind: 'combo', head: t('report.comboHead', { name: COMBO_BY_ID[e.combo].name }), text: tx(COMBO_BY_ID[e.combo].text), deltas: e.deltas });
+    showCard({ kind: 'combo', head: t('report.comboHead', { name: COMBO_BY_ID[e.combo].name }), text: tx(COMBO_BY_ID[e.combo].text), deltas: e.deltas, why: comboFrom(e.combo) });
     return 1;
   };
 
@@ -989,10 +1005,9 @@ export function mountUI(root, { seed, debug }) {
     const next = stageQueue[0];
     if (!next || stageHold > 0) return;
     if (state.phase !== 'play' || (urgent && next.kind === 'card')) return;
-    // 刚揭晓的那张卡片先让人看完
-    const cramped = next.kind === 'era' && crampedCard();
-    if (card && card.age < (next.kind === 'era' && !cramped ? 2.4 : 4.2)) return;
-    if (cramped) closeCard();
+    // 刚揭晓的那张卡片先让人看完。换时代要收掉卡片再演：大字、光波、新房子都在舞台中间，和卡片挤在一起两边都看不清
+    if (card && card.age < (next.kind === 'era' && ui.firstGame ? 5.5 : 4.2)) return;
+    if (next.kind === 'era') closeCard();
     stageQueue.shift();
     stageHold = next.run();
   }

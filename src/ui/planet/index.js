@@ -1880,7 +1880,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   requestAnimationFrame(frame);
   return {
     setGame, sync, setSpeed, setAttract, arrive, eraUp, zoomBy, focusOn, farLabelAt, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
-    castMiracle, scan, envy, ourTurn, relief, festival, inFront, probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
+    castMiracle, scan, envy, ourTurn, relief, festival, inFront, feasting: () => (fest ? { village: fest.v.index, kind: fest.kind, itemId: fest.itemId } : null), probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
     /** 提前失败的演出：要演多久（秒），别的情况是 0；演完了没有（按画面自己的时间算，机器慢时也演得完） */
     showTime: () => show?.def?.time ?? 0,
     showDone: () => !(show?.t < show?.def?.time),

@@ -48,7 +48,7 @@ export function renderTopbar(el, s, { debug }) {
     <div class="tb-group">
       <div class="brand">${esc(tx(CONFIG.title))}</div>
       <div class="tb-status">
-        <span class="tb-pass" data-ref="era"></span>
+        <span class="tb-pass" data-ref="pass"><i data-ref="tier"></i><span data-ref="era"></span></span>
         <button class="tb-years" data-ref="gen" data-action="open-result" disabled></button>
       </div>
       <div class="tb-speed" role="group" aria-label="${esc(t('hud.speed'))}">${speeds}</div>
@@ -65,6 +65,8 @@ export function renderTopbar(el, s, { debug }) {
     </div>
   `;
   el._refs = {
+    pass: el.querySelector('[data-ref="pass"]'),
+    tier: el.querySelector('[data-ref="tier"]'),
     era: el.querySelector('[data-ref="era"]'),
     gen: el.querySelector('[data-ref="gen"]'),
     pips: [...el.querySelectorAll('.tb-energy .pip')],
@@ -75,7 +77,13 @@ export function renderTopbar(el, s, { debug }) {
 export function refreshTopbar(el, s, ui) {
   const r = el._refs;
   if (!r) return;
-  setText(r.era, tx(ERAS[ui.eraHeld ?? s.era].name)); // 换时代的演出还在排队时，先不换名字
+  const era = ui.eraHeld ?? s.era; // 换时代的演出还在排队时，先不换名字
+  setText(r.era, tx(ERAS[era].name));
+  // 和货物角上的 T、揭晓卡片里的"他们在 T4"是同一套编号：不写在时代旁边，玩家对不上号
+  if (r.tier.textContent !== `T${era}`) {
+    r.tier.textContent = `T${era}`;
+    r.pass.title = t('hud.tierTip', { era });
+  }
   setText(r.gen, s.phase === 'play' ? t('hud.gen', { n: Math.min(TERM_GENS, generationOf(s)), max: TERM_GENS }) : t('hud.review'));
   if (r.gen._tip !== s.phase) r.gen.title = (r.gen._tip = s.phase) === 'play' ? t('hud.genTip', { max: TERM_GENS }) : '';
   // 一局结束后这里变成按钮：再打开评估表
@@ -243,6 +251,7 @@ export function refreshStats(el, s, preview = null) {
     if (r.node._tilted !== tilted) {
       r.node._tilted = tilted;
       r.node.classList.toggle('tilted', tilted);
+      if (!tilted) r.node.querySelector('.tilt-pop')?.remove(); // 已经退回线内，不再说"过了 70"
       if (tilted && r.node._seen && performance.now() - (r.node._tiltAt ?? -1e9) > 45000) sayTilt(r.node, def.id);
     }
     r.node._seen = true; // 刚搭好界面（换语言、回退）时本来就在线上，不算"刚刚越过"

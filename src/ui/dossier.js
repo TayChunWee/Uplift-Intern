@@ -35,6 +35,7 @@ function marks(mine, start) {
   const dots = [...Array(Math.max(0, start)).fill('start'), ...mine.map((g) => g.a.interp)];
   if (!dots.length) return '';
   const names = INTERP_IDS.map((id) => [id, mine.filter((g) => g.a.interp === id).length]).filter(([, n]) => n).map(([id, n]) => `${tx(INTERPS[id].name)} ${n}`);
+  if (start > 0) names.push(t('dossier.start', { n: start }));
   return `<span class="vmarks" title="${esc(names.join(listSep()))}">${dots.map((d) => `<i class="${d}"></i>`).join('')}</span>`;
 }
 
@@ -67,9 +68,12 @@ export function renderDossier(el, s, openId = -1) {
     })
     .join('');
   const legend = INTERP_IDS.map((id) => `<span class="${id}"><i></i>${esc(tx(INTERPS[id].name))}</span>`).join('');
+  // 空心圆点是什么：只在收成圆点、又真有晚建的村时才写（.packed）
+  const late = foundedVillages(s).some((v) => (counts[v.id] ?? 0) > given.filter((g) => g.a.village === v.id).length);
+  const lateKey = late ? `<span class="start"><i></i>${esc(t('dossier.startKey'))}</span>` : '';
   const top = el.scrollTop; // 重画不要跳回最上面
   el.innerHTML = `
-    <h3>${esc(t('dossier.villages'))}<span class="vlegend">${legend}</span></h3>
+    <h3>${esc(t('dossier.villages'))}<span class="vlegend">${legend}${lateKey}</span></h3>
     <ul class="vlist">${villages}</ul>`;
   el.classList.remove('tight', 'packed');
   for (const step of ['tight', 'packed']) if (el.scrollHeight > el.clientHeight + 2) el.classList.add(step);

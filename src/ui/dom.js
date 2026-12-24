@@ -11,7 +11,7 @@ export const fmtDelta = (n) => (n > 0 ? '+' : '−') + Math.round(Math.abs(n));
 export const statLabel = (id) => (id === 'tech' ? t('stat.tech') : tx(STAT_BY_ID[id].name));
 
 /** 数值变化写成一行字："满足 −2 · 好斗 +2"。地方窄、排不下小标签时用 */
-export const deltaText = (deltas) => Object.entries(deltas ?? {}).filter(([, v]) => Math.round(Math.abs(v)) > 0).map(([k, v]) => `${statLabel(k)} ${fmtDelta(v)}`).join(' · ');
+export const deltaText = (deltas) => Object.entries(deltas ?? {}).filter(([, v]) => Math.round(Math.abs(v)) > 0).map(([k, v]) => `${statLabel(k)}\u00a0${fmtDelta(v)}`).join(' · ');
 
 // 三条情绪数值太高太低都不好，所以涨跌不分好坏（中性色加箭头）；只有科技是越多越好
 export const deltaClass = (stat, v) => (stat === 'tech' ? (v > 0 ? 'up' : 'down') : v > 0 ? 'rise' : 'fall');

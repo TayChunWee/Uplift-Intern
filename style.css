@@ -161,6 +161,13 @@ body {
   padding: 1px 12px;
   font-weight: 800;
 }
+/* 时代的编号：和货物左上角的 T 是同一套 */
+.tb-pass i {
+  margin-right: 6px;
+  font-style: normal;
+  font-weight: 800;
+  opacity: 0.62;
+}
 
 .tb-years {
   color: var(--dim);
@@ -1356,6 +1363,19 @@ body.dragging-item * {
   background: var(--mark);
 }
 
+.vlegend .start {
+  display: none; /* 只有收成一排圆点时才有空心的 */
+}
+@media (min-width: 1141px) {
+  .dossier.packed .vlegend .start {
+    display: inline; /* 左栏窄时图例排不下，改在圆点的悬停说明里写 */
+  }
+}
+.vlegend .start i {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--dim);
+}
+
 .vlegend .tool,
 .vgift.tool {
   --mark: var(--tool);
@@ -2296,6 +2316,7 @@ body.dragging-item * {
   margin: 7px 0 0;
   font-size: 15px;
   line-height: 1.5;
+  text-wrap: pretty; /* 最后一行别只剩一两个字（旧浏览器不认得，照旧） */
 }
 /* 卡片最下面：这一下让哪些数值变了、为什么 */
 .quote-foot {
@@ -4951,9 +4972,8 @@ body,
   .entry-line {
     flex-wrap: wrap;
     gap: 1px 6px;
-  }
-  .entry-what {
-    white-space: normal;
+    line-height: 1.35;
+    white-space: normal; /* 组合、神迹的名字长，折行，不截断 */
   }
   /* 左栏窄：数值变化不要底板、不缩进，两三个就能排进一行 */
   .entry.compact .entry-meta {
