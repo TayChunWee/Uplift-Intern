@@ -32,6 +32,8 @@ const smooth = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
+/** 0、1、2……n-1，从正中间往两头排。派位置时用：人不够就先空两头 */
+const fromMiddle = (n) => Array.from({ length: n }, (_, k) => (n >> 1) + (k % 2 ? -1 : 1) * ((k + 1) >> 1));
 /** 固定的伪随机数（0–1） */
 const hash = (i, salt) => {
   const x = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
@@ -200,7 +202,8 @@ export const DOWNFALLS = {
       s.aim = walk(g.p, g.a, g.b, 0, 3);
       clearTrees(world, s, (p) => angleBetween(p, g.p) < 26 * U);
       const spots = [];
-      for (const side of [0, 1]) for (let i = 0; i < 9; i++) {
+      // 两边轮流派：附近人不够 18 个时，两边也还是一样多
+      for (const i of fromMiddle(9)) for (const side of [0, 1]) {
         const sg = side ? 1 : -1;
         const y = (i - 4) * 1.9;
         spots.push({ p: walk(g.p, g.a, g.b, sg * (15.5 + (i % 2) * 3), y), face: walk(g.p, g.a, g.b, -sg * 14, y * 0.7), act: 'spar', tool: 'spear', side, y });
@@ -292,7 +295,8 @@ export const DOWNFALLS = {
         .slice(0, 9)
         .map((plot, i) => ({ plot, h: roofTop(plot, world.era), at: 0.7 + i * 0.34, big: plot.role === 'landmark' ? 2.1 : 1.45 }));
       const mob = [];
-      for (let i = 0; i < 18; i++) {
+      for (let n = 0; n < 18; n++) {
+        const i = (n * 7) % 18; // 跳着派：人不够时也是绕着村子一圈都有，不会全挤在一侧
         const rho = i % 3 === 2 ? 31.5 : 19.8;
         const w = (i % 3 === 2 ? -0.27 : 0.42);
         const a0 = hash(i, 2) * 0.5 + (i / 18) * TAU;
@@ -342,7 +346,8 @@ export const DOWNFALLS = {
         s.heap.push({ id: ids.shift(), x: Math.cos((i / n) * TAU + h) * r, y: Math.sin((i / n) * TAU + h) * r, h, at: 0.5 + s.heap.length * 0.11, turn: hash(s.heap.length, 4) * TAU });
       }
       const spots = [];
-      for (let i = 0; i < 18; i++) {
+      for (let n = 0; n < 18; n++) {
+        const i = (n * 7) % 18; // 同上
         const q = walk(g.p, g.a, g.b, Math.cos((i / 18) * TAU) * (10.5 + (i % 2) * 3), Math.sin((i / 18) * TAU) * (10.5 + (i % 2) * 3));
         spots.push({ p: q, face: g.p, act: i % 3 === 1 ? 'protest' : 'fist' });
       }
@@ -402,7 +407,7 @@ export const DOWNFALLS = {
       s.len = 36;
       clearTrees(world, s, (p) => dot(p, g.p) > 0.9 && Math.abs(dot(p, g.b) * R) < 11 && Math.abs(dot(p, g.a) * R) < s.len + 5);
       const spots = [];
-      for (let i = 0; i < 11; i++) for (const y of [-8.2, 8.2]) {
+      for (const i of fromMiddle(11)) for (const y of [-8.2, 8.2]) {
         const x = (i - 5) * 5.4 + hash(i, y) * 1.2;
         spots.push({ p: walk(g.p, g.a, g.b, x, y + (hash(i, y + 1) - 0.5) * 1.6), face: walk(g.p, g.a, g.b, x, 0), act: 'await' });
       }

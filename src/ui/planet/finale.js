@@ -10,6 +10,7 @@ const R = PLANET_R;
 const U = 1 / PLANET_R;
 export const ORBIT = R + 40; // 飞船轨道半径
 const MAST = 40; // 天线高度：要高过村里最高的楼
+const CROWD = 14; // 失败的演出至少要这么多人才演得起来（一场通常派 18 个位置）
 
 // 各结局的光环颜色和居民反应。列在这里的就是走到了无线电时代的结局（见 data/endings.js）
 const SHOWS = {
@@ -40,8 +41,7 @@ function biggestVillage(world) {
   let best = null;
   let bestScore = -1;
   for (const v of activeVillages(world)) {
-    const folk = world.residents.reduce((n, r) => n + (r.village === v ? 1 : 0), 0);
-    const score = folk * 100 + v.plots.reduce((n, p) => n + (p.type ? 1 : 0), 0);
+    const score = folkOf(world, v) * 100 + v.plots.reduce((n, p) => n + (p.type ? 1 : 0), 0);
     if (score > bestScore) {
       bestScore = score;
       best = v;
@@ -50,10 +50,16 @@ function biggestVillage(world) {
   return best ?? world.villages[0];
 }
 
-/** 离 from 最近的、已经有几座房子的村：失败来得突然，镜头不要转过大半个星球 */
+const folkOf = (world, v) => world.residents.reduce((n, r) => n + (r.village === v ? 1 : 0), 0);
+
+/**
+ * 离 from 最近的、已经有几座房子的村：失败来得突然，镜头不要转过大半个星球。
+ * 刚建起来的村常常只有几个人，在那儿演就冷清了（永恒战争演成过九个打一个），这时改去下一个近的
+ */
 function nearestVillage(world, from) {
   const built = activeVillages(world).filter((v) => v.plots.reduce((n, p) => n + (p.type ? 1 : 0), 0) >= 5);
-  return built.sort((a, b) => dot(b.c, from) - dot(a.c, from))[0] ?? biggestVillage(world);
+  built.sort((a, b) => dot(b.c, from) - dot(a.c, from));
+  return built.find((v) => folkOf(world, v) >= CROWD) ?? built[0] ?? biggestVillage(world);
 }
 
 /** from：玩家现在看着星球上的哪儿（方向） */

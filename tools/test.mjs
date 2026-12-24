@@ -934,6 +934,24 @@ test('村民的回应：看得见的人才有反应，围着礼物的不分心�
   }
 });
 
+test('失败的演出：镜头对着刚建起来、没几个人的村时换个人多的村；永恒战争两边一样多', async () => {
+  const sim = await import('../src/ui/planet/sim.js');
+  const { createShow } = await import('../src/ui/planet/finale.js');
+  const world = (seed) => {
+    const w = sim.createWorld(seed);
+    sim.setEra(w, 3); // 第四个村刚建起来的时代，新手也常在这时候失败
+    return w;
+  };
+  for (const seed of ['A1', 'B2', 'C3', 'D4', 'E5']) {
+    for (const { index, c } of sim.activeVillages(world(seed))) {
+      const w = world(seed);
+      createShow(w, 'forever_war', c);
+      const [a, b] = [0, 1].map((k) => w.residents.filter((r) => r.cast?.side === k).length);
+      assert.ok(a + b >= 14 && Math.abs(a - b) <= 1, `种子 ${seed}，看着第 ${index} 个村时失败：${a} 个对 ${b} 个`);
+    }
+  }
+});
+
 test('顶点压过之后：位置一点不变，法线和颜色的误差小到看不出，不受光的面还是不受光', async () => {
   const { Mesh, WORDS } = await import('../src/ui/planet/glkit.js');
   const rng = makeRng('pack');
