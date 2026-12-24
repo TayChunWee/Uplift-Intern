@@ -328,6 +328,7 @@ body {
 
 .btn.round {
   pointer-events: auto;
+  flex: none; /* 窗口窄时不要被提示文字挤扁 */
   width: 28px;
   height: 28px;
   padding: 0;
@@ -1242,7 +1243,9 @@ body.dragging-item * {
 }
 
 .vname {
-  padding: 0;
+  margin: -4px -6px;
+  padding: 4px 6px; /* 字小，可以点的范围放大一圈 */
+  border-radius: 8px;
   border: 0;
   background: none;
   font: inherit;
@@ -1655,6 +1658,22 @@ body.dragging-item * {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
+/* 村民的反应：问号、感叹号、一句嘀咕 */
+.vpop.huh {
+  min-width: 26px;
+  padding: 0 8px;
+  font-size: 17px;
+  line-height: 26px;
+  text-align: center;
+  color: var(--paper-ink);
+  background: var(--paper);
+}
+.vpop.huh.cross {
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--coral);
+}
+
 .vpop.tool {
   background: var(--tool);
 }
@@ -2034,6 +2053,62 @@ body.dragging-item * {
   font-size: 15px;
   line-height: 1.5;
 }
+/* 卡片最下面：这一下让哪些数值变了、为什么 */
+.quote-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  margin-top: 8px;
+}
+.quote-pop .quote-foot .chip {
+  margin: 0;
+  padding: 1px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--paper-ink);
+  background: rgba(43, 37, 64, 0.1);
+  border: 0;
+  animation: chip-in 0.28s 0.5s ease-out both; /* 等印章落稳了再出来 */
+}
+.quote-foot .chip:nth-child(2) {
+  animation-delay: 0.6s;
+}
+.quote-foot .chip:nth-child(3) {
+  animation-delay: 0.7s;
+}
+.quote-pop .quote-foot .chip.up {
+  background: rgba(95, 212, 184, 0.45);
+}
+.quote-pop .quote-foot .chip.down {
+  background: rgba(255, 107, 107, 0.35);
+}
+.quote-foot small {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(43, 37, 64, 0.72);
+}
+.quote-foot .chip + small {
+  margin-left: 3px;
+}
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-foot .chip {
+    animation: none;
+  }
+}
+.entry-text.quote small {
+  display: block;
+  margin-top: 4px;
+  opacity: 0.75;
+  font-size: 0.92em;
+}
+
 /* 印章：像盖章一样砸下来 */
 .stamp.big {
   padding: 1px 13px 2px;
@@ -2519,6 +2594,7 @@ body.dragging-item * {
 
 .set-row input[type='range'] {
   width: 100%;
+  height: 24px;
   accent-color: var(--sun);
   cursor: pointer;
 }
@@ -3121,6 +3197,12 @@ body.dragging-item * {
 .stat:focus-visible .stat-tip {
   display: block;
 }
+/* 说明要盖在揭晓卡片上面：刚揭晓的那一刻，正是想看"是什么推动了它"的时候 */
+.statsbar:hover,
+.statsbar:focus-within {
+  position: relative;
+  z-index: 4;
+}
 
 .stat-tip b {
   font-size: 13.5px;
@@ -3134,6 +3216,67 @@ body.dragging-item * {
 .st-now {
   color: var(--teal);
   font-weight: 700;
+}
+
+/* 还没做、先预告：这一下会把数值推到哪里（空心圆是到达的位置） */
+.stat-ghost {
+  position: absolute;
+  top: 50%;
+  display: none;
+  height: 4px;
+  margin-top: -2px;
+  background: var(--ink);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.stat-ghost.on {
+  display: block;
+}
+.stat-ghost::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  box-sizing: border-box;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--space-1);
+}
+.stat-ghost.up::after {
+  right: 0;
+}
+.stat-ghost.down::after {
+  left: 0;
+}
+.stat-ghost.warn::after {
+  border-color: var(--sun);
+}
+.stat-ghost.crisis::after {
+  border-color: var(--red);
+}
+
+/* 最近是哪几件事推动了这条数值 */
+.st-recent {
+  margin: 6px 0;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(255, 244, 220, 0.08);
+  list-style: none;
+}
+.st-recent:empty {
+  display: none;
+}
+.st-recent li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.st-recent b {
+  flex: none;
+  color: var(--ink);
+  font-size: 12.5px;
 }
 
 .st-ends {
@@ -4040,6 +4183,89 @@ body,
   stroke: var(--paper);
   stroke-width: 1.4;
 }
+/* 中止通知：当时还能怎么救、下次注意什么 */
+.hindsight {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.hindsight > div {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 8px 11px 9px;
+  border-radius: 12px;
+  background: rgba(43, 37, 64, 0.07);
+}
+.hindsight > div:only-child {
+  grid-column: 1 / -1;
+}
+.hindsight .rescue {
+  background: rgba(95, 212, 184, 0.28);
+}
+.hs-ico {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #3a3458;
+}
+.hindsight b {
+  font-size: 12.5px;
+}
+.hindsight p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.review-card:focus {
+  outline: none;
+}
+
+/* 和上一局比 */
+.versus {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.versus.farther::before,
+.versus.longer::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #2fae8f;
+}
+
+/* 中止通知上东西多：四个按钮要排得进一行，"返回星球"做成文字按钮；窗口矮的时候"本局最离谱"让位给怎么改进 */
+.review-card.fail .review-actions .btn {
+  padding-inline: 12px;
+  font-size: 13px;
+}
+.review-card.fail .ending-name {
+  margin-top: 11px;
+}
+.review-card.fail .excuse,
+.review-card.fail .ending-text {
+  margin-bottom: 10px;
+}
+@media (max-height: 800px) {
+  .review-card.told .strangest {
+    display: none;
+  }
+}
+.review-card .btn[data-action='close-review'] {
+  background: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .review-facts {
   display: flex;
   flex-wrap: wrap;
@@ -4306,6 +4532,46 @@ body,
   }
   .entry-what {
     white-space: normal;
+  }
+}
+/* 再窄（800 宽左右）：以前页面被最小宽度撑到 844，右边一截够不着 */
+@media (max-width: 860px) {
+  .console {
+    min-width: 740px;
+  }
+  .grid {
+    grid-template-columns: 218px minmax(0, 1fr) 246px;
+    gap: 6px;
+  }
+  .topbar .brand,
+  .tb-energy .tb-label {
+    display: none; /* 顶栏放不下：先让出游戏名，时代、流速、能量、设置都要够得着 */
+  }
+  /* 神迹和工具：能量点竖着排，省下的宽度给名字，不然英文会截成"Bount…" */
+  .tile.mini .cost,
+  .tile.mini .charge {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .tile.mini .mini-ico {
+    margin-right: -1px;
+  }
+  .tiles.icons {
+    gap: 4px;
+  }
+  .tile.icon-tile {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  :root:lang(en) .tile.icon-tile .tile-name {
+    letter-spacing: -0.035em;
+  }
+  .tile.icon-tile .needs {
+    gap: 1px;
+  }
+  .tile.icon-tile .need {
+    min-width: 13px;
+    padding: 0 2px;
   }
 }
 

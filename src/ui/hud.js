@@ -8,7 +8,9 @@ import { zoneOf, generationOf } from '../state.js';
 import { crisisLeft, computeDrift } from '../resolve.js';
 import { FAIL_ENDINGS } from '../../data/endings.js';
 import { t, tx } from '../i18n.js';
+import { recentPushes } from '../incident.js';
 import { esc, fmtDelta, deltaClass } from './dom.js';
+import { pushName } from './lines.js';
 import { icon } from './icons.js';
 
 /** 只在内容变了的时候才写 DOM */
@@ -94,6 +96,7 @@ export function renderStats(el, s) {
           <b>${esc(tx(def.name))}</b>
           <p>${esc(t(`stat.what.${def.id}`))}</p>
           <p>${esc(t(`stat.drift.${def.id}`, { era: ERAS[def.drift?.minEra ?? 0].name }))} <span class="st-now"></span></p>
+          <ul class="st-recent"></ul>
           <p class="st-ends">${esc(t('stat.ends', { low: endName(def.id, 'low'), high: endName(def.id, 'high') }))}</p>
           <p class="st-rule">${esc(t('stat.rule', { seconds: CONFIG.crisisSeconds }))}</p>
         </div>`;
@@ -107,6 +110,7 @@ export function renderStats(el, s) {
           <span class="zone safe" style="left:${ZONES.safeMin}%;width:${ZONES.safeMax - ZONES.safeMin}%"></span>
           <span class="zone warn" style="left:${ZONES.safeMax}%;width:${ZONES.crisisHigh - ZONES.safeMax}%"></span>
           <span class="zone crisis" style="left:${ZONES.crisisHigh}%;width:${100 - ZONES.crisisHigh}%"></span>
+          <span class="stat-ghost"></span>
           <span class="stat-trend"><i></i><i></i></span>
           <span class="stat-marker"></span>
         </div>${tip(def)}
@@ -132,6 +136,7 @@ export function renderStats(el, s) {
     </div>`;
 
   el.innerHTML = eraRow + bars + tech;
+  el._log = null;
   el._era = [...el.querySelectorAll('.era-seg i')];
   el._refs = Object.fromEntries(
     [...el.querySelectorAll('.stat')].map((node) => [
@@ -142,7 +147,9 @@ export function renderStats(el, s) {
         alarm: node.querySelector('.stat-alarm'),
         marker: node.querySelector('.stat-marker'),
         trend: node.querySelector('.stat-trend'),
+        ghost: node.querySelector('.stat-ghost'),
         now: node.querySelector('.st-now'),
+        recent: node.querySelector('.st-recent'),
         fill: node.querySelector('.tech-fill'),
       },
     ])
@@ -171,9 +178,18 @@ export function popStats(el, deltas) {
   }
 }
 
-export function refreshStats(el, s) {
+/** preview：玩家正要做的那件事会推动哪几条数值（见 app.js 的 previewNow），在条上先画出会到哪里 */
+export function refreshStats(el, s, preview = null) {
   const refs = el._refs;
   if (!refs) return;
+  // 悬停说明里"最近是哪几件事推动了它"：有新日志时才重写
+  const log = `${s.log.length}/${s.log[s.log.length - 1]?.seq}`;
+  if (el._log !== log) {
+    el._log = log;
+    for (const def of STATS) {
+      refs[def.id].recent.innerHTML = recentPushes(s, def.id).map(({ e, d }) => `<li><span>${esc(pushName(e))}</span><b>${fmtDelta(d)}</b></li>`).join('');
+    }
+  }
   // 趋势：这条数值没人管的时候自己正在往哪边走（每个周期变多少，规则见 resolve.js 的 computeDrift）
   const drift = s.phase === 'play' ? computeDrift(s) : {};
   for (const def of STATS) {
@@ -197,7 +213,16 @@ export function refreshStats(el, s) {
     }
     const shown = String(Math.round(v));
     if (r.node.getAttribute('aria-valuenow') !== shown) r.node.setAttribute('aria-valuenow', shown);
-    setText(r.val, shown);
+    const push = preview?.[def.id] ?? 0;
+    const to = Math.max(0, Math.min(100, v + push));
+    setText(r.val, push ? `${shown} → ${Math.round(to)}` : shown);
+    const ghost = push ? `${Math.min(v, to).toFixed(1)}|${Math.abs(to - v).toFixed(1)}|${zoneOf(to)}` : '';
+    if (r.ghost._k !== ghost) {
+      r.ghost._k = ghost;
+      r.ghost.className = `stat-ghost${push ? ` on ${push > 0 ? 'up' : 'down'} ${zoneOf(to)}` : ''}`;
+      r.ghost.style.left = `${Math.min(v, to)}%`;
+      r.ghost.style.width = `${Math.abs(to - v)}%`;
+    }
     const left = v.toFixed(1) + '%';
     if (r.marker._l !== left) {
       r.marker._l = left;

@@ -6,6 +6,7 @@ import { STATS } from '../../data/stats.js';
 import { zoneOf, canRollback, generationOf, foundedVillages } from '../state.js';
 import { gradeOf, breadthOf } from '../resolve.js';
 import { incidentOf } from '../incident.js';
+import { rescueOf, lessonOf } from '../hindsight.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { EPILOGUES } from '../../data/epilogues.js';
@@ -65,9 +66,7 @@ function causeName(c, up) {
  * 事故曲线：害这一局中止的那条数值从头到尾怎么走的，离开安全区之后是红色；
  * 圆点是把它往坏处推的那几下，颜色对应底下列出的最主要的三类原因。
  */
-function incidentView(s, curve) {
-  const r = curve && incidentOf(s, curve);
-  if (!r) return '';
+function incidentView(s, r) {
   const top = r.causes.slice(0, 3);
   // 纵轴只取用得到的那一段：冲过头的从最低点画到 100，掉到底的从 0 画到最高点
   const values = r.points.map((p) => p[1]);
@@ -114,6 +113,40 @@ function incidentView(s, curve) {
         ${path('line', r.points.filter((p) => p[0] <= r.leftAt))}${path('line out', r.points.filter((p) => p[0] >= r.leftAt))}${dots}
         <path class="end" d="M${endX - 5} ${endY - 5}l10 10m0 -10l-10 10"/></svg>
       <ul>${causes}</ul></div>`;
+}
+
+/** 救法里的一步怎么说 */
+function stepName(p) {
+  if (p.kind === 'miracle') return t('review.rescue.miracle', { name: MIRACLE_BY_ID[p.id].name });
+  return t(`review.rescue.${p.id}`) + (p.n > 1 ? ` ×${p.n}` : '');
+}
+
+/**
+ * 怎么改进，两句话：左边是进红区之后当时还能怎么救（推演过的，见 hindsight.js），右边是针对最主要的原因，下次注意什么。
+ * brink：进红区那一刻的状态；没有的话（调试改过数值、回退之后）只写右边那句
+ */
+function hindsightView(s, r, brink) {
+  const { stat, side } = ENDING_BY_ID[s.ending];
+  const json = brink?.[stat];
+  let left = '';
+  if (json) {
+    const way = rescueOf(json, stat, side);
+    const ico = way ? icon(way.plan[0].kind, way.plan[0].kind === 'miracle' ? way.plan[0].id : 'gather') : '';
+    left = way
+      ? `<div class="rescue"><span class="hs-ico">${ico}</span><div><b>${esc(t('review.rescue.title'))}</b><p>${esc(
+          t(way.after <= 2 ? 'review.rescue.now' : 'review.rescue.text', { plan: way.plan.map(stepName).join(t('review.rescue.then')), s: way.after })
+        )}</p></div></div>`
+      : `<div><div><b>${esc(t('review.rescue.lateTitle'))}</b><p>${esc(t('review.rescue.late'))}</p></div></div>`;
+  }
+  return `<div class="hindsight">${left}<div><div><b>${esc(t('review.next'))}</b><p>${esc(t(`review.next.${lessonOf(s.ending, r.causes)}`))}</p></div></div></div>`;
+}
+
+/** 和上一局比：走得更远、差不多、还是更早停下。没有上一局就是空的 */
+function versus(s, last) {
+  if (!last) return '';
+  const now = generationOf(s);
+  const id = s.era !== last.era ? (s.era > last.era ? 'farther' : 'earlier') : Math.abs(now - last.gens) < 3 ? 'same' : now > last.gens ? 'longer' : 'shorter';
+  return `<p class="versus ${id}">${esc(t(`review.versus.${id}`, { era: ERAS[last.era].name, n: Math.abs(now - last.gens) }))}</p>`;
 }
 
 /** 这个村最常把礼物认成什么；次数一样多就看最近的一件。一件都没收到过是 none */
@@ -172,8 +205,8 @@ export function renderDownfall(el, s) {
     </div>`;
 }
 
-/** excuse：失败时实习生说的那句辩解 { en, zh }（语音念的是英文，这里是字幕）。uncovered：附件里已经揭开的村。curve：每秒记一次的数值（incident.js） */
-export function renderReview(el, s, { open, excuse = null, uncovered = null, curve = null }) {
+/** excuse：失败时实习生说的那句辩解 { en, zh }（语音念的是英文，这里是字幕）。uncovered：附件里已经揭开的村。curve：每秒记一次的数值（incident.js）；brink：进红区那一刻的状态（hindsight.js）；last：上一局 { era, gens }，没有就是第一局 */
+export function renderReview(el, s, { open, excuse = null, uncovered = null, curve = null, brink = null, last = null }) {
   if (!open || s.phase !== 'review') {
     el.innerHTML = '';
     el.className = 'overlay';
@@ -187,10 +220,11 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
   const why = whyNotS(s);
   const odd = strangest(s);
   const combos = s.combos.map((id) => tx(COMBO_BY_ID[id].name)).join(listSep());
-  const incident = incidentView(s, curve);
+  const what = curve && incidentOf(s, curve);
+  const incident = what ? incidentView(s, what) + hindsightView(s, what, brink) : '';
   el.className = 'overlay open';
   el.innerHTML = `
-    <div class="review-desk"><div class="review-card ${s.failed ? 'fail' : ''}" role="dialog" aria-modal="true">
+    <div class="review-desk"><div class="review-card${s.failed ? ' fail' : ''}${incident ? ' told' : ''}" role="dialog" aria-modal="true" tabindex="-1">
       <div class="review-head">
         <div>
           <div class="review-title">${esc(t(s.failed ? 'review.failTitle' : 'review.title'))}</div>
@@ -238,6 +272,7 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
         <dt>${esc(t('review.seed'))}</dt><dd>${esc(s.seed)}</dd>
       </dl>`
       }
+      ${s.failed ? versus(s, last) : ''}
       ${s.rollbackUsed ? `<p class="review-note">${esc(t('review.rollbackUsed'))}</p>` : ''}
       <div class="review-actions">
         ${canRollback(s) ? `<button class="btn primary" data-action="rollback">${esc(t('review.rollback'))}</button>` : ''}
@@ -246,4 +281,6 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
         <button class="btn" data-action="close-review">${esc(t('review.close'))}</button>
       </div>
     </div>${villageSheet(s, uncovered)}</div>`;
+  // 键盘：焦点放到这张纸上，按 Tab 就到第一个按钮。不直接放在按钮上：玩家多半还在连按空格跳过演出
+  el.querySelector('.review-card').focus({ preventScroll: true });
 }

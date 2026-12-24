@@ -23,6 +23,9 @@ const needDots = (recipe) =>
     .map(([k, n]) => `<span class="need ${k}">${n}</span>`)
     .join('')}</span>`;
 
+/** 格子窄的时候，英文里的长单词要有地方断开（Smart-phone），不然只剩省略号。加的是看不见的断字符，放得下就不显示 */
+const foldable = (name) => name.replace(/\b(Gun|Micro|Smart|Tele)(?=[a-z]{4})/, '$1\u00ad');
+
 function probBars(s, item) {
   const p = interpretProbabilities(s, item, null);
   return `<div class="probs">${INTERP_IDS.map(
@@ -43,7 +46,7 @@ export function renderCargo(el, s, ui) {
         <span class="cd"></span>
         <span class="tier">${esc(t('item.tier', { tier: item.tier }))}</span>
         <span class="tile-ico">${icon('item', item.id)}</span>
-        <span class="tile-name">${esc(tx(item.name))}</span>
+        <span class="tile-name">${esc(foldable(tx(item.name)))}</span>
         <span class="tile-meta">${locked ? needDots(recipeOf(item.id)) : costPips(item.cost)}</span>
       </button>`;
   }).join('');

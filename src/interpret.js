@@ -1,4 +1,5 @@
 // 解读系统（GDD §4.1、§4.2、§5.1）。不碰 DOM。
+import { CONFIG } from '../data/config.js';
 import { INTERPS, INTERP_IDS, GAP_WEIGHTS, AFFINITY_MULT, STAT_WEIGHT_MODS, OBSOLETE } from '../data/interpretations.js';
 import { weighted } from './rng.js';
 import { bodyOf, expressionOf } from './state.js';
@@ -39,6 +40,38 @@ export function interpretProbabilities(state, item, village = null) {
 
 export function rollInterpretation(state, item, village) {
   return weighted(state.rng, interpretWeights(state, item, village));
+}
+
+/**
+ * 事后解释：这一次为什么被认成了 interp。把各个因素挨个拿掉，看这种看法的机会掉多少，掉得最多的就是主因。
+ * 返回最多两条，从大到小：'ahead' 太超前 / 'looks' 东西本来就像 / 'aggression' 'faith' 'contentment' 当时的风气 /
+ * 'harvest' 'eclipse' 神迹刚过 / 'village' 这个村的脾气 / 'ready' 正好用得上 / 'old' 早就有了，帮不上多少 / 'luck' 超前很多却看懂了。
+ * 没有哪条说得上是原因（碰巧）就返回空数组。要在数值变化之前调。只读，不掷随机数，不影响结果。
+ */
+export function whyRead(state, item, interp, village) {
+  const w = interpretWeights(state, item, village);
+  const share = (x) => x[interp] / INTERP_IDS.reduce((a, id) => a + x[id], 0);
+  const gap = item.tier - state.era;
+  const found = [];
+  const test = (why, mults) => {
+    const x = { ...w };
+    for (const [id, m] of Object.entries(mults)) x[id] /= m;
+    found.push([why, share(w) / share(x)]);
+  };
+  const row = GAP_WEIGHTS.find((r) => gap <= r.maxGap).w;
+  if (gap > 0) test('ahead', Object.fromEntries(INTERP_IDS.map((id) => [id, row[id] / GAP_WEIGHTS[0].w[id]])));
+  if (item.affinity?.length) test('looks', Object.fromEntries(item.affinity.map((id) => [id, AFFINITY_MULT])));
+  const expr = expressionOf(state);
+  test('village', Object.fromEntries(Object.entries(bodyOf(state, village).interp ?? {}).map(([id, m]) => [id, scaled(m, expr)])));
+  for (const m of STAT_WEIGHT_MODS) if (state.stats[m.stat] >= m.min) test(m.stat, { [m.interp]: m.mult });
+  if (state.mood && state.tick < state.mood.until) {
+    test(Object.keys(CONFIG.moods).find((id) => CONFIG.moods[id].interp === state.mood.interp), { [state.mood.interp]: state.mood.mult });
+  }
+  // 被当成工具是"看懂了"：没有特别大的助力时，要么正好到了用得上的时候，要么是运气好
+  const enough = interp === 'tool' ? 1.3 : 1.15;
+  const out = found.filter(([, lift]) => lift >= enough).sort((a, b) => b[1] - a[1]).map(([why]) => why);
+  if (interp === 'tool') out.push(gap >= 3 ? 'luck' : obsoleteMult(state, item) < 1 ? 'old' : 'ready');
+  return out.slice(0, 2);
 }
 
 /** 这件物品现在是不是已经过时了：返回效果的折扣（1 = 不打折） */

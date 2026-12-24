@@ -129,7 +129,7 @@ export function createWorld(seed) {
     stats: { contentment: 50, faith: 30, aggression: 40 },
     time: 0,
     dread: null, // { act, tool, share, since }：有数值在危机倒计时，这么多人先露出那个结局的样子（downfall.js 的 dread）
-    lookAt: null, // { p, until }：有东西从天上掉下来时，附近的居民抬头看
+    notices: [], // 玩家刚做的事惊动了谁（见 notice）
   };
   setEra(world, 0, true);
   return world;
@@ -463,6 +463,36 @@ export function summon(world, art, count = 9) {
   }
 }
 
+// 玩家的一举一动，附近的人看见了是什么反应。act / alt：两种动作，altShare 是做后一种的比例；
+// share：多少人有反应；reach：离多远看得见（长度单位）；secs：多久
+const NOTICES = {
+  carry: { act: 'gaze', alt: 'gape', altShare: 0.45, share: 0.7, reach: 17, secs: 0.4 }, // 有东西悬在头顶（悬着的时候一直续）
+  drop: { act: 'gape', alt: 'wave', altShare: 0.5, share: 1, reach: 36, secs: 0.8 },
+  scan: { act: 'gaze', alt: 'wave', altShare: 0.35, share: 0.75, reach: 34, secs: 2.6 },
+  hello: { act: 'wave', alt: 'gaze', altShare: 0.4, share: 0.4, reach: 34, secs: 2.4 }, // 点了村名
+  flora: { act: 'fist', alt: 'gape', altShare: 0.4, share: 0.6, reach: 30, secs: 3.6 }, // 少了柴火
+  fauna: { act: 'pray', alt: 'fist', altShare: 0.4, share: 0.6, reach: 30, secs: 3.6 }, // 祭司说是好兆头，牧人不这么看
+  mineral: { act: 'gape', alt: 'gaze', altShare: 0.5, share: 0.6, reach: 30, secs: 3.6 }, // 天上的人也要自己挖石头
+  envy: { act: 'fist', alt: 'gape', altShare: 0.35, share: 0.6, reach: 34, secs: 4 }, // 又是那个村
+};
+
+/** 让 p 附近的人对玩家刚做的事有反应。face：他们朝哪儿看（不写就是 p）。同一种反应只留最新的一个 */
+export function notice(world, kind, p, face = p, key = kind) {
+  const n = NOTICES[kind];
+  world.notices = world.notices.filter((x) => x.key !== key && x.until > world.time);
+  world.notices.push({ ...n, key, p, face, cos: Math.cos(n.reach * U), until: world.time + n.secs });
+}
+
+/** 这个人现在对哪件事有反应。正围着礼物看的人不分心 */
+function noticedBy(world, r) {
+  if (r.target?.kind === 'artifact') return null;
+  for (let i = world.notices.length - 1; i >= 0; i--) {
+    const n = world.notices[i];
+    if (world.time < n.until && (r.seed * 4.73) % 1 < n.share && dot(r.p, n.p) > n.cos) return n;
+  }
+  return null;
+}
+
 /** 物品落地：最近的一批居民跑过去围观 */
 export function attractResidents(world, art, count = 9) {
   const near = world.residents
@@ -701,8 +731,6 @@ export function stepWorld(world, dt) {
     }
   }
 
-  const look = world.lookAt && world.time < world.lookAt.until ? world.lookAt : null;
-  const lookCos = Math.cos(36 * U);
   const omen = world.omen && world.time < world.omen.until ? world.omen : null;
   const dread = world.dread;
   const residents = world.residents;
@@ -711,6 +739,7 @@ export function stepWorld(world, dt) {
   for (const r of residents) {
     r.t += dt;
     let facing = null;
+    let look = null;
 
     if (r.cast) {
       // 结局演出里派到了位置：小跑过去，到了就一直做那个动作
@@ -740,13 +769,13 @@ export function stepWorld(world, dt) {
       r.tool = null;
       r.until = r.t + 0.6;
       if (omen.p || omen.face) facing = tangentToward(r.p, omen.p ?? omen.face);
-    } else if (look && r.target?.kind !== 'artifact' && dot(r.p, look.p) > lookCos) {
-      // 抬头看天上掉下来的东西
+    } else if (world.notices.length && (look = noticedBy(world, r))) {
+      // 玩家刚做的事惊动了他：停下来看、指、挥拳头。之后各自散开，不会一起转身
       r.state = 'act';
-      r.act = 'wave';
+      r.act = (r.seed * 2.91) % 1 < look.altShare ? look.alt : look.act;
       r.tool = null;
-      r.until = r.t + 0.5;
-      facing = tangentToward(r.p, look.p);
+      r.until = r.t + 0.3 + (r.seed % 1) * 0.9;
+      facing = tangentToward(r.p, look.face);
     } else if (r.state === 'walk' && r.target) {
       const remain = angleBetween(r.p, r.target.p);
       const speed = r.speed * (r.shape?.speed ?? 1) * (r.walkProp === 'spear' ? 1.3 : 1) * (remain > 7 * U ? r.rush ?? 1 : 1);

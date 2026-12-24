@@ -1,7 +1,7 @@
 // 天上飘的云（纯布景）。云不受光照 —— 以前受光时背光面发灰，看着像飘着的石头。
 // 改用顶点色自己做层次：下面蓝紫、上面发亮，轮廓处渐渐透明，所以边是软的。
 import { makeRng, next } from '../../rng.js';
-import { TAU, C, clamp, cross, anyPerp, icoSphere } from './glkit.js';
+import { TAU, C, clamp, cross, anyPerp, icoSphere, len3 } from './glkit.js';
 import { PLANET_R } from './sim.js';
 import { softPatch } from './ground.js';
 
@@ -62,7 +62,7 @@ function softPuff(mesh, x, y, z, rx, ry, rz, alpha, eye, low = LOW, high = HIGH)
       const ny = m[1] * a + m[4] * b + m[7] * c;
       const nz = m[2] * a + m[5] * b + m[8] * c;
       const dx = eye[0] - px, dy = eye[1] - py, dz = eye[2] - pz;
-      const f = (nx * dx + ny * dy + nz * dz) / (Math.hypot(nx, ny, nz) * Math.hypot(dx, dy, dz) || 1);
+      const f = (nx * dx + ny * dy + nz * dz) / (len3(nx, ny, nz) * len3(dx, dy, dz) || 1);
       vx[k] = px; vy[k] = py; vz[k] = pz;
       see[k] = f;
       up[k] = uy;

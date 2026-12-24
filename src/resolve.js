@@ -15,7 +15,7 @@ import {
   applyDeltas, zoneOf, foundedVillages, expressionOf, saveCheckpoint, pushLog, secondsOf, ticksOf, generationsBetween,
   giftCounts, envyOf,
 } from './state.js';
-import { rollInterpretation, interpretationEffects } from './interpret.js';
+import { rollInterpretation, interpretationEffects, whyRead } from './interpret.js';
 import { chance } from './rng.js';
 
 const inRange = (v, min = -Infinity, max = Infinity) => v >= min && v <= max;
@@ -98,13 +98,14 @@ function settle(state, p) {
   if (p.type === 'item') {
     const item = ITEM_BY_ID[p.itemId];
     const interp = rollInterpretation(state, item, p.village);
+    const why = whyRead(state, item, interp, p.village); // 给界面解释用，不影响结果
     const want = interpretationEffects(state, item, interp, p.village);
     // 上一件礼物刚被当成武器，这一件又是：大家厌战，满足额外下降
     const weary = interp === 'weapon' && state.artifacts.at(-1)?.interp === 'weapon';
     if (weary) want.contentment = (want.contentment ?? 0) - CONFIG.warWeary;
     const deltas = applyDeltas(state, want);
     state.artifacts.push({ itemId: item.id, interp, tick: state.tick, era: state.era, village: p.village, dropId: p.dropId });
-    pushLog(state, { kind: 'item', itemId: item.id, interp, era: state.era, village: p.village, dropId: p.dropId, index: state.artifacts.length - 1, deltas });
+    pushLog(state, { kind: 'item', itemId: item.id, interp, era: state.era, village: p.village, dropId: p.dropId, index: state.artifacts.length - 1, why, deltas });
     if (weary) pushLog(state, { kind: 'weary', village: p.village });
     // 偏心：这个村已经比别人多收了好几件，别的村看在眼里
     const envy = envyOf(state, p.village);

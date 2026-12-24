@@ -4,13 +4,14 @@ import { icon } from './icons.js';
 import {
   createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
   gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf, envyOf,
-  foundedVillages, isVillageRevealed,
+  foundedVillages, isVillageRevealed, generationOf,
 } from '../state.js';
 import { interpretProbabilities } from '../interpret.js';
-import { itemLine, rediscoverLine, villageNote } from './lines.js';
+import { itemLine, rediscoverLine, villageNote, whyLine } from './lines.js';
 import { showcaseOf } from './showcase.js';
 import { stepGame, crisisLeft } from '../resolve.js';
 import { record, dueToRecord } from '../incident.js';
+import { freeze } from '../hindsight.js';
 import { autoRun, makeStrategyRng } from '../autoplay.js';
 import { randomSeedString } from '../rng.js';
 import { CONFIG } from '../../data/config.js';
@@ -21,7 +22,7 @@ import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { getLang, setLang, listSep, t, tx } from '../i18n.js';
-import { applyStaticI18n, statLabel } from './dom.js';
+import { applyStaticI18n, statLabel, fmtDelta, deltaChips } from './dom.js';
 import { renderTopbar, refreshTopbar, renderStats, refreshStats, popStats } from './hud.js';
 import { renderFeed, appendFeed } from './chronicle.js';
 import { renderCargo, refreshCargo, renderTip } from './cargo.js';
@@ -133,6 +134,8 @@ export function mountUI(root, { seed, debug }) {
   // menu：null = 在游戏里；'title' = 主页面；'settings' = 设置面板。menuFrom：设置是从主页面还是从游戏里打开的
   const ui = { armed: null, detail: null, speed: 1, resume: 1, muted: audio.isMuted(), menu: 'title', menuFrom: 'title' };
   ui.curve = []; // 三条数值每秒记一次，提前失败时用来画事故曲线（incident.js）。回退后自动截掉后面的
+  ui.last = null; // 上一局怎么结束的（只记到关掉页面为止，不存到设备上）：开场白和评估表会提到它
+  ui.brink = {}; // 三条数值各自最近一次进红区时的完整状态，失败时用来推演当时还来不来得及（hindsight.js）
   ui.uncovered = new Set(); // 评估表附件里已经揭开的是哪几个村（换语言、合上再打开都还是揭开的）
   ui.lastSeen = -1; // 最近观察或点过名字的村（线索板放不下时只展开它的线索）
   let started = false; // 玩家有没有从主页面进过游戏
@@ -212,7 +215,7 @@ export function mountUI(root, { seed, debug }) {
     renderStats(els.stats, state);
     if (signalStage >= 0 && state.phase === 'review' && !reviewOpen) renderSignal(els.overlay, state, { stage: signalStage });
     else if (downfallAt && state.phase === 'review') renderDownfall(els.overlay, state);
-    else renderReview(els.overlay, state, { open: reviewOpen, excuse, uncovered: ui.uncovered, curve: ui.curve });
+    else renderReview(els.overlay, state, { open: reviewOpen, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
     if (debug) renderDebug(els.debug, state, { collapsed: debugCollapsed });
     planet.setLabels(state.villages.map((v, i) => (isVillageFounded(state, i) ? { text: tx(v.name), tag: villageTag(v) } : null)));
     document.title = root.querySelector('.brand')?.textContent || document.title;
@@ -229,7 +232,7 @@ export function mountUI(root, { seed, debug }) {
     // 有数值离开安全区，说明该让玩家看到神迹了
     if (ui.firstGame && !ui.kitOpen && (state.era > 0 || Object.values(state.stats).some((v) => zoneOf(v) !== 'safe'))) ui.kitOpen = true;
     refreshTopbar(els.topbar, state, ui);
-    refreshStats(els.stats, state);
+    refreshStats(els.stats, state, previewNow());
     refreshCargo(els.cargo, state, ui);
     renderHint();
     els.pause.classList.toggle('on', ui.speed === 0 && state.phase === 'play');
@@ -294,7 +297,7 @@ export function mountUI(root, { seed, debug }) {
     const note = bossNote(e, phone.boss);
     // 同一条警告、同一种危机，这一局里第几次了
     const nth = e.kind === 'warn' || e.kind === 'crisis' ? (phone.told[e.kind + e.key] = (phone.told[e.kind + e.key] ?? -1) + 1) : 0;
-    const parts = partsOf(e, { nth, again: !ui.firstGame, seed: state.seed });
+    const parts = partsOf(e, { nth, again: !ui.firstGame, seed: state.seed, after: ui.last?.seed === state.seed ? null : ui.last?.ending });
     return note ? [...parts, { gen: e.gen, cls: 'vrell', ...note, wait: 2.6, ping: true }] : parts;
   }
 
@@ -411,6 +414,23 @@ export function mountUI(root, { seed, debug }) {
     else if (step === 'stats' && coachClock > 20) coachDone('stats');
   }
 
+  /** 采集的标签：第一行拿到什么，第二行有没有人看见、看见了会怎样 */
+  function gatherLabel(probe) {
+    const seen = probe.village >= 0;
+    const sample = SAMPLE_BY_ID[probe.kind];
+    const got = t('toast.gather', { n: seen ? GATHER.villageYield : GATHER.wildYield, name: sample.name });
+    const moved = Object.entries(sample.local).map(([k, v]) => `${statLabel(k)} ${fmtDelta(v)}`).join(' · ');
+    return `${got}\n${seen ? t('gather.seen', { village: state.villages[probe.village].name, moved }) : t('gather.unseen')}`;
+  }
+
+  /** 这一下要是做了，会把哪几条数值推到哪里：只有结果确定的事（神迹、采集）才预告，礼物会被看成什么没人知道 */
+  function previewNow() {
+    if (state.phase !== 'play' || ui.menu) return null;
+    if (drag?.started) return drag.kind === 'miracle' ? MIRACLE_BY_ID[drag.id].effects : drag.kind === 'gather' ? drag.local : null;
+    if (ui.armed?.kind === 'gather' && aim.local) return aim.local;
+    return ui.detail?.kind === 'miracle' ? MIRACLE_BY_ID[ui.detail.id].effects : null;
+  }
+
   /** 已经观察清楚的村子：这件东西在那里会被看成什么的概率。没摸清的村返回空串 */
   function villageOdds(itemId, village) {
     if (village < 0 || !isVillageRevealed(state, village)) return '';
@@ -419,17 +439,29 @@ export function mountUI(root, { seed, debug }) {
   }
 
   // "先点物品、再点村落"的投法：鼠标停在已经领先太多的村落上时，鼠标旁边出现和拖拽时一样的橙色提醒
+  // 点选"采集"时：鼠标指着的那样东西能拿几份、有没有人看见、看见了哪条数值会动
   let armTip = null;
+  let aim = { x: -1, y: -1, local: null }; // 鼠标最后在哪、那里采一下会推动哪几条数值（没人看见就是 null）
   function armedHover(x, y) {
     const a = ui.armed;
     let warn = false;
     let odds = '';
+    let label = '';
+    aim = { x, y, local: null };
+    if (a?.kind === 'gather' && !drag && !ui.menu && canGather(state) && document.elementFromPoint(x, y) === els.canvas) {
+      const hit = planet.pick(x, y);
+      const probe = hit && planet.probe(hit.p);
+      if (probe) {
+        label = gatherLabel(probe);
+        aim.local = probe.village >= 0 ? SAMPLE_BY_ID[probe.kind].local : null;
+      }
+    }
     if (a?.kind === 'item' && !drag && !ui.menu && state.phase === 'play' && document.elementFromPoint(x, y) === els.canvas) {
       const hit = planet.pick(x, y);
       warn = !!hit && hit.ok && envyOf(state, hit.village) > 0;
       if (hit?.ok) odds = villageOdds(a.id, hit.village);
     }
-    if (!warn && !odds) {
+    if (!warn && !odds && !label) {
       armTip?.remove();
       armTip = null;
       return;
@@ -439,7 +471,7 @@ export function mountUI(root, { seed, debug }) {
       document.body.appendChild(armTip);
     }
     armTip.className = `drag-ghost${warn ? ' warn' : ''}`;
-    const name = warn ? t('drop.envy', { name: ITEM_BY_ID[a.id].name }) : tx(ITEM_BY_ID[a.id].name);
+    const name = label || (warn ? t('drop.envy', { name: ITEM_BY_ID[a.id].name }) : tx(ITEM_BY_ID[a.id].name));
     const text = odds ? `${name}\n${odds}` : name;
     if (armTip.textContent !== text) armTip.textContent = text;
     armTip.style.transform = `translate(${x}px, ${y}px) translate(-50%, -160%)`;
@@ -447,7 +479,7 @@ export function mountUI(root, { seed, debug }) {
 
   function renderHint() {
     const a = ui.armed;
-    if (armTip && a?.kind !== 'item') armedHover(-1, -1); // 已经不在点选状态了：收起提醒
+    if (armTip && a?.kind !== 'item' && (a?.kind !== 'gather' || !canGather(state))) armedHover(-1, -1); // 已经不在点选状态了：收起提醒
     const text =
       a?.kind === 'item'
         ? t('stage.armed', { name: ITEM_BY_ID[a.id].name })
@@ -589,7 +621,7 @@ export function mountUI(root, { seed, debug }) {
     ui.menu = null;
     drawMenu();
     reviewOpen = true;
-    renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve });
+    renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
   }
 
   // ───── 配乐：哪个场景放哪一首（作者 2026-12-13 选定，曲子见 data/credits.js） ─────
@@ -619,13 +651,15 @@ export function mountUI(root, { seed, debug }) {
   }
 
   function newGame(newSeed) {
+    if (state?.phase === 'review') ui.last = { ending: state.ending, failed: state.failed, era: state.era, gens: generationOf(state), seed: state.seed };
     state = createGame(newSeed);
     ui.curve.length = 0;
+    ui.brink = {};
     record(ui.curve, state);
     strategyRng = makeStrategyRng(state);
     reviewOpen = false;
     ui.armed = null;
-    ui.firstGame = !coachSeen();
+    ui.firstGame = !coachSeen() && !ui.last; // 第一局没走完引导就失败了：第二局不再从头念一遍规矩
     ui.showAll = false;
     ui.kitOpen = false;
     kbdVillage = null;
@@ -642,8 +676,8 @@ export function mountUI(root, { seed, debug }) {
     root.classList.add('settling'); // 鼠标还停在刚才那个按钮的位置：真的挪动之前，不弹数值条的说明
     planet.setGame(state);
     setSpeed(1);
-    // 第一次玩：时间先停着，等玩家投下第一件东西再走
-    coach = coachSeen() ? -1 : 0;
+    // 第一次玩：时间先停着，等玩家投下第一件东西再走。上一局没讲完的，从没讲到的那一步接着讲
+    coach = coachSeen() ? -1 : ui.last && coach > COACH.indexOf('reveal') ? coach : 0;
     coachClock = 0;
     if (coach === 0) setSpeed(0);
     if (debug) {
@@ -668,7 +702,8 @@ export function mountUI(root, { seed, debug }) {
   }
 
   /** 整个界面和星球对齐到当前状态（回退、调试改数值、自动对局之后） */
-  function resync() {
+  function resync(rewound = false) {
+    if (rewound) ui.brink = {}; // 倒回去了：记下的那几刻已经不算数
     if (debug) window.game = state;
     stopEnding();
     stageClear();
@@ -686,10 +721,16 @@ export function mountUI(root, { seed, debug }) {
   }
 
   // ───── 时间 ─────
+  /** 有数值刚进红区（就在最近这几步里）：把这一刻记下来 */
+  function noteBrink(steps = 1) {
+    for (const id of Object.keys(state.crisis)) if (state.tick - state.crisis[id].since < steps) ui.brink[id] = freeze(state);
+  }
+
   /** 把引擎往前推 n 步，然后照着新出现的日志条目更新界面 */
   function advance(n) {
     while (n-- > 0 && state.phase === 'play') {
       stepGame(state);
+      noteBrink();
       if (dueToRecord(ui.curve, state)) record(ui.curve, state);
     }
     flushLog();
@@ -722,6 +763,9 @@ export function mountUI(root, { seed, debug }) {
           break;
         case 'combo':
           stagePush('card', comboCard(e, state.artifacts.length - 1)); // 现在就记下是哪件礼物凑成的，排队时可能又投了别的
+          break;
+        case 'envy':
+          planet.envy(e.village, t('stage.envy'));
           break;
         case 'warn':
           audio.play('warn');
@@ -756,15 +800,19 @@ export function mountUI(root, { seed, debug }) {
   }
 
   // ───── 舞台底部的卡片：左边是地面镜头（planet/pip.js 画在里面），右边是一句话 ─────
-  /** kind：'item' 揭晓 / 'combo' 组合 / 'redis' 重新发现，决定边框颜色。stamp：{ text, cls }，像盖章一样砸下来 */
-  function showCard({ kind, head, text, stamp = null, secs = 6.5 }) {
+  /**
+   * kind：'item' 揭晓 / 'combo' 组合 / 'redis' 重新发现，决定边框颜色。stamp：{ text, cls }，像盖章一样砸下来。
+   * deltas：这一下让哪些数值变了多少；why：为什么会这样。两样写在卡片最下面，让人把"投了什么"和"变了什么"连起来
+   */
+  function showCard({ kind, head, text, stamp = null, deltas = null, why = '', secs = 6.5 }) {
     if (card) coachDone('reveal'); // 上一张已经给人看过了
     clearTimeout(cardFade);
     const body = els.quote.querySelector('.quote-body');
-    body.innerHTML = `<div class="quote-head"><span></span>${stamp ? `<b class="stamp big ${stamp.cls}"></b>` : ''}</div><p></p>`;
+    body.innerHTML = `<div class="quote-head"><span></span>${stamp ? `<b class="stamp big ${stamp.cls}"></b>` : ''}</div><p></p>${deltas || why ? `<div class="quote-foot">${deltaChips(deltas)}<small></small></div>` : ''}`;
     body.querySelector('.quote-head span').textContent = head;
     if (stamp) body.querySelector('.stamp').textContent = stamp.text;
     body.querySelector('p').textContent = text;
+    if (why) body.querySelector('small').textContent = why;
     els.quote.className = `quote-pop ${kind} on`;
     root.classList.add('carding'); // 引导的气泡先让开
     card = { left: secs, age: 0 };
@@ -787,6 +835,9 @@ export function mountUI(root, { seed, debug }) {
       head: t('report.itemHeadAt', { item: ITEM_BY_ID[e.itemId].name, village: state.villages[e.village]?.name }),
       stamp: { text: tx(INTERPS[e.interp].name), cls: e.interp },
       text: itemLine(state, e),
+      deltas: e.deltas,
+      why: whyLine(state, e),
+      secs: ui.firstGame ? 9 : 7.5, // 第一局多留一会儿：三样东西要看
     });
   }
 
@@ -797,14 +848,14 @@ export function mountUI(root, { seed, debug }) {
     while (index > 0 && !(state.artifacts[index].itemId === e.itemId && state.artifacts[index].rediscovered)) index--;
     planet.peekGift(index);
     audio.play('sparkle');
-    showCard({ kind: 'redis', head: t('report.rediscoverHead', { item: ITEM_BY_ID[e.itemId].name }), text: rediscoverLine(e), secs: 7 });
+    showCard({ kind: 'redis', head: t('report.rediscoverHead', { item: ITEM_BY_ID[e.itemId].name }), text: rediscoverLine(e), deltas: e.deltas, secs: 7 });
     return 1;
   }
 
   const comboCard = (e, index) => () => {
     planet.peekGift(index);
     audio.play('sparkle');
-    showCard({ kind: 'combo', head: t('report.comboHead', { name: COMBO_BY_ID[e.combo].name }), text: tx(COMBO_BY_ID[e.combo].text) });
+    showCard({ kind: 'combo', head: t('report.comboHead', { name: COMBO_BY_ID[e.combo].name }), text: tx(COMBO_BY_ID[e.combo].text), deltas: e.deltas });
     return 1;
   };
 
@@ -934,7 +985,10 @@ export function mountUI(root, { seed, debug }) {
     const h = els.tip.offsetHeight;
     let x = r.left - w - 10; // 投放仓在右边，提示默认出现在格子左侧
     if (x < 8) x = Math.min(window.innerWidth - w - 8, r.right + 10);
-    const y = Math.max(8, Math.min(window.innerHeight - h - 8, r.top - 4));
+    // 停在神迹上时数值条正在预告会推到哪里：说明让到数值条上面，不能盖住它
+    const bars = els.stats.getBoundingClientRect();
+    const floor = x < bars.right ? bars.top : window.innerHeight;
+    const y = Math.max(8, Math.min(floor - h - 8, r.top - 4));
     els.tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
@@ -1002,6 +1056,7 @@ export function mountUI(root, { seed, debug }) {
   function autoWatch(seconds) {
     for (; seconds > 0 && state.phase === 'play'; seconds--) {
       autoRun(state, strategyRng, 1, 'careful');
+      noteBrink(CONFIG.tps);
       record(ui.curve, state);
     }
   }
@@ -1088,6 +1143,7 @@ export function mountUI(root, { seed, debug }) {
     audio.play('gather', res.kind);
     coachDone('gather');
     toast(t('toast.gather', { n: res.n, name: SAMPLE_BY_ID[res.kind].name }), 2200);
+    if (ui.armed?.kind === 'gather') armedHover(aim.x, aim.y); // 那样东西已经不在了：鼠标没动也要重新看一眼底下是什么
     flushLog();
     refresh();
   }
@@ -1275,12 +1331,12 @@ export function mountUI(root, { seed, debug }) {
         return;
       }
       reviewOpen = true;
-      renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve });
+      renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
     },
     rollback: () => {
       if (!rollback(state)) return;
       reviewOpen = false;
-      resync();
+      resync(true);
       // 回退批复是一条新消息：让手机响一声、记一条未读
       phone.unread = 1;
       audio.play('msg');
@@ -1289,7 +1345,7 @@ export function mountUI(root, { seed, debug }) {
     'open-result': () => {
       if (state.phase === 'play' || signalStage >= 0 || downfallAt) return; // 还没演完
       reviewOpen = true;
-      renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve });
+      renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
     },
     'new-run': () => {
       newGame(randomSeedString());
@@ -1530,9 +1586,9 @@ export function mountUI(root, { seed, debug }) {
       drag.hit = probe ? hit : null;
       drag.far = !!hit && !probe;
       planet.setHover(hit ? { village: probe ? probe.village : -1, p: hit.p, itemId: null } : null);
+      drag.local = probe && probe.village >= 0 ? SAMPLE_BY_ID[probe.kind].local : null;
       if (probe) {
-        const n = probe.village >= 0 ? GATHER.villageYield : GATHER.wildYield;
-        label = t('toast.gather', { n, name: SAMPLE_BY_ID[probe.kind].name });
+        label = gatherLabel(probe);
       } else if (hit) {
         label = t('gather.none');
       }

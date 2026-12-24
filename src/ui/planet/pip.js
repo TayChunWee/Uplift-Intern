@@ -3,6 +3,7 @@
 // 然后照常清空整张画布画主场景。这样不用第二个 WebGL 上下文，外框的圆角和淡出交给 CSS 就行。
 // 只是画面：不抢主镜头、不改规则。卡片什么时候收由 app.js 管（closeCard）。
 import { C, TAU, cross, dot, norm, anyPerp, tangentToward, perspective, Mesh } from './glkit.js';
+import { cullFor } from './cells.js';
 import { PLANET_R, FOOTPRINT } from './sim.js';
 import { drawFauna } from './fauna.js';
 import { buildingFx, buildBuilding, SMOKE_AT, buildSmoke, lookFor, drawResident } from './models.js';
@@ -148,7 +149,7 @@ export function createPip(host) {
    * 主场景开画之前调用。隔一帧画一次（小窗口 30 帧足够了），外框里的画布会留着上一次的内容。
    * glCanvas：WebGL 画布；buffers：主场景的缓冲区，另外用到 pipDyn、pipAlpha
    */
-  function render({ renderer, glCanvas, buffers, world, time, waves, tint, light, dpr }) {
+  function render({ renderer, glCanvas, buffers, world, time, waves, tint, light, dpr, culled }) {
     if (!art) return;
     tick++;
     if (!fresh && tick % 2) return;
@@ -166,8 +167,9 @@ export function createPip(host) {
     build(world, time);
     renderer.upload(buffers.pipDyn, dyn, true);
     renderer.upload(buffers.pipAlpha, alpha, true);
-    renderer.begin(w, h, { proj: perspective(FOV, w / h, 1, 400), rot: cam.rot, shift: cam.shift, off: [0, 0], light, tint, clear: SKY, time: waves, radius: R });
-    renderer.draw(buffers.planet);
+    const lens = { proj: perspective(FOV, w / h, 1, 400), rot: cam.rot, shift: cam.shift, off: [0, 0] };
+    renderer.begin(w, h, { ...lens, cull: culled ? cullFor(lens) : null, light, tint, clear: SKY, time: waves, radius: R });
+    for (const b of [buffers.planet, buffers.flora, buffers.floraNear]) renderer.draw(b);
     renderer.transparent(true);
     renderer.draw(buffers.shade);
     renderer.draw(buffers.ground);

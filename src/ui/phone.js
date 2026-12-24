@@ -1,6 +1,7 @@
 // 手机：上司 Vrell 发来的话都在这里，像聊天一样一条条出现；地面日志只留星球上发生的事。
 // 只是界面：消息全部来自 state.log 里已有的条目，不影响结算。文字在显示的时候才取，所以换语言后会跟着变。
 import { CONFIG } from '../../data/config.js';
+import { ENDING_BY_ID } from '../../data/endings.js';
 import { t } from '../i18n.js';
 import { esc, statLabel } from './dom.js';
 
@@ -19,9 +20,10 @@ export function isPhoneEntry(e) {
 /**
  * 一条日志拆成几条消息。cls：vrell 普通消息 / alert 红色的最后通牒 / sys 居中的系统提示。
  * wait：上一条出现后隔几秒再出现（真实时间）。ping：出现时响一声（警告和危机自己有音效，就不再响）。
- * nth：同一条警告（危机）这一局里第几次了，第二次起换一句；again：不是第一局了，简报只发两句新的。
+ * nth：同一条警告（危机）这一局里第几次了，第二次起换一句；again：不是第一局了，简报只发两句新的；
+ * after：上一局的结局（同一次打开页面里），第一句就拿它说事。
  */
-export function partsOf(e, { nth = 0, again = false, seed = '' } = {}) {
+export function partsOf(e, { nth = 0, again = false, seed = '', after = null } = {}) {
   // 这一局第一次有村落因为偏心不满：上司提醒一句。这条日志本身仍然留在地面日志里
   if (e.kind === 'envy') return e.first ? [{ gen: e.gen, cls: 'vrell', key: 'vrell.envy', wait: 1.4, ping: true }] : [];
   if (!isPhoneEntry(e)) return [];
@@ -32,8 +34,9 @@ export function partsOf(e, { nth = 0, again = false, seed = '' } = {}) {
       if (again) {
         // 玩过的人不用再听一遍规矩：从几句里按种子各挑一句
         const pick = [...seed].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
-        return [`a${(pick % AGAIN_LINES) + 1}`, `b${((pick >>> 5) % AGAIN_LINES) + 1}`].map((k, i) => ({
-          ...base, cls: 'vrell', key: `phone.again.${k}`, vars: { gens }, wait: i ? 2.2 : 0.8, ping: true,
+        const first = ENDING_BY_ID[after] ? `after.${ENDING_BY_ID[after].grade === 'F' ? after : 'done'}` : `again.a${(pick % AGAIN_LINES) + 1}`;
+        return [first, `again.b${((pick >>> 5) % AGAIN_LINES) + 1}`].map((k, i) => ({
+          ...base, cls: 'vrell', key: `phone.${k}`, vars: { gens }, wait: i ? 2.2 : 0.8, ping: true,
         }));
       }
       return Array.from({ length: INTRO_PARTS }, (_, i) => ({

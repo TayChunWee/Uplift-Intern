@@ -5,7 +5,7 @@ import {
   qAxisAngle, qMul, qNorm, qToMat3, mat3Apply, perspective, C, Mesh, createRenderer,
 } from './glkit.js';
 import {
-  PLANET_R, VILLAGE_RADIUS, DROP_ZONE, polar, activeVillages, createWorld, setEra, stepWorld, placeArtifact, syncArtifacts, attractResidents, summon,
+  PLANET_R, VILLAGE_RADIUS, DROP_ZONE, polar, activeVillages, createWorld, setEra, stepWorld, placeArtifact, syncArtifacts, attractResidents, summon, notice,
   dropCheck, dropBlocks, addPending, settleArtifact, removeArtifact, gatherProbe, regrowDeco, openSpot,
 } from './sim.js';
 import { createFauna, stepFauna, drawFauna, scareProwlers, setProwlers } from './fauna.js';
@@ -15,7 +15,9 @@ import {
   buildBuilding, buildingFx, SMOKE_AT, buildSmoke, buildDeco, buildItem, buildArtifact, buildShip,
   lookFor, updatePose, drawResident, shapeFor,
 } from './models.js';
-import { buildSurface, buildScenery } from './terrain.js';
+import { makeRng } from '../../rng.js';
+import { buildSurface, buildPeaks, plantFlora, buildFlora } from './terrain.js';
+import { CELLS, byCell, cellMarks, cellTable, cullFor } from './cells.js';
 import { buildGround, softPatch } from './ground.js';
 import { createSky, drawSky } from './sky.js';
 import { createTraffic, drawTraffic } from './traffic.js';
@@ -67,7 +69,9 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   if (!renderer) console.error('WebGL is not available: the planet view is disabled.');
 
   const buffers = renderer && {
-    planet: renderer.makeBuffer(),
+    planet: renderer.makeBuffer(), // 地面和山
+    flora: renderer.makeBuffer(), // 花草：三分之一，多远都画
+    floraNear: renderer.makeBuffer(), // 其余三分之二，拉近了才画
     ground: renderer.makeBuffer(), // 建筑脚下的影子和村中心的空地（半透明，贴地）
     fixed: renderer.makeBuffer(),
     fixedOld: renderer.makeBuffer(), // 换时代的光波扫过去之前，还没换掉的旧房子
@@ -98,10 +102,13 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   let shadeMesh = null;
   let decoParts = []; // 每样树石在 deco 和 shade 两个网格里各占哪一段顶点 { d, at: [起点, 个数], foot: [起点, 个数], shown }
   let planetMesh = null; // 留着一份：显卡上下文恢复时直接重新上传
-  let planetFar = 0; // 拉远时星球本体只画前面这么多个顶点：花草只留三分之一
+  let planetCells = null; // 地面分成 80 块，各在哪一段（cells.js）
+  let floraMesh = null;
+  let floraNearMesh = null;
   const alphaMesh = new Mesh(8000);
   const pip = renderer ? createPip(stage?.querySelector('.quote-pop')) : null; // 地面镜头装在舞台底部的卡片里
   let lost = false; // 显卡上下文丢了，还没恢复
+  let culled = true; // 只画看得见的那些块；调试时可以关掉来对照
   // 画在星球画布前面的一层 2D 画布：目前只有日食的太阳用
   const front = document.createElement('canvas');
   front.className = 'planet-front';
@@ -132,6 +139,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   let view = { w: 1, h: 1, cx: 0, cy: 0, fit: 560, fpx: 1300, pxPerUnit: 3 };
   let ship = { dir: [1, 0, 0], axis: [0, 1, 0], alt: ORBIT };
   let speed = 1; // 游戏时间的倍速（0 = 暂停）：居民、动物、落地和神迹演出都跟着它走；镜头和拖动不受影响
+  const puzzled = { village: -1, at: -9 }; // 物品正悬在哪个村头顶、上次冒问号是什么时候
   let pops = []; // 物品被认定之后弹出来的小标签 { p, el, t }
   let beams = []; // 正在进行的采集 { p, kind, thing, t }
   let banner = null; // 新时代的大字 { text, t }
@@ -445,6 +453,15 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   function setHover(h) {
     hover = h;
     idleFor = 0;
+    const v = h?.itemId && !h.bad ? h.village : -1;
+    if (v !== puzzled.village) {
+      // 换了一个村：头顶冒个问号。来回晃的时候不要一直冒
+      if (v >= 0 && time - puzzled.at > 0.8) {
+        pop(world.villages[v].c, '?', 'huh', v);
+        puzzled.at = time;
+      }
+      puzzled.village = v;
+    }
   }
 
   /** 玩家手里拿着物品时打开：各村能投的范围铺成绿色，放不了的地方盖上红圈 */
@@ -486,7 +503,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     plan.set(dropId, art);
     falling.push({ art, itemId, t: 0, dur: quick ? PLOP_TIME : DROP_TIME, from: R + (quick ? CARRY_H : DROP_H) });
     summon(world, art); // 趁它还在往下掉，附近的人先跑过来
-    world.lookAt = { p: art.p, until: world.time + 0.8 };
+    notice(world, 'drop', art.p);
     shipGoal = { p: art.p, until: time + 1.6 };
     idleFor = 0;
     return true;
@@ -522,14 +539,14 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     if (!show && !attract) pip?.open(art);
   }
 
-  /** 在星球表面的 p 上方弹出一个小标签，慢慢飘走 */
-  function pop(p, text, cls = '') {
+  /** 在星球表面的 p 上方弹出一个小标签，慢慢飘走。给了 village 就冒在那个村的名牌上头：村子在背面、在画面外时也看得见 */
+  function pop(p, text, cls = '', village = -1) {
     if (!labelsEl) return;
     const el = document.createElement('div');
     el.className = `vpop ${cls}`;
     el.textContent = text;
     labelsEl.appendChild(el);
-    pops.push({ p, el, t: 0 });
+    pops.push({ p, el, t: 0, village });
   }
 
   /** 丢掉所有"还没认定"的物品（开新局、回退、调试改状态之后） */
@@ -558,7 +575,11 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     }
     beams.push({ p: thing.p, kind: found.kind, thing, t: 0 });
     shipGoal = { p: thing.p, until: time + 1.8 };
-    world.lookAt = { p: thing.p, until: world.time + 1.4 };
+    // 在野外采没人知道；在村边采，看见的人各有各的想法
+    if (found.village >= 0) {
+      notice(world, found.kind, thing.p);
+      pop(world.villages[found.village].c, '!', 'huh', found.village);
+    }
     idleFor = 0;
   }
 
@@ -600,7 +621,19 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     const v = world?.villages[village];
     if (!v) return;
     scans.push({ v, t: 0 });
+    notice(world, 'scan', v.c);
     shipGoal = { p: v.c, until: time + 1.6 };
+  }
+
+  /** 礼物又送给了 village：别的村冲着那边挥拳头，头顶冒出 label（一句嘀咕） */
+  function envy(village, label) {
+    const lucky = world?.villages[village];
+    if (!lucky) return;
+    for (const v of activeVillages(world)) {
+      if (v === lucky) continue;
+      notice(world, 'envy', v.c, lucky.c, `envy${v.index}`);
+      pop(v.c, label, 'huh cross', v.index);
+    }
   }
 
   // ───── 给键盘操作用 ─────
@@ -625,6 +658,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     const facingIt = angleBetween(mat3Apply(m3, v.c), focusDir()) < 0.15;
     if (facingIt) zoom = zoom < VISIT_ZOOM * 0.8 ? VISIT_ZOOM : ZOOM_START;
     focusOn(v.c);
+    notice(world, 'hello', v.c); // 他们抬头打个招呼
     return true;
   }
 
@@ -903,7 +937,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     // 每帧重算一次：星球在转，名牌会从不动的鼠标底下移开（或移过来）
     setLabelHover(mouseAt && !pointers.size ? labelAt(mouseAt[0], mouseAt[1]) : -1);
     for (const pp of pops) {
-      const at = project(pp.p, R + 9 + pp.t * 4);
+      const plate = labelNodes[pp.village];
+      const at = plate ? plate.at && [plate.at[0], plate.at[1] - (plate.size?.[1] ?? 20) - 3 - pp.t * 5] : project(pp.p, R + 9 + pp.t * 4);
       if (!at || underPip(pipBox, at[0], at[1], 60, 26)) {
         pp.el.style.opacity = '0';
         continue;
@@ -991,12 +1026,39 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   // ───── 星球本体：地面、山和花草（terrain.js） ─────
   function buildPlanetMesh() {
     if (!renderer) return;
-    planetMesh = planetMesh ?? new Mesh(420000);
+    const rng = makeRng(`${world.seed}/scenery`);
+    planetMesh = planetMesh ?? new Mesh(260000);
     planetMesh.reset();
-    buildSurface(planetMesh, world);
-    const small = buildScenery(planetMesh, world, world.plots, world.seed);
-    planetFar = small + Math.floor((planetMesh.n - small) / 9) * 3;
+    buildSurface(planetMesh, world); // 细分球本来就是按块排的，每块一样多
+    planetCells = cellTable(planetMesh, Int32Array.from({ length: CELLS + 1 }, (_, i) => (planetMesh.n / CELLS) * i));
+    buildPeaks(planetMesh, world, rng);
+    const flora = plantFlora(world, world.plots, rng);
+    const third = Math.floor(flora.length / 3);
+    floraMesh = bakeFlora(floraMesh, flora.slice(0, third));
+    floraNearMesh = bakeFlora(floraNearMesh, flora.slice(third));
+    uploadPlanet();
+  }
+
+  function bakeFlora(mesh, list) {
+    mesh = mesh ?? new Mesh(120000);
+    mesh.reset();
+    const marks = cellMarks(mesh);
+    for (const [cell, f] of byCell(list)) {
+      marks.enter(cell);
+      buildFlora(mesh, f);
+    }
+    mesh.cells = cellTable(mesh, marks.done()[0]);
+    return mesh;
+  }
+
+  /** 开局和显卡上下文恢复时整块上传 */
+  function uploadPlanet() {
     renderer.upload(buffers.planet, planetMesh);
+    renderer.upload(buffers.flora, floraMesh);
+    renderer.upload(buffers.floraNear, floraNearMesh);
+    buffers.planet.cells = planetCells;
+    buffers.flora.cells = floraMesh.cells;
+    buffers.floraNear.cells = floraNearMesh.cells;
   }
 
   // ───── 坐标系辅助 ─────
@@ -1035,7 +1097,9 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     decoMesh.reset();
     shadeMesh.reset();
     castDecoMesh.reset();
-    for (const d of world.deco) {
+    const marks = cellMarks(decoMesh, shadeMesh, castDecoMesh);
+    for (const [cell, d] of byCell(world.deco)) {
+      marks.enter(cell);
       const at = decoMesh.n;
       const foot = shadeMesh.n;
       frameAt(decoMesh, d.p, anyPerp(d.p), R, 1);
@@ -1046,6 +1110,10 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       castBlob(castDecoMesh, decoMesh, at, decoMesh.n - at, d.p);
       decoParts.push({ d, at: [at, decoMesh.n - at], foot: [foot, shadeMesh.n - foot], cast: [cast, castDecoMesh.n - cast], shown: true });
     }
+    const [a, b, c] = marks.done();
+    buffers.deco.cells = cellTable(decoMesh, a);
+    buffers.shade.cells = cellTable(shadeMesh, b);
+    buffers.castDeco.cells = cellTable(castDecoMesh, c, true);
     uploadDeco();
   }
 
@@ -1398,6 +1466,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     else setYear(null);
 
     if (wave) stepWave(sdt);
+    if (hover?.itemId && !hover.bad && hover.village >= 0) notice(world, 'carry', hover.p);
     for (const b of beams) b.t += sdt;
     beams = beams.filter((b) => b.t < GATHER_TIME);
     for (const pp of pops) pp.t += dt;
@@ -1544,19 +1613,25 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
         renderer.upload(buffers.alpha, alphaMesh, true);
         // 画中画要在主场景之前画（借画布的一角，画完拷走再清掉）
         const waves = reduceMotion ? 0 : time;
-        pip?.render({ renderer, glCanvas: canvas, buffers, world, time, waves, tint, light: LIGHT, dpr });
-        renderer.begin(canvas.width, canvas.height, {
+        pip?.render({ renderer, glCanvas: canvas, buffers, world, time, waves, tint, light: LIGHT, dpr, culled });
+        const lens = {
           proj: perspective(FOV, w / h, Math.max(1.5, cam.d * 0.3), cam.d + R * 2.6),
           rot: mView,
           shift: cam.shift,
           off: [(view.cx - w / 2) / (w / 2), -(view.cy - h / 2) / (h / 2)],
+        };
+        renderer.begin(canvas.width, canvas.height, {
+          ...lens,
+          cull: culled ? cullFor(lens) : null,
           light: LIGHT,
           tint,
           time: waves,
           wave,
           radius: R,
         });
-        renderer.draw(buffers.planet, zoomNow < 1.9 ? planetFar : undefined);
+        renderer.draw(buffers.planet);
+        renderer.draw(buffers.flora);
+        if (zoomNow >= 1.9) renderer.draw(buffers.floraNear);
         // 贴地的东西先画完（路、脚下的暗斑、影子），再画立着的
         renderer.transparent(true);
         renderer.draw(buffers.shade);
@@ -1564,8 +1639,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
         renderer.shadows([[buffers.castDeco, 0], [buffers.castFixed, wave ? 1 : 0], [buffers.castArt, 0]]);
         renderer.transparent(false);
         renderer.draw(buffers.deco);
-        if (wave) renderer.draw(buffers.fixedOld, undefined, -1);
-        renderer.draw(buffers.fixed, undefined, wave ? 1 : 0);
+        if (wave) renderer.draw(buffers.fixedOld, -1);
+        renderer.draw(buffers.fixed, wave ? 1 : 0);
         renderer.draw(buffers.art);
         renderer.draw(buffers.crowd);
         renderer.draw(buffers.dyn);
@@ -1698,7 +1773,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       try {
         renderer.restore();
         if (world) {
-          renderer.upload(buffers.planet, planetMesh);
+          uploadPlanet();
           uploadDeco();
           fixedDirty = artDirty = true;
         }
@@ -1719,13 +1794,14 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   requestAnimationFrame(frame);
   return {
     setGame, sync, setSpeed, setAttract, arrive, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
-    castMiracle, scan, probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
+    castMiracle, scan, envy, probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
     /** 提前失败的演出：要演多久（秒），别的情况是 0；演完了没有（按画面自己的时间算，机器慢时也演得完） */
     showTime: () => show?.def?.time ?? 0,
     showDone: () => !(show?.t < show?.def?.time),
     debug: () => ({
       world, Q, cam, zoom, view, perf, project, fx: fxQueue, beams, pops, gl: renderer?.gl, show, pip: pip?.debug(), labels: labelNodes,
-      verts: { planet: planetMesh?.n ?? 0, fixed: fixedMesh.n, ground: groundMesh.n, art: artMesh.n, deco: decoMesh?.n ?? 0, crowd: crowdMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n + crowdAlpha.n },
+      verts: { planet: planetMesh?.n ?? 0, flora: (floraMesh?.n ?? 0) + (floraNearMesh?.n ?? 0), fixed: fixedMesh.n, ground: groundMesh.n, art: artMesh.n, deco: decoMesh?.n ?? 0, crowd: crowdMesh.n, dyn: dynMesh.n, alpha: alphaMesh.n + crowdAlpha.n },
+      culling: (on) => (culled = on),
       // 调试用：不等画面刷新，直接把模拟往前推若干秒（内置预览面板的刷新率很低时用它看动画的各个阶段）
       advance: (sec) => {
         for (let i = 0; i < sec / 0.033; i++) update(0.033);

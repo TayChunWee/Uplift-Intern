@@ -1,4 +1,4 @@
-// 任务结束后，每个村落去向的一句话（评估表的附件）。按这个村最常把礼物认成什么来选；none = 一件都没收到过。
+// 任务结束后，每个村落去向的一句话（评估表的附件）。按这个村最常把礼物认成什么来选；none = 一件都没收到过（新手常常只投一两个村，所以要有六句，和村子最多的时候一样多，才不会重样）。
 // 文案为 AI 草稿。成功和失败的局都会用到，所以只写村里的小事，不提文明有没有成功。
 export const EPILOGUES = {
   tool: [
@@ -30,5 +30,9 @@ export const EPILOGUES = {
   none: [
     { en: 'You never sent them anything. They asked once.', zh: '你从来没给过他们什么。他们问过一次。', ja: '彼らには何も贈らなかった。一度だけ、たずねられた。' },
     { en: 'They always thought the other villages were making it up.', zh: '他们一直以为，天上的事是别的村编出来的。', ja: '空の話は、ほかの村の作り話だとずっと思っていた。' },
+    { en: 'They put out a basket for whatever falls from the sky. So far, rain.', zh: '他们摆了个筐，接天上掉下来的东西。到现在接到的都是雨。', ja: '空から降ってくるものを受けるかごを出してある。今のところ、雨しか入っていない。' },
+    { en: 'They kept a spot clear in the square, just in case. The children nap there.', zh: '他们在村子中间留了一块空地，以防万一。现在是孩子们在那儿午睡。', ja: '念のため、村の真ん中に場所をあけてある。今は子どもたちの昼寝場所だ。' },
+    { en: 'They got by on their own. Nobody told them that was unusual.', zh: '他们靠自己过下来了。没人告诉他们，这其实很少见。', ja: '彼らは自分たちだけでやってきた。それが珍しいことだとは、誰も教えなかった。' },
+    { en: 'They have a word for you. It also means weather.', zh: '他们有一个词专门用来称呼你，也用来称呼天气。', ja: '彼らには君を指す言葉がある。天気を指すときも同じ言葉を使う。' },
   ],
 };

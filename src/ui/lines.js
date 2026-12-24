@@ -1,7 +1,11 @@
 // 台词挑选：同一件东西在不同时代、第几次被认成同一种时说不同的话。只读游戏状态，不影响结算。
+import { COMBO_BY_ID } from '../../data/combos.js';
+import { INTERPS } from '../../data/interpretations.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { MIRACLE_BY_ID } from '../../data/miracles.js';
+import { SAMPLE_BY_ID } from '../../data/samples.js';
 import { BODY_TYPES } from '../../data/villages.js';
+import { isVillageRevealed } from '../state.js';
 import { t, tx } from '../i18n.js';
 
 const EARLY_ERA = 2; // 到农耕时代为止，台词里不能出现城市、军队这类还没有的东西
@@ -19,6 +23,17 @@ export function itemLine(s, e) {
   }
   const pool = [first, ...(item.more?.[e.interp] ?? [])];
   return tx(pool[n % pool.length]);
+}
+
+/**
+ * 这件东西为什么被这么看（引擎记在日志里的 e.why，见 interpret.js 的 whyRead）。
+ * 主因是村子的脾气、而玩家还没摸清这个村时不说破（GDD §5.1），只说"说不清"。
+ */
+export function whyLine(s, e) {
+  const [first, second] = e.why ?? [];
+  const known = isVillageRevealed(s, e.village);
+  const id = first === 'village' && !known ? 'unsure' : first ?? second ?? 'chance';
+  return t('report.why', { text: t(`why.${id}`, { village: s.villages[e.village]?.name }) });
 }
 
 /** e：kind 为 'miracle' 的日志条目 */
@@ -39,4 +54,17 @@ export function villageNote(s, v, kind) {
   const body = BODY_TYPES[v.body];
   const second = s.villages.some((x) => x.id < v.id && x.body === v.body);
   return tx((second && body.second?.[kind]) || body[kind]);
+}
+
+/** 一条动过数值的日志，用几个字说是哪件事：数值条的悬停说明里用 */
+export function pushName(e) {
+  const mid = (a, b) => `${tx(a)} · ${tx(b)}`;
+  switch (e.kind) {
+    case 'item': return mid(ITEM_BY_ID[e.itemId].name, INTERPS[e.interp].name);
+    case 'miracle': return tx(MIRACLE_BY_ID[e.id].name);
+    case 'gather': return `${t('gather.name')} · ${tx(SAMPLE_BY_ID[e.sample].short)}`;
+    case 'combo': return tx(COMBO_BY_ID[e.combo].name);
+    case 'rediscover': return t('report.rediscoverHead', { item: ITEM_BY_ID[e.itemId].name });
+    default: return t('report.envyRow');
+  }
 }

@@ -849,6 +849,7 @@ export function createRenderer(canvas) {
   let loc; // 着色器里各个变量的位置
   let sun = [0, 1, 0]; // 光在星球坐标系里的方向
   let popNow = 0; // uPop 现在是几（省得每次都传）
+  let cull = null; // 这一帧的镜头看得见哪些块（cells.js）
   const made = []; // makeBuffer 建过的缓冲区：显卡上下文恢复后要一个个重建
 
   const compile = (type, src) => {
@@ -935,20 +936,33 @@ export function createRenderer(canvas) {
     b.count = mesh.n;
   }
 
-  /** count：只画前面这么多个顶点（默认全部）。pop：换时代的光波经过时怎么动，见着色器里的 uPop */
-  function draw(b, count = b.count, pop = 0) {
-    count = Math.min(count, b.count);
-    if (!count) return;
+  /** pop：换时代的光波经过时怎么动，见着色器里的 uPop。缓冲区带着分块的表（cells.js）时，只画看得见的那些块 */
+  function draw(b, pop = 0) {
+    if (!b.count) return;
     if (pop !== popNow) gl.uniform1f(loc.uPop, (popNow = pop));
     gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
     gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 40, 0);
     gl.vertexAttribPointer(loc.aNor, 3, gl.FLOAT, false, 40, 12);
     gl.vertexAttribPointer(loc.aCol, 4, gl.FLOAT, false, 40, 24);
-    gl.drawArrays(gl.TRIANGLES, 0, count);
+    if (!b.cells || !cull) {
+      gl.drawArrays(gl.TRIANGLES, 0, b.count);
+      return;
+    }
+    const seen = cull(b.cells);
+    const at = b.cells.starts;
+    const n = seen.length;
+    for (let i = 0; i < n; i++) {
+      if (!seen[i]) continue;
+      const from = at[i];
+      while (i + 1 < n && seen[i + 1]) i++; // 挨着的几块合成一次画
+      if (at[i + 1] > from) gl.drawArrays(gl.TRIANGLES, from, at[i + 1] - from);
+    }
+    if (b.count > at[n]) gl.drawArrays(gl.TRIANGLES, at[n], b.count - at[n]); // 排在最后、不分块的（山）总是画
   }
 
-  /** clear：给了颜色就只清左下角 w×h 这一块（画中画用），否则把整张画布清成透明。time：水面的波浪走到哪了 */
-  function begin(w, h, { proj, rot, shift, off, light, tint = [1, 1, 1], clear = null, time = 0, wave = null, radius = 160 }) {
+  /** cull：cells.js 的 cullFor 算出来的函数，不给就整个星球都画。clear：给了颜色就只清左下角 w×h 这一块（画中画用），否则把整张画布清成透明。time：水面的波浪走到哪了 */
+  function begin(w, h, { proj, rot, shift, off, light, tint = [1, 1, 1], clear = null, time = 0, wave = null, radius = 160, cull: seenBy = null }) {
+    cull = seenBy;
     gl.viewport(0, 0, w, h);
     if (clear) {
       gl.enable(gl.SCISSOR_TEST);
@@ -994,7 +1008,7 @@ export function createRenderer(canvas) {
     gl.stencilFunc(gl.EQUAL, 0, 0xff);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
     gl.uniform4f(loc.uSun, sun[0], sun[1], sun[2], 1);
-    for (const [b, pop] of list) draw(b, undefined, pop);
+    for (const [b, pop] of list) draw(b, pop);
     gl.uniform4f(loc.uSun, sun[0], sun[1], sun[2], 0);
     gl.disable(gl.STENCIL_TEST);
   }

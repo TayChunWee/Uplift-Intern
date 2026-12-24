@@ -1422,6 +1422,27 @@ function poseTarget(r) {
       p.headPitch = 0.4;
       p.hop = Math.abs(Math.sin(t * 13)) * 0.05;
       break;
+    case 'gaze': {
+      // 手搭在额头上往天上看
+      p.lean = -0.16;
+      p.headPitch = -0.6;
+      p.headYaw = Math.sin(t * 0.9) * 0.18;
+      p.armR = 2.35;
+      p.spreadR = -0.2;
+      p.armL = 0.12;
+      break;
+    }
+    case 'gape': {
+      // 指着天上，一颠一颠地叫旁边的人看
+      const s = Math.sin(t * 7);
+      p.headPitch = -0.5;
+      p.lean = -0.08;
+      p.armR = 2.25 + s * 0.12;
+      p.spreadR = 0.12;
+      p.armL = 0.7 + s * 0.2;
+      p.hop = Math.max(0, s) * 0.16;
+      break;
+    }
     case 'fist': {
       // 冲着天挥拳头
       const s = Math.sin(t * 8);

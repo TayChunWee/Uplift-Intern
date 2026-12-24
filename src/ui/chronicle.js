@@ -12,11 +12,11 @@ import { listSep, t, tx } from '../i18n.js';
 import { esc, deltaChips } from './dom.js';
 import { icon } from './icons.js';
 import { isPhoneEntry } from './phone.js';
-import { itemLine, miracleLine, rediscoverLine } from './lines.js';
+import { itemLine, miracleLine, rediscoverLine, whyLine } from './lines.js';
 
 /**
  * 一条日志怎么显示。
- * row：那一行的内容（已经是 HTML）；ico：行首的图标；text：点开才看到的那句话；meta：数值变化的小标签。
+ * row：那一行的内容（已经是 HTML）；ico：行首的图标；text：点开才看到的那句话；note：跟在后面的小字；meta：数值变化的小标签。
  * 没有 row 的是一句系统提示（新时代、新村落），直接显示 text。
  */
 function entryView(e, s) {
@@ -47,6 +47,7 @@ function entryView(e, s) {
         ico: icon('item', e.itemId),
         row: `<span class="entry-what">${esc(t('report.itemRow', { item: item.name, village }))}</span><span class="stamp ${e.interp}">${esc(tx(INTERPS[e.interp].name))}</span>`,
         text: itemLine(s, e),
+        note: whyLine(s, e),
         meta: deltaChips(e.deltas),
       };
     }
@@ -93,7 +94,7 @@ function fill(node, v, gen, fresh) {
          <span class="entry-ico">${v.ico}</span><span class="entry-line">${v.row}</span>
        </button>
        <div class="entry-meta">${v.meta ?? ''}${genTag}</div>
-       <div class="entry-text quote">${esc(v.text)}</div>`
+       <div class="entry-text quote">${esc(v.text)}${v.note ? `<small>${esc(v.note)}</small>` : ''}</div>`
     : `<div class="entry-text">${esc(v.text)}</div>`;
 }
 

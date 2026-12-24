@@ -16,6 +16,16 @@ export function record(history, s) {
 /** 离上次记录够一秒了没有 */
 export const dueToRecord = (history, s) => !history.length || s.tick < history[history.length - 1][0] || s.tick - history[history.length - 1][0] >= CONFIG.tps;
 
+/** 最近几件推动了这条数值的事，新的在前：[{ e: 日志条目, d: 推了多少 }]。数值条的悬停说明用 */
+export function recentPushes(s, stat, most = 3) {
+  const out = [];
+  for (let i = s.log.length - 1; i >= 0 && out.length < most; i--) {
+    const d = s.log[i].deltas?.[stat];
+    if (d && Math.round(Math.abs(d)) >= 1) out.push({ e: s.log[i], d });
+  }
+  return out;
+}
+
 /** 同一类原因归成一条：礼物按被认成什么，神迹按哪一种，采集按采的什么 */
 function causeOf(e) {
   if (e.kind === 'item') return { kind: 'item', id: e.interp };

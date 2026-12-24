@@ -325,19 +325,15 @@ const PETALS = ['#ffffff', '#ffd166', '#ff9ab5', '#c9a6ff', '#ff8a5c', '#9fe6ff'
 const BLADE = [C('#5fb96b'), C('#8fd67a'), C('#4fa862')];
 const STEM = C('#5aa860'), CAP_RED = C('#e8554d'), CAP_TAN = C('#e8c98f'), STALK = C('#f6efe0'), HEART = C('#ffd166');
 
-/**
- * 山，和草地上的花、草丛、蘑菇。烤在星球本体的网格里；用独立的随机流。
- * 返回花草从第几个顶点开始：它们排在最后，而且顺序是随机的，拉远时只画前面一部分就行。
- */
-export function buildScenery(mesh, land, plots, seed) {
-  const rng = makeRng(`${seed}/scenery`);
+/** 所有的山，接在地面网格后面 */
+export function buildPeaks(mesh, land, rng) {
   for (const peak of land.peaks) buildPeak(mesh, peak, rng);
-  const small = mesh.n;
+}
 
+/** 草地上哪儿长什么：花、草丛、蘑菇。返回的顺序是随机的，所以拉远时只画前三分之一也还是匀的 */
+export function plantFlora(land, plots, rng) {
+  const out = [];
   const plotCos = Math.cos(9 * U);
-  const tuft = (tall) => {
-    for (let k = 0; k < 3; k++) mesh.at(Math.cos(k * 2.1) * 0.22, 0, Math.sin(k * 2.1) * 0.22, () => mesh.cyl(0.13, 0, tall + k * 0.28, 3, BLADE[k]));
-  };
   for (let i = 0; i < 6200; i++) {
     const p = randomDir(rng);
     const roll = next(rng);
@@ -350,20 +346,28 @@ export function buildScenery(mesh, land, plots, seed) {
     const bare = reg && reg.k > 0.4 && (reg.kind === 'desert' || reg.kind === 'snow');
     if (bare && pick < 0.93) continue; // 沙漠和雪原上几乎不长花草
     const n = land.noise(p);
-    place(mesh, p, R - 0.05, size);
-    mesh.rotY(turn);
-    if (n < -0.55) {
-      // 森林里：蘑菇，偶尔一丛草
-      if (roll < 0.35) {
-        mesh.tube(0, 0, 0, 0, 0.5, 0, 0.14, 0.1, 5, STALK);
-        mesh.at(0, 0.45, 0, () => mesh.lathe([[0.42, 0], [0.36, 0.16], [0.16, 0.3], [0, 0.34]], 6, pick < 0.6 ? CAP_RED : CAP_TAN, false, true));
-      } else if (roll < 0.6) tuft(0.8);
-    } else if (n > 0.1 && roll < 0.6) {
-      // 草甸上：一朵小花（一根茎，一圈花瓣，一点花心）
-      mesh.tube(0, 0, 0, 0, 0.55, 0, 0.05, 0.04, 4, STEM);
-      mesh.at(0, 0.5, 0, () => mesh.lathe([[0.1, 0], [0.42, 0.14], [0.34, 0.2], [0.12, 0.16]], 6, PETALS[Math.floor(pick * PETALS.length) % PETALS.length], false));
-      mesh.at(0, 0.66, 0, () => mesh.ball(0.12, HEART, 0));
-    } else if (roll < 0.75) tuft(0.7);
+    let kind;
+    if (n < -0.55) kind = roll < 0.35 ? 'cap' : roll < 0.6 ? 'fern' : null; // 森林里：蘑菇，偶尔一丛草
+    else if (n > 0.1 && roll < 0.6) kind = 'bloom'; // 草甸上：一朵小花
+    else if (roll < 0.75) kind = 'tuft';
+    if (kind) out.push({ p, kind, turn, size, pick });
   }
-  return small;
+  return out;
+}
+
+export function buildFlora(mesh, { p, kind, turn, size, pick }) {
+  place(mesh, p, R - 0.05, size);
+  mesh.rotY(turn);
+  if (kind === 'cap') {
+    mesh.tube(0, 0, 0, 0, 0.5, 0, 0.14, 0.1, 5, STALK);
+    mesh.at(0, 0.45, 0, () => mesh.lathe([[0.42, 0], [0.36, 0.16], [0.16, 0.3], [0, 0.34]], 6, pick < 0.6 ? CAP_RED : CAP_TAN, false, true));
+  } else if (kind === 'bloom') {
+    // 一根茎，一圈花瓣，一点花心
+    mesh.tube(0, 0, 0, 0, 0.55, 0, 0.05, 0.04, 4, STEM);
+    mesh.at(0, 0.5, 0, () => mesh.lathe([[0.1, 0], [0.42, 0.14], [0.34, 0.2], [0.12, 0.16]], 6, PETALS[Math.floor(pick * PETALS.length) % PETALS.length], false));
+    mesh.at(0, 0.66, 0, () => mesh.ball(0.12, HEART, 0));
+  } else {
+    const tall = kind === 'fern' ? 0.8 : 0.7;
+    for (let k = 0; k < 3; k++) mesh.at(Math.cos(k * 2.1) * 0.22, 0, Math.sin(k * 2.1) * 0.22, () => mesh.cyl(0.13, 0, tall + k * 0.28, 3, BLADE[k]));
+  }
 }

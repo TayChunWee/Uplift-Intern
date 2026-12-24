@@ -18,14 +18,16 @@ import { MIRACLES } from '../data/miracles.js';
 import { COMBOS } from '../data/combos.js';
 import { ERAS, MAX_ERA } from '../data/eras.js';
 import { INTERP_IDS, INTERPS, GAP_WEIGHTS, OBSOLETE, STAT_WEIGHT_MODS } from '../data/interpretations.js';
+import { EPILOGUES } from '../data/epilogues.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
 import { BODY_TYPES, BODY_IDS, EXPRESSION, VILLAGE_COUNT, VILLAGE_FOUNDED, MAX_SCANS } from '../data/villages.js';
 import { FAIL_ENDINGS, FINAL_ENDINGS, ENDING_BY_ID } from '../data/endings.js';
 import * as S from '../src/state.js';
 import { stepGame, advance, gradeOf, crisisLeft, pickFinalEnding } from '../src/resolve.js';
-import { interpretProbabilities, interpretationEffects } from '../src/interpret.js';
+import { interpretProbabilities, interpretationEffects, whyRead } from '../src/interpret.js';
 import { makeStrategyRng, autoPlayToEnd, autoRun } from '../src/autoplay.js';
-import { record, incidentOf } from '../src/incident.js';
+import { record, incidentOf, recentPushes } from '../src/incident.js';
+import { freeze, rescueOf, lessonOf, LESSON_KEYS } from '../src/hindsight.js';
 import { preloadBlock } from './preload.mjs';
 import { makeRng, next } from '../src/rng.js';
 
@@ -143,6 +145,11 @@ test('文字：代码里用到的键都存在（包括按编号拼出来的）',
   for (const [stat, side] of DIRECTIONS) for (const kind of ['warn', 'crisis']) need.add(`vrell.${kind}.${stat}.${side}`);
   for (const s of STAT_IDS) for (const kind of ['what', 'drift']) need.add(`stat.${kind}.${s}`);
   for (const e of FINAL_ENDINGS) need.add(`review.vrell.${e.id}`);
+  for (const e of FAIL_ENDINGS) need.add(`phone.after.${e.id}`);
+  need.add('phone.after.done');
+  for (const s2 of SAMPLE_IDS) need.add(`review.rescue.${s2}`);
+  for (const w of ['ahead', 'looks', 'aggression', 'faith', 'contentment', 'harvest', 'eclipse', 'village', 'unsure', 'ready', 'old', 'luck', 'chance']) need.add(`why.${w}`);
+  for (const w of ['farther', 'earlier', 'longer', 'shorter', 'same']) need.add(`review.versus.${w}`);
   for (const s of SAMPLE_IDS) need.add(`gather.line.${s}`);
   for (const i of INTERP_IDS) if (i !== 'tool') need.add(`report.rediscover.${i}`);
   const lost = [...need].filter((k) => !(k in dict.en));
@@ -559,6 +566,181 @@ function balance(strategy, n, prefix = 'S') {
   out.seconds.sort((a, b) => a - b);
   return { ...out, median: out.seconds[n >> 1] };
 }
+
+test('各村去向：没收到礼物的村子最多时也不会读到同一句', () => {
+  const most = Math.max(...Array.from({ length: 30 }, (_, i) => S.createGame(`ep-${i}`).villages.length));
+  assert.ok(EPILOGUES.none.length >= most, `最多 ${most} 个村，只有 ${EPILOGUES.none.length} 句`);
+});
+
+test('预告：神迹和采集说好会动多少，做了就真的动多少；最近的推动按先后倒着列', () => {
+  const s = S.createGame('preview');
+  const tidy = (d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, +v.toFixed(6)])); // 去掉浮点尾巴
+  for (const m of MIRACLES) {
+    for (const k in s.stats) s.stats[k] = 50;
+    s.energy = 6;
+    s.tech = 50;
+    assert.ok(S.castMiracle(s, m.id), m.id);
+    while (!s.log.some((e) => e.kind === 'miracle' && e.id === m.id)) stepGame(s);
+    const e = s.log.find((x) => x.kind === 'miracle' && x.id === m.id);
+    assert.deepEqual(tidy(e.deltas), m.effects, `${m.id}：实际生效的和界面预告的不一样`);
+    for (const k in m.effects) assert.equal(recentPushes(s, k)[0].e, e, `${m.id} 应该排在最前`);
+  }
+  for (const k of SAMPLES) {
+    for (const x in s.stats) s.stats[x] = 50;
+    s.beam = 1;
+    assert.deepEqual(tidy(S.gather(s, k.id, 0).deltas), k.local, `村边采${k.id}`);
+    s.beam = 1;
+    assert.deepEqual(S.gather(s, k.id, -1).deltas, {}, `野外采${k.id}没人看见`);
+  }
+  assert.ok(recentPushes(s, 'faith').length === 3 && recentPushes(s, 'faith')[0].e.kind === 'gather');
+});
+
+test('为什么被这么看：原因对得上当时的局面，而且不碰随机数', () => {
+  const s = S.createGame('why');
+  const plain = s.villages.findIndex((v) => v.body === 'plain');
+  const at = plain >= 0 ? plain : 0;
+  s.era = 0; // 石器时代人种还没显现，村子不会成为原因
+  const rng = JSON.stringify(s.rng);
+  assert.equal(whyRead(s, ITEM_BY_ID.smartphone, 'relic', at)[0], 'ahead', '智能手机在石器时代被供起来，是因为太超前');
+  assert.ok(whyRead(s, ITEM_BY_ID.smartphone, 'tool', at).includes('luck'));
+  assert.ok(whyRead(s, ITEM_BY_ID.rope, 'tool', at).includes('ready'));
+  s.era = 6;
+  assert.ok(whyRead(s, ITEM_BY_ID.rope, 'tool', at).includes('old'), '科学时代送绳子：他们早就有了');
+  s.era = 0;
+  s.stats.aggression = 85;
+  assert.ok(whyRead(s, ITEM_BY_ID.rope, 'weapon', at).includes('aggression'), '人人想打架的时候，绳子成了武器');
+  s.stats.aggression = 40;
+  s.mood = { interp: 'toy', mult: 2, until: s.tick + 100 };
+  assert.equal(whyRead(s, ITEM_BY_ID.rope, 'toy', at)[0], 'harvest');
+  assert.equal(JSON.stringify(s.rng), rng);
+  // 真打几局：每件礼物的日志都带着原因，只会出现认识的那几种
+  const known = new Set(['ahead', 'looks', 'aggression', 'faith', 'contentment', 'harvest', 'eclipse', 'village', 'ready', 'old', 'luck']);
+  for (let i = 0; i < 6; i++) {
+    const g = S.createGame(`why${i}`);
+    autoPlayToEnd(g, makeStrategyRng(g), i % 2 ? 'random' : 'careful');
+    for (const e of g.log) if (e.kind === 'item') assert.ok(Array.isArray(e.why) && e.why.every((w) => known.has(w)), JSON.stringify(e.why));
+  }
+});
+
+test('当时还来得及：报出来的救法照着做一遍，倒计时真的会停；建议的文字三种语言都有', () => {
+  let failed = 0, saved = 0;
+  for (let i = 0; i < 30; i++) {
+    const s = S.createGame(`brink${i}`);
+    const rng = makeStrategyRng(s);
+    const brink = {}, curve = [];
+    record(curve, s);
+    while (s.phase === 'play') {
+      autoRun(s, rng, 1, 'random');
+      for (const id of Object.keys(s.crisis)) if (s.tick - s.crisis[id].since < CONFIG.tps) brink[id] = freeze(s);
+      record(curve, s);
+    }
+    if (!s.failed) continue;
+    failed++;
+    const { stat, side } = ENDING_BY_ID[s.ending];
+    assert.ok(brink[stat], `${s.seed}：没记下进红区的那一刻`);
+    assert.ok(LESSON_KEYS.includes(lessonOf(s.ending, incidentOf(s, curve).causes)));
+    const way = rescueOf(brink[stat], stat, side);
+    if (!way) continue;
+    saved++;
+    // 照着做：能做的时候马上做，别的什么也不干
+    const g = JSON.parse(brink[stat]);
+    g.checkpoints = [];
+    const todo = way.plan.flatMap((p) => Array(p.n).fill(p));
+    const start = g.tick;
+    while (g.phase === 'play' && g.crisis[stat]) {
+      while (todo.length && (todo[0].kind === 'miracle' ? S.castMiracle(g, todo[0].id) : S.gather(g, todo[0].id, S.foundedVillages(g)[0].id))) todo.shift();
+      stepGame(g);
+    }
+    assert.equal(g.phase, 'play', `${s.seed}：照着做还是失败了`);
+    assert.equal(Math.max(1, Math.round((g.tick - start) / CONFIG.tps)), way.after);
+  }
+  assert.ok(failed >= 25 && saved >= failed * 0.6, `${failed} 局失败里只有 ${saved} 局给得出救法`);
+  for (const lang of ['en', 'zh', 'ja']) {
+    const dict = JSON.parse(fs.readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), 'utf8'));
+    for (const key of LESSON_KEYS) assert.ok(dict[`review.next.${key}`], `${lang} 缺 review.next.${key}`);
+  }
+});
+
+test('村民的回应：看得见的人才有反应，围着礼物的不分心，过后各忙各的', async () => {
+  const { createWorld, stepWorld, notice } = await import('../src/ui/planet/sim.js');
+  const { dot } = await import('../src/ui/planet/glkit.js');
+  const { PLANET_R } = await import('../src/ui/planet/scale.js');
+  for (const seed of ['r1', 'r2', 'r3']) {
+    const world = createWorld(seed);
+    for (let i = 0; i < 200; i++) stepWorld(world, 0.1);
+    const v = world.villages[0];
+    const far = world.residents.filter((r) => dot(r.p, v.c) < Math.cos(60 / PLANET_R)).map((r) => [r, r.act]);
+    notice(world, 'flora', v.c);
+    stepWorld(world, 0.05);
+    const cross = world.residents.filter((r) => r.act === 'fist' || r.act === 'gape');
+    assert.ok(cross.length >= 3, `${seed}：村边少了柴火，只有 ${cross.length} 个人有反应`);
+    for (const r of cross) assert.ok(dot(r.p, v.c) > Math.cos(31 / PLANET_R) && r.target?.kind !== 'artifact', `${seed}：离得太远或正围着礼物的人也有反应`);
+    for (const [r] of far) assert.ok(r.act !== 'fist' && r.act !== 'gape', `${seed}：别的村的人也有反应`);
+    // 反应不能把人挤到一起，也不能让人站着不动了
+    const before = cross.map((r) => r.p);
+    for (let i = 0; i < 250; i++) stepWorld(world, 0.1);
+    assert.ok(world.residents.every((r) => r.act !== 'fist' && r.act !== 'gape'), `${seed}：过了二十几秒还在挥拳头`);
+    const moved = cross.filter((r, i) => dot(r.p, before[i]) < Math.cos(1.5 / PLANET_R)).length;
+    assert.ok(moved >= cross.length * 0.5, `${seed}：${cross.length} 个人里只有 ${moved} 个又走动起来`);
+  }
+});
+
+test('裁剪：画面里看得见的点，所在的那一块一定会画；背面和画面外的确实省掉了', async () => {
+  const { CELLS, byCell, cellMarks, cellTable, cullFor, cellOf } = await import('../src/ui/planet/cells.js');
+  const { perspective } = await import('../src/ui/planet/glkit.js');
+  const R = 160, rng = makeRng('cells');
+  const dir = () => {
+    for (;;) {
+      const v = [next(rng) * 2 - 1, next(rng) * 2 - 1, next(rng) * 2 - 1], l = Math.hypot(...v);
+      if (l > 0.1 && l < 1) return v.map((x) => x / l);
+    }
+  };
+  // 假装成网格：五千个点，有的贴地，有的高到 14
+  const pts = Array.from({ length: 5000 }, () => ({ p: dir(), h: next(rng) < 0.5 ? 0 : next(rng) * 14 }));
+  const mesh = { n: 0, data: new Float32Array(pts.length * 10) };
+  const marks = cellMarks(mesh);
+  const cells = [];
+  for (const [cell, q] of byCell(pts)) {
+    marks.enter(cell);
+    q.p.forEach((x, k) => (mesh.data[mesh.n * 10 + k] = x * (R + q.h)));
+    cells.push([cell, q]);
+    mesh.n++;
+  }
+  const table = cellTable(mesh, marks.done()[0]);
+  assert.equal(table.starts[CELLS], pts.length);
+  assert.equal(cellOf(cells[0][1].p), cells[0][0]);
+  let drawn = 0;
+  for (let view = 0; view < 60; view++) {
+    // 随便一个朝向，再按镜头的俯仰和远近摆好（和 index.js 的 updateCamera 同一套摆法）
+    const z = dir(), t = dir();
+    const x0 = [z[1] * t[2] - z[2] * t[1], z[2] * t[0] - z[0] * t[2], z[0] * t[1] - z[1] * t[0]], l = Math.hypot(...x0);
+    const x = x0.map((v) => v / l), y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    const tilt = next(rng) * 1.1, s = Math.sin(tilt), c = Math.cos(tilt), d = 14 + next(rng) ** 3 * 600;
+    const rot = new Float32Array(9);
+    for (let k = 0; k < 3; k++) {
+      rot[k * 3] = x[k];
+      rot[k * 3 + 1] = y[k] * c + z[k] * s;
+      rot[k * 3 + 2] = -y[k] * s + z[k] * c;
+    }
+    const lens = { proj: perspective(0.6, 16 / 9, 1, 2000), rot, shift: [0, -R * s, -R * c - d], off: [next(rng) * 0.4 - 0.2, next(rng) * 0.2 - 0.1] };
+    const seen = cullFor(lens)(table);
+    drawn += seen.reduce((n, v) => n + v, 0) / CELLS;
+    const eye = [0, 3, 6].map((k) => -(rot[k] * lens.shift[0] + rot[k + 1] * lens.shift[1] + rot[k + 2] * lens.shift[2]));
+    for (const [cell, q] of cells) {
+      if (seen[cell]) continue;
+      const w = q.p.map((v) => v * (R + q.h));
+      const v = [0, 1, 2].map((k) => rot[k] * w[0] + rot[k + 3] * w[1] + rot[k + 6] * w[2] + lens.shift[k]);
+      if (v[2] > -1) continue;
+      if (Math.abs((lens.proj[0] * v[0]) / -v[2] + lens.off[0]) > 1 || Math.abs((lens.proj[5] * v[1]) / -v[2] + lens.off[1]) > 1) continue;
+      // 在画面里：从镜头到这个点的线段有没有穿过星球
+      const e = w.map((a, k) => a - eye[k]), len2 = e.reduce((n, a) => n + a * a, 0);
+      const near = Math.max(0, Math.min(1, -eye.reduce((n, a, k) => n + a * e[k], 0) / len2));
+      const gap = Math.hypot(...eye.map((a, k) => a + e[k] * near));
+      assert.ok(gap < R - 1.2, `第 ${view} 个视角：高 ${q.h.toFixed(1)} 的点看得见，它那一块却没画`);
+    }
+  }
+  assert.ok(drawn / 60 < 0.55, `平均还画了 ${Math.round((drawn / 60) * 100)}% 的块`);
+});
 
 test('平衡（快）：乱按 25 局全败；会看数值的 25 局里有输有赢', () => {
   assert.equal(balance('random', 25).F, 25);
