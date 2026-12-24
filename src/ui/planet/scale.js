@@ -1,12 +1,19 @@
 // 星球的尺寸和球面上取点的小工具。单独一个文件，地形和村落模拟都要用，免得互相引用。
 import { next } from '../../rng.js';
-import { TAU, norm } from './glkit.js';
+import { TAU, clamp, norm } from './glkit.js';
 
 export const PLANET_R = 160;
 export const U = 1 / PLANET_R; // 1 个长度单位对应的弧度
 export const VILLAGE_RADIUS = 44;
 export const DROP_RANGE = VILLAGE_RADIUS + 28; // 离村中心这么远以内都算"这个村附近"（观察、采集用）
 export const DROP_ZONE = VILLAGE_RADIUS + 12; // 离村中心这么远以内可以投放物品（画面上的绿色范围）
+
+/**
+ * 滚轮滚了 deltaY 像素，星球放大几倍。
+ * pinch：触摸板上两指捏合，浏览器报成按着 Ctrl 的滚轮，约定 e^(-deltaY/100) 就是手指张开的倍数，照着放大才跟手
+ * （以前也按滚轮的系数算，手指张开一倍，星球只大一成）。真按着 Ctrl 滚鼠标时一格是 100，封顶成比平时一格略大一点。
+ */
+export const wheelZoom = (deltaY, pinch = false) => Math.exp(pinch ? -clamp(deltaY, -20, 20) / 100 : -deltaY * 0.0014);
 
 export const rnd = (rng, lo, hi) => lo + next(rng) * (hi - lo);
 

@@ -21,6 +21,9 @@ import { INTERP_IDS, INTERPS, GAP_WEIGHTS, OBSOLETE, STAT_WEIGHT_MODS } from '..
 import { EPILOGUES } from '../data/epilogues.js';
 import { envyAfter } from '../src/ui/lines.js';
 import { scaleFor, UI_SIZES } from '../src/ui/uiscale.js';
+import { makePace, slowDown } from '../src/ui/pace.js';
+import { readSecs } from '../src/ui/phone.js';
+import { wheelZoom } from '../src/ui/planet/scale.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
 import { BODY_TYPES, BODY_IDS, EXPRESSION, VILLAGE_COUNT, VILLAGE_FOUNDED, MAX_SCANS } from '../data/villages.js';
@@ -1017,6 +1020,53 @@ test('界面大小：跟着鼠标或村子摆的东西，写进样式的像素�
   // 每一样会跟着放大的东西，样式里都要写着 zoom
   const zoomed = /([^{}]*)\{\s*zoom: var\(--ui, 1\);/.exec(read('style.css'))[1];
   for (const c of ['.topbar', '.grid', '.tip', '.vlabel', '.vpop', '.drag-ghost', '.review-desk', '.settings-card']) assert.ok(zoomed.includes(c), `${c} 没有跟着放大`);
+});
+
+test('一秒画几次：高刷新率的屏幕隔着画，但不少于 60 次；间隔均匀；不在前台时降到 30 次左右', () => {
+  const drawn = (hz, seconds = 2) => {
+    const due = makePace();
+    const at = [];
+    for (let i = 0; i < hz * seconds; i++) {
+      const now = 1000 + (i * 1000) / hz + Math.sin(i * 1.7) * 0.3; // 时间戳有一点抖动
+      if (due(now)) at.push(i);
+    }
+    const gaps = new Set(at.slice(1).map((v, i) => v - at[i]));
+    return { fps: at.length / seconds, even: gaps.size === 1 };
+  };
+  for (const [hz, want] of [[30, 30], [50, 50], [60, 60], [75, 75], [90, 90], [100, 100], [120, 60], [144, 72], [165, 83], [240, 80]]) {
+    const r = drawn(hz);
+    assert.ok(Math.abs(r.fps - want) <= 1, `${hz} 赫兹：画了 ${r.fps} 次，应该是 ${want}`);
+    assert.ok(r.even, `${hz} 赫兹：画的间隔忽长忽短`);
+  }
+  slowDown(true);
+  for (const hz of [60, 120, 144]) assert.ok(drawn(hz).fps >= 24 && drawn(hz).fps <= 31, `不在前台、${hz} 赫兹：${drawn(hz).fps}`);
+  slowDown(false);
+  const due = makePace();
+  assert.ok(due(500) && due(499) && !due(500), '时间戳倒退时照画，之后照常');
+});
+
+test('缩放：触摸板捏合张开几倍，星球就放大几倍；滚轮一格不变；按着 Ctrl 滚鼠标不会一下冲太多', () => {
+  // 浏览器把捏合报成 deltaY = -100 × ln(倍数)，拆成许多小份
+  for (const f of [2, 0.5, 3]) {
+    let z = 1;
+    for (let i = 0; i < 20; i++) z *= wheelZoom((-100 * Math.log(f)) / 20, true);
+    assert.ok(Math.abs(z / f - 1) < 1e-6, `手指 ${f} 倍，星球 ${z} 倍`);
+  }
+  assert.ok(Math.abs(wheelZoom(-100) - 1.15) < 0.01);
+  assert.ok(wheelZoom(-100, true) < 1.25 && wheelZoom(-100, true) > 1.1);
+  assert.ok(Math.abs(wheelZoom(-100) * wheelZoom(100) - 1) < 1e-9);
+});
+
+test('手机通知条：每句话都留够读完的时间，短的不拖、长的不赶', () => {
+  for (const lang of ['zh', 'en', 'ja']) {
+    const L = JSON.parse(read(`locales/${lang}.json`));
+    for (const [k, text] of Object.entries(L)) {
+      if (!/^(phone\.(intro|again|after|help)|vrell\.)/.test(k)) continue;
+      const s = readSecs(text);
+      assert.ok(s >= 2.4 && s <= 5.5, `${lang} ${k}：${s} 秒`);
+    }
+  }
+  assert.ok(readSecs('大概吧。') < readSecs('仓里缺的东西，就从星球上采点样本来造，尽量别让他们看见。'));
 });
 
 test('平衡（快）：乱按 25 局全败；会看数值的 25 局里有输有赢', () => {

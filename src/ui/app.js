@@ -33,12 +33,13 @@ import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
 import { storyPlan, updateStory, holdStory, storyReady } from './story.js';
 import { CREDITS_SECONDS, updateCredits } from './credits.js';
-import { isPhoneEntry, partsOf, heedParts, warnByKey, renderPhoneBar, renderPhone } from './phone.js';
+import { isPhoneEntry, partsOf, partText, readSecs, heedParts, warnByKey, renderPhoneBar, renderPhone } from './phone.js';
 import { newBoss, bossNote } from './boss.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from './lull.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
 import { applyMotion, calm, calmBySystem, setMotion } from './motion.js';
+import { makePace, slowDown } from './pace.js';
 import { applyUiScale, setUiSize, uiScale, uiSize, uiSizeMatters } from './uiscale.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
@@ -149,8 +150,8 @@ export function mountUI(root, { seed, debug }) {
   ui.uncovered = new Set(); // 评估表附件里已经揭开的是哪几个村（换语言、合上再打开都还是揭开的）
   ui.lastSeen = -1; // 最近观察或点过名字的村（线索板放不下时只展开它的线索）
   let started = false; // 玩家有没有从主页面进过游戏
-  // 手机：parts = 已经收到的消息；queue = 还在路上的（一条条隔一会儿出现）；auto = 是开局自动弹出来的
-  const phone = { open: false, auto: false, parts: [], queue: [], clock: 0, unread: 0, alert: false, stat: null, secs: -1, at: -1e9 };
+  // 手机：parts = 已经收到的消息；queue = 还在路上的（一条条隔一会儿出现）；auto = 是开局自动弹出来的；shown = 最新一条已经亮了几秒
+  const phone = { open: false, auto: false, parts: [], queue: [], clock: 0, shown: 99, dots: false, unread: 0, alert: false, stat: null, secs: -1, at: -1e9 };
   const HURRY = 15; // 危机倒计时剩这么多秒时再响一次，画面边缘泛红
   let hurried = {}; // 哪几条数值这一次危机已经响过一次「快没时间了」的提醒
   let arriving = 0; // 开新局的入场动画还剩多久（秒）；这期间游戏时间不走
@@ -284,6 +285,13 @@ export function mountUI(root, { seed, debug }) {
   // ───── 手机：上司的消息 ─────
   const phoneTyping = () => phone.queue.length > 0 && !ui.menu && arriving <= 0;
 
+  const TYPING = 0.8; // 通知条上的三个点至少亮这么久（秒），再换成下一句
+  /** 通知条上只看得见最新一条：手机收着时，先留够读完它的时间，再轮到下一条。返回还要留几秒 */
+  function barHold() {
+    const last = phone.parts[phone.parts.length - 1];
+    return last && !phone.open && !phone.alert ? readSecs(partText(last)) - phone.shown : 0;
+  }
+
   function drawPhoneBar() {
     const last = phone.parts[phone.parts.length - 1];
     // 倒计时里只有说这条数值的话才先让人看几秒，别的话（比如信仰变黄）留在手机里，通知条一直是倒计时
@@ -291,7 +299,7 @@ export function mountUI(root, { seed, debug }) {
     renderPhoneBar(els.phonebar, {
       last,
       unread: phone.unread,
-      typing: phoneTyping(),
+      typing: phoneTyping() && barHold() <= 0,
       alert: phone.alert,
       alertText: phone.alert && !now ? t('phone.alert', { stat: statLabel(phone.stat), s: phone.secs }) : '',
       open: phone.open,
@@ -328,6 +336,7 @@ export function mountUI(root, { seed, debug }) {
     phone.later = [];
     phone.parts = [];
     phone.queue = [];
+    phone.shown = 99;
     phone.unread = 0;
     phone.open = false;
     phone.auto = false;
@@ -348,23 +357,41 @@ export function mountUI(root, { seed, debug }) {
     phone.queue.push(...parts);
   }
 
-  /** 危机不排队：前面还没说完的闲话一次放进手机里，马上说这一条 */
+  /**
+   * 刚发生的事排在哪：危机马上说，前面还没说完的闲话一次放进手机里；警告插到最前面；
+   * 别的（比如对刚才那件礼物的点评）插在开局简报前面，简报晚一点说也对，点评过一会儿就对不上了
+   */
   function phoneEnqueue(e) {
     const parts = phoneParts(e);
-    if (e.kind === 'crisis' && parts.length) {
+    if (!parts.length) return;
+    if (e.kind === 'crisis') {
       phone.parts.push(...phone.queue);
       if (!phone.open) phone.unread += phone.queue.length;
       phone.queue = [];
     }
-    phoneQueue(parts);
+    const brief = phone.queue.findIndex((p) => introIndex(p.key) > 0);
+    const at = e.kind === 'warn' ? 0 : brief < 0 ? phone.queue.length : brief;
+    if (at === 0) phone.clock = parts[0].wait;
+    phone.queue.splice(at, 0, ...parts);
   }
 
   /** 每帧：到时间了就让下一条消息出现。主页面开着、入场动画还没完的时候先不发 */
   function phoneTick(dt) {
-    if (!phone.queue.length || ui.menu || arriving > 0) return;
+    if (ui.menu || arriving > 0) return;
+    phone.shown += dt;
+    if (!phone.queue.length) return;
     phone.clock -= dt;
-    if (phone.clock > 0) return;
+    const hold = barHold();
+    if (phone.dots !== hold <= 0) {
+      phone.dots = hold <= 0;
+      drawPhoneBar();
+    }
+    // 不用等前一条读完的：手机开着（每一条都留在上面）、倒计时里、警告这类马上要说的（wait 是 0）
+    const now = phone.open || phone.alert || !phone.queue[0].wait;
+    if (phone.clock > 0 || (!now && hold > -TYPING)) return;
     const part = phone.queue.shift();
+    part.gen = Math.max(part.gen, phone.parts[phone.parts.length - 1]?.gen ?? 0); // 被警告插了队的闲话：代数不倒着写
+    phone.shown = 0;
     for (const old of phone.parts) old.fresh = false;
     part.fresh = true;
     phone.parts.push(part);
@@ -412,7 +439,9 @@ export function mountUI(root, { seed, debug }) {
     els.stats.dataset.coach = step ?? '';
     if (!step) return;
     els.coach.innerHTML = `<span class="coach-step">${coach + 1}/${COACH.length}</span><span class="coach-text"></span><button class="coach-skip" data-action="coach-skip"></button>`;
-    els.coach.querySelector('.coach-text').textContent = t(`coach.${step}`, { item: ITEM_BY_ID.ember.name });
+    // 第一步说"时间还停着"：玩家自己按了空格、或者先去采集了，时间已经在走，就换一句
+    const key = step === 'drop' && ui.speed > 0 ? 'dropGo' : step;
+    els.coach.querySelector('.coach-text').textContent = t(`coach.${key}`, { item: ITEM_BY_ID.ember.name });
     els.coach.querySelector('.coach-skip').textContent = t('coach.skip');
   }
 
@@ -583,6 +612,7 @@ export function mountUI(root, { seed, debug }) {
     ui.speed = v;
     if (v > 0) ui.resume = v;
     syncPlanetSpeed();
+    if (COACH[coach] === 'drop') renderCoach();
   }
 
   // ───── 主页面和设置 ─────
@@ -646,6 +676,7 @@ export function mountUI(root, { seed, debug }) {
   function setAway(on) {
     if (on === away) return;
     away = on;
+    slowDown(on);
     audio.setAway(on);
     if (ui.menu === 'story') holdStory(els.menu, on);
   }
@@ -1051,7 +1082,7 @@ export function mountUI(root, { seed, debug }) {
       excuse = EXCUSES[fails++ % EXCUSES.length];
       const line = excuse.en;
       endTimers.push(setTimeout(() => audio.speak(line), 1300)); // 等失败的音效先落下
-      reviewOpen = calm() || !planet.showTime();
+      reviewOpen = !planet.showTime(); // 减少动态效果时演的是定格的最后一幕（planet.finale），一样留几秒再出通知
       if (!reviewOpen) downfallAt = performance.now(); // 演完由 tick 收尾
       return;
     }
@@ -1162,9 +1193,11 @@ export function mountUI(root, { seed, debug }) {
     }
   }
 
+  const due = makePace();
   function frame(now) {
     // 先排下一帧：tick 里哪怕出了错，游戏也不能从此停住
     requestAnimationFrame(frame);
+    if (!due(now)) return;
     try {
       tick(now);
     } catch (err) {
@@ -1207,6 +1240,7 @@ export function mountUI(root, { seed, debug }) {
         planet.dropItem(dropId, tool.id, village, p, quick);
         audio.play('drop');
         coachDone('drop');
+        phone.queue = phone.queue.filter((p) => p.key !== 'phone.intro.4'); // 已经会投了，不用再教"把东西拖过去"
         if (phone.auto) setPhone(false); // 开局自己弹出来的手机：一动手干活就收起来
       }
     } else if (tool.kind === 'observe') {
@@ -1547,11 +1581,8 @@ export function mountUI(root, { seed, debug }) {
       else if (ui.menu === 'credits') creditsEnd();
       else if (ui.menu === 'confirm') actions['confirm-no']();
       else if (ui.menu === 'settings') actions['close-settings']();
-      else if (!ui.menu && ui.armed) {
-        ui.armed = null;
-        kbdVillage = null;
-        refresh();
-      } else if (!ui.menu && phone.open) setPhone(false);
+      else if (!ui.menu && letGo()) return;
+      else if (!ui.menu && phone.open) setPhone(false);
       else if (!ui.menu) actions['open-settings']();
       return;
     }
@@ -1857,6 +1888,22 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('blur', () => {
     refused = null;
     endDrag(false);
+  });
+
+  /** 放下手里的东西：正在拖的不投了，点选着的收起来。返回手里本来有没有东西 */
+  function letGo() {
+    const had = !!drag?.started || !!ui.armed;
+    endDrag(false);
+    ui.armed = null;
+    kbdVillage = null;
+    if (had) refresh();
+    return had;
+  }
+
+  // 在星球上按右键 = 反悔，放下手里的东西。以前和左键一样：物品直接投了下去，还弹出浏览器的菜单
+  els.canvas.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    if (!ui.menu && letGo()) audio.play('tick');
   });
 
   // 玩家切到别的应用或别的标签页：声音全部停住，开场故事也停在原地；回来再接着放（作者 2026-12-13 要求）。

@@ -15,6 +15,7 @@ import {
   buildBuilding, buildingFx, SMOKE_AT, buildSmoke, buildDeco, buildItem, buildArtifact, buildShip,
   lookFor, updatePose, drawResident, shapeFor,
 } from './models.js';
+import { wheelZoom } from './scale.js';
 import { makeRng } from '../../rng.js';
 import { buildSurface, buildPeaks, plantFlora, buildFlora } from './terrain.js';
 import { CELLS, byCell, cellMarks, cellTable, cullFor } from './cells.js';
@@ -31,6 +32,7 @@ import { openFestival, stepFestival, drawFestival, closeFestival } from './festi
 import { FAIL_ENDINGS } from '../../../data/endings.js';
 import { crisisLeft } from '../../resolve.js';
 import { calm } from '../motion.js';
+import { makePace } from '../pace.js';
 import { uiScale } from '../uiscale.js';
 
 const R = PLANET_R;
@@ -61,6 +63,7 @@ const ERA_BANNER = 4.6; // 新时代的大字底下还有一句话，多留一�
 const WAVE_TIME = 2.1; // 换时代的光波扫过整颗星球要多久（秒）
 const SPIN_DECAY = 3.2; // 松手后惯性衰减的快慢
 const ARRIVE_TIME = 2.4; // 开新局时从远处飞近要多久（秒）
+const STILL_TIME = 4; // 减少动态效果时，失败的演出只留最后这么多秒
 const ONE = [1, 1, 1];
 const U = 1 / PLANET_R;
 const SHADOW = C('#1a1440', 0.2);
@@ -111,6 +114,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   let floraNearMesh = null;
   const alphaMesh = new Mesh(8000);
   const pip = renderer ? createPip(stage?.querySelector('.quote-pop')) : null; // 地面镜头装在舞台底部的卡片里
+  const coachEl = stage?.querySelector('.coach'); // 新手引导的气泡：村名要让开它
   let lost = false; // 显卡上下文丢了，还没恢复
   let culled = true; // 只画看得见的那些块；调试时可以关掉来对照
   // 画在星球画布前面的一层 2D 画布：目前只有日食的太阳用
@@ -763,9 +767,14 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     if (show.cut.length) decoDirty = true;
     stepShow(0);
     if (calm()) {
-      // 不做推镜头的动画，直接就位
+      // 不做推镜头的动画，直接就位。失败的演出也不从头演：跳到快演完的时候，留几秒看清他们怎么了
       zoomNow = zoom;
       show.lean = 1;
+      for (let left = (show.def?.time ?? 0) - STILL_TIME; left > 0; left -= 0.1) {
+        stepShow(0.1);
+        stepWorld(world, 0.1);
+        for (const r of world.residents) updatePose(r, 0.1);
+      }
       aimShow(1);
       updateCamera(0);
       aimShip();
@@ -977,7 +986,10 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     // 判定点没点中（labelAt）用的是挪过之后的 node.at，所以点哪个就是哪个
     shown.sort((a, b) => a.far - b.far || a.i - b.i);
     const placed = [];
-    const clash = (l, y) => placed.find((o) => Math.abs(o.x - l.x) < (o.w + l.w) / 2 && Math.abs(o.y - y) < l.h);
+    // 引导的气泡也占一块地方：开局那几步它正好压在画面底边的村名上
+    const tip = coachEl?.classList.contains('on') && coachEl.getBoundingClientRect();
+    if (tip?.width) placed.push({ x: tip.left + tip.width / 2, y: tip.bottom, w: tip.width, h: tip.height });
+    const clash = (l, y) => placed.find((o) => Math.abs(o.x - l.x) < (o.w + l.w) / 2 && y - l.h < o.y && o.y - o.h < y);
     const top = view.rect ? view.rect.top + 24 * u : 0;
     for (const l of shown) {
       let hit = clash(l, l.y);
@@ -985,7 +997,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
         const up = l.y <= hit.y + 1;
         let y = l.y;
         for (let k = 0; k < placed.length && hit; k++) {
-          y = up ? hit.y - l.h - 2 * u : hit.y + l.h + 2 * u;
+          y = up ? hit.y - hit.h - 2 * u : hit.y + l.h + 2 * u;
           hit = clash(l, y);
         }
         if (y < top) {
@@ -1607,7 +1619,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       if (attract) {
         // 玩家刚拖过它的话，先等一会儿再接着巡视
         if (!calm() || !tour) { if (idleFor > 5 || !tour) stepTour(calm() ? 0 : dt); }
-      } else if (idleFor > 6 && zoom < 1.25 && !calm()) Q = qMul(qAxisAngle([0, 1, 0], 0.03 * dt), Q); // 没人动它、也没拉近时，慢慢自转
+      } else if (idleFor > 6 && zoom < 1.25 && !zones && !hover && !calm()) Q = qMul(qAxisAngle([0, 1, 0], 0.03 * dt), Q); // 没人动它、也没拉近时，慢慢自转。手里拿着东西时不转：鼠标没动，落点却跑了
     }
     Q = qNorm(Q);
     qToMat3(Q, m3);
@@ -1753,10 +1765,11 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     }
   }
 
+  const due = makePace();
   function frame(now) {
     // 某一帧出错也要排下一帧，否则星球会整个停住
     try {
-      drawFrame(now);
+      if (due(now)) drawFrame(now);
     } finally {
       requestAnimationFrame(frame);
     }
@@ -1767,6 +1780,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   const radPerPx = () => 1 / (view.pxPerUnit * R);
 
   canvas.addEventListener('pointerdown', (ev) => {
+    if (ev.button > 0) return; // 右键、中键不是点击也不是拖动（右键由 app.js 当成"放下手里的东西"）
     releaseShow();
     focus = null;
     zoomAnchor = null;
@@ -1853,7 +1867,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
         focus = null;
         spinVel = [0, 0];
       }
-      zoomBy(Math.exp(-ev.deltaY * 0.0014));
+      zoomBy(wheelZoom(ev.deltaY, ev.ctrlKey));
     },
     { passive: false }
   );
