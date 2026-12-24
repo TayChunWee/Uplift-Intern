@@ -546,11 +546,11 @@ test('节日：只在安静的时候办，倒计时里不办；用的是真送�
       autoRun(s, rs, 0.5, 'careful');
       for (; idx < s.log.length; idx++) noteLull(m, s.log[idx]);
       if (s.era !== era) [era, inEra] = [s.era, 0];
-      const before = JSON.stringify(s);
-      const due = festivalsDue(m, s, S.foundedVillages(s).map((v) => v.id));
+      const order = S.foundedVillages(s).map((v) => v.id);
+      if (!festivalsDue(m, s, order).length) continue;
+      const before = JSON.stringify(s); // 只在真要办的时候比，每步都比会慢几十倍
+      const f = festivalsDue(m, s, order)[0];
       assert.equal(JSON.stringify(s), before, '挑节日时改动了游戏状态');
-      if (!due.length) continue;
-      const f = due[0];
       assert.deepEqual(Object.keys(s.crisis), [], `fest-${i}：倒计时里还在过节`);
       assert.ok(s.artifacts.some((a) => a.village === f.village && a.itemId === f.itemId && a.interp === f.kind), `fest-${i}：${f.itemId} 没被 ${f.village} 村认成 ${f.kind}`);
       assert.ok(s.tick - last >= 28 * CONFIG.tps, `fest-${i}：两场隔得太近`);
