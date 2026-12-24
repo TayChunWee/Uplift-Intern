@@ -839,6 +839,12 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     return -1;
   }
 
+  /** 屏幕上的这一点是不是停在一块"远处"的名牌上（那个村在背面或画面外）：是就返回第几个村，不是 -1。拖着东西找村子时用 */
+  function farLabelAt(x, y) {
+    const i = labelAt(x, y);
+    return i >= 0 && labelNodes[i].el.classList.contains('far') ? i : -1;
+  }
+
   /**
    * 第 i 个名牌现在算不算按钮。canJump 返回 'far' 时，只有停在画面边上的那些算：
    * 采集是连着点的，眼前的名牌就浮在村子上方，点偏一点不该把镜头转走。
@@ -1803,7 +1809,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
 
   requestAnimationFrame(frame);
   return {
-    setGame, sync, setSpeed, setAttract, arrive, eraUp, zoomBy, focusOn, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
+    setGame, sync, setSpeed, setAttract, arrive, eraUp, zoomBy, focusOn, farLabelAt, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
     castMiracle, scan, envy, probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
     /** 提前失败的演出：要演多久（秒），别的情况是 0；演完了没有（按画面自己的时间算，机器慢时也演得完） */
     showTime: () => show?.def?.time ?? 0,

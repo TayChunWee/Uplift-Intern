@@ -500,8 +500,10 @@ export function mountUI(root, { seed, debug }) {
   function renderHint() {
     const a = ui.armed;
     if (armTip && a?.kind !== 'item' && (a?.kind !== 'gather' || !canGather(state))) armedHover(-1, -1); // 已经不在点选状态了：收起提醒
-    const text =
-      a?.kind === 'item'
+    const carrying = !!drag?.started && drag.kind !== 'miracle';
+    const text = carrying
+      ? t('stage.dragTurn')
+      : a?.kind === 'item'
         ? t('stage.armed', { name: ITEM_BY_ID[a.id].name })
         : a?.kind === 'observe'
           ? t('stage.armedObserve')
@@ -509,7 +511,7 @@ export function mountUI(root, { seed, debug }) {
             ? t('stage.armedGather')
             : t('stage.dragHint');
     if (els.hint.textContent !== text) els.hint.textContent = text;
-    els.hint.classList.toggle('armed', !!a);
+    els.hint.classList.toggle('armed', !!a || carrying);
   }
 
   function toast(text, ms = 9000) {
@@ -1064,6 +1066,7 @@ export function mountUI(root, { seed, debug }) {
       advance(n);
     }
     stageTick(dt);
+    if (drag?.started && performance.now() < drag.follow) moveDrag(drag.x, drag.y);
     if (downfallAt && (planet.showDone() || now - downfallAt > 25000)) endDownfall();
     refresh();
     // 配乐：有数值进了危机倒计时就换危机的曲子（phone.alert 是 refresh 刚算出来的）
@@ -1607,14 +1610,43 @@ export function mountUI(root, { seed, debug }) {
     g.append(label);
   }
 
+  const TURN_HOLD = 420; // 停多久算"想去那个村"（毫秒）。比路过久，又不用等
+
+  /**
+   * 拖着东西时鼠标占着，没法转星球。在村名上停一下（左栏的村落，或者星球边上远处的名牌），就转到那个村，接着往下投。
+   * 返回正停在哪个村名上；没有、或者已经转过去了就是 -1
+   */
+  function turnTarget(under, over, x, y) {
+    if (drag.kind === 'miracle') return -1; // 神迹对整个星球生效，不用找村子
+    const row = under?.closest?.('.dossier li')?.querySelector('[data-village]');
+    const at = row ? Number(row.dataset.village) : over ? planet.farLabelAt(x, y) : -1;
+    if (at !== drag.turnTo) {
+      clearTimeout(drag.turning);
+      drag.turnTo = at;
+      drag.turned = false;
+      const d = drag;
+      if (at >= 0) d.turning = setTimeout(() => {
+        if (drag !== d || !planet.focus(at)) return;
+        d.turned = true;
+        d.follow = performance.now() + 1200; // 星球在鼠标底下转：转的这一会儿每帧重新看指着哪儿
+        ui.lastSeen = at;
+        audio.play('tick');
+        moveDrag(d.x, d.y);
+      }, TURN_HOLD);
+    }
+    return drag.turned ? -1 : at;
+  }
+
   function moveDrag(x, y) {
     drag.x = x;
     drag.y = y;
     if (!drag.started) return;
     drag.ghost.style.transform = `translate(${x}px, ${y}px) translate(-50%, -160%)`;
-    const over = document.elementFromPoint(x, y) === els.canvas;
-    const hit = over ? planet.pick(x, y) : null;
-    let label = dragName(drag);
+    const under = document.elementFromPoint(x, y);
+    const over = under === els.canvas;
+    const heading = turnTarget(under, over, x, y);
+    const hit = over && heading < 0 ? planet.pick(x, y) : null;
+    let label = heading < 0 ? dragName(drag) : t('drop.turn', { village: state.villages[heading].name });
     if (drag.kind === 'miracle') {
       // 神迹对整个星球生效，拖到星球上哪里都行（只决定演出的中心）
       drag.hit = hit;
@@ -1664,6 +1696,7 @@ export function mountUI(root, { seed, debug }) {
   function endDrag(apply, upOn = null) {
     if (!drag) return;
     clearTimeout(drag.timer);
+    clearTimeout(drag.turning);
     const d = drag;
     drag = null;
     if (!d.started) return;
@@ -1700,7 +1733,7 @@ export function mountUI(root, { seed, debug }) {
       refused = { tile, kind, id, x: ev.clientX, y: ev.clientY }; // 只是点一下的话，由 click 那边回答
       return;
     }
-    drag = { kind, id, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, started: false, ghost: null, hit: null, far: false };
+    drag = { kind, id, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, started: false, ghost: null, hit: null, far: false, turnTo: -1, follow: 0 };
     drag.timer = setTimeout(startDrag, 180); // 按住不动一小会儿也算开始拖
   });
   window.addEventListener('pointermove', (ev) => {
