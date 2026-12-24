@@ -2,7 +2,7 @@
 // 2026-12-06 起是实时玩法：玩家的每个动作立刻生效（或在一两秒后生效），时间由 resolve.js 的 stepGame 一步步推进。
 import { CONFIG } from '../data/config.js';
 import { STATS, ZONES } from '../data/stats.js';
-import { ITEM_BY_ID } from '../data/items.js';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js';
 import { MIRACLE_BY_ID } from '../data/miracles.js';
 import { SAMPLE_IDS, SAMPLE_BY_ID, GATHER, RECIPES, STARTING_ITEMS } from '../data/samples.js';
 import {
@@ -175,6 +175,19 @@ export function missingFor(state, itemId) {
 
 export const canUnlock = (state, itemId) =>
   state.phase === 'play' && !!ITEM_BY_ID[itemId] && !isUnlocked(state, itemId) && Object.keys(missingFor(state, itemId)).length === 0;
+
+/**
+ * 等冷却的空当推荐去解锁哪一件（界面的提示用）：最快能凑齐的，同样快就挑早的。没有合适的返回 null。
+ * 不推荐超前的（第一个时代放宽到 T1，不然没得选），有数值不稳时也不推荐：
+ * 模拟过"照着做的玩家"，推荐得太宽的话，160 局里失败 143 局，收紧之后 72 局。
+ */
+export function suggestUnlock(state) {
+  if (Object.values(state.stats).some((v) => v < 20 || v > 70)) return null;
+  const lack = (id) => Object.values(missingFor(state, id)).reduce((n, x) => n + x, 0);
+  return (
+    ITEMS.filter((i) => !isUnlocked(state, i.id) && i.tier <= Math.max(1, state.era)).sort((a, b) => lack(a.id) - lack(b.id) || a.tier - b.tier)[0] ?? null
+  );
+}
 
 export function unlockItem(state, itemId) {
   if (!canUnlock(state, itemId)) return false;

@@ -506,6 +506,28 @@ test('入口页：预加载清单和实际用到的模块一致', () => {
   assert.ok(read('index.html').replaceAll('\r\n', '\n').includes(preloadBlock()), '清单过期了：跑一下 node tools/preload.mjs');
 });
 
+// ───────────────────────── 空当提示 ─────────────────────────
+
+test('空当提示：推荐的不超前、还没解锁、缺得最少；数值不稳时不推荐', () => {
+  let said = 0;
+  for (let i = 0; i < 12; i++) {
+    const s = S.createGame(`hint-${i}`);
+    const rs = makeStrategyRng(s, 'random');
+    while (s.phase === 'play') {
+      autoRun(s, rs, 1, 'random');
+      const next = S.suggestUnlock(s);
+      const steady = Object.values(s.stats).every((v) => v >= 20 && v <= 70);
+      if (!steady) assert.equal(next, null, `hint-${i}：数值不稳还在推荐`);
+      if (!next) continue;
+      said++;
+      const lack = (id) => Object.values(S.missingFor(s, id)).reduce((n, x) => n + x, 0);
+      assert.ok(!S.isUnlocked(s, next.id) && next.tier <= Math.max(1, s.era), `${next.id} 在时代 ${s.era} 太超前`);
+      for (const it of ITEMS) if (!S.isUnlocked(s, it.id) && it.tier <= Math.max(1, s.era)) assert.ok(lack(next.id) <= lack(it.id), `${it.id} 比 ${next.id} 更快凑齐`);
+    }
+  }
+  assert.ok(said > 50, `只推荐了 ${said} 次`);
+});
+
 // ───────────────────────── 事故曲线 ─────────────────────────
 
 test('事故曲线：列出的原因加起来等于真的涨了多少；回退后把后面的记录截掉；没失败就没有', () => {

@@ -3,7 +3,7 @@
 import { icon } from './icons.js';
 import {
   createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
-  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf, envyOf, wasLeftOut, envyCost,
+  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, suggestUnlock, cooldownLeft, zoneOf, envyOf, wasLeftOut, envyCost,
   foundedVillages, isVillageRevealed, generationOf,
 } from '../state.js';
 import { interpretProbabilities } from '../interpret.js';
@@ -16,7 +16,7 @@ import { autoRun, makeStrategyRng } from '../autoplay.js';
 import { randomSeedString } from '../rng.js';
 import { CONFIG } from '../../data/config.js';
 import { ERAS } from '../../data/eras.js';
-import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
+import { ITEM_BY_ID } from '../../data/items.js';
 import { MIRACLE_BY_ID } from '../../data/miracles.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
@@ -502,7 +502,7 @@ export function mountUI(root, { seed, debug }) {
   let nudged = null; // 正在轻轻发亮的那个格子
 
   /**
-   * 等冷却的空当：手上没有能投的东西时，说清现在能做什么。样本够了就去解锁，不够就去采，挑最快能凑齐的那一件。
+   * 等冷却的空当：手上没有能投的东西时，说清现在能做什么。样本够了就去解锁，不够就去采（挑哪一件见 suggestUnlock）。
    * 只是提示行换一句话、对应的格子轻轻发亮，不改规则。有引导、有倒计时、手上拿着东西时都不说。
    */
   function idleTip() {
@@ -510,9 +510,7 @@ export function mountUI(root, { seed, debug }) {
     if (busy || state.unlocked.some((id) => canDropItem(state, id))) return void (idleSince = 0);
     idleSince ||= performance.now();
     if (performance.now() - idleSince < IDLE_WAIT) return null;
-    const total = (id) => Object.values(missingFor(state, id)).reduce((n, x) => n + x, 0);
-    // 超前两级以上的不推荐：他们多半会看走眼
-    const next = ITEMS.filter((i) => !isUnlocked(state, i.id) && i.tier <= state.era + 2).sort((x, y) => total(x.id) - total(y.id) || x.tier - y.tier)[0];
+    const next = suggestUnlock(state);
     if (!next) return null;
     if (canUnlock(state, next.id)) return { text: t('stage.idleUnlock', { name: next.name }), tile: `.tile[data-kind="item"][data-id="${next.id}"]` };
     if (!canGather(state)) return null;
