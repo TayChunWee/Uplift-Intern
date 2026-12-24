@@ -44,7 +44,11 @@ export function renderDossier(el, s, openId = -1) {
       // 收到过几件礼物；已经比别的村多太多（再给就有人不满）的标黄
       const lead = envyOf(s, v.id) > 0;
       const count = `<span class="vgifts${lead ? ' lead' : ''}" title="${esc(t(lead ? 'dossier.giftsLead' : 'dossier.giftsTip'))}">${esc(t('dossier.gifts', { n: counts[v.id] ?? 0 }))}</span>`;
-      const gifts = given.filter((g) => g.a.village === v.id).map((g) => giftChip(g.a, g.index)).join('');
+      const mine = given.filter((g) => g.a.village === v.id);
+      // 建得晚的村从别人最少的那个数算起（见 giftCounts）：多出来的几件要写明，不然"礼物 4"旁边只有一个图标，看着像数错了
+      const start = (counts[v.id] ?? 0) - mine.length;
+      const late = start > 0 ? `<span class="vstart" title="${esc(t('dossier.startTip', { n: start }))}">${esc(t('dossier.start', { n: start }))}</span>` : '';
+      const gifts = late + mine.map((g) => giftChip(g.a, g.index)).join('');
       return `<li${v.id === openId ? ' class="open"' : ''}>
         <div class="vhead"><button class="vname" data-action="village-visit" data-village="${v.id}" title="${esc(t('dossier.visit'))}">${esc(tx(v.name))}</button>${
           tag ? `<span class="vtag" title="${esc(note)}">${esc(tag)}</span>` : ''

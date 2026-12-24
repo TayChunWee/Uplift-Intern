@@ -68,3 +68,11 @@ export function pushName(e) {
     default: return t('report.envyRow');
   }
 }
+
+/** 这件礼物有没有惹别的村不高兴：返回紧跟着它的那条 envy 日志（引擎在同一次结算里写下的），没有就是 undefined */
+export function envyAfter(s, e) {
+  for (let i = s.log.indexOf(e) + 1; i > 0 && i < s.log.length && s.log[i].kind !== 'item' && s.log[i].tick === e.tick; i++) {
+    if (s.log[i].kind === 'envy') return s.log[i];
+  }
+  return undefined;
+}

@@ -130,6 +130,9 @@ export function envyOf(state, village) {
   return lead < gap ? 0 : Math.min(max, base + (lead - gap) * step);
 }
 
+/** 不满到这个程度，各条数值会变多少。结算和界面的预告用的是同一份 */
+export const envyCost = (envy) => Object.fromEntries(Object.entries(CONFIG.envy.per).map(([k, m]) => [k, m * envy]));
+
 // ───── 冷却 ─────
 /** 还要等多少秒才能再用（0 = 现在就能用） */
 export const cooldownLeft = (state, key) => Math.max(0, ((state.ready[key] ?? 0) - state.tick) / CONFIG.tps);

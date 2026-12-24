@@ -861,6 +861,16 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     return !!box && x + w / 2 > box.left && x - w / 2 < box.right && y > box.top && y - h < box.bottom;
   }
 
+  /** 贴着名牌冒的字放在哪：平时在名牌上头；名牌已经顶到画面上边时改放下头，不然会被顶栏切掉 */
+  function abovePlate(plate, t) {
+    const [x, y] = plate.at;
+    const h = plate.size?.[1] ?? 20;
+    const box = view.rect;
+    const top = y - h - 3 - t * 5;
+    if (!box) return [x, top];
+    return [clamp(x, box.left + 58, box.right - 58), top - 30 < box.top ? y + 32 : top];
+  }
+
   function updateLabels() {
     const shown = []; // 这一帧要显示的名牌
     labelNodes.forEach((node, i) => {
@@ -938,7 +948,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     setLabelHover(mouseAt && !pointers.size ? labelAt(mouseAt[0], mouseAt[1]) : -1);
     for (const pp of pops) {
       const plate = labelNodes[pp.village];
-      const at = plate ? plate.at && [plate.at[0], plate.at[1] - (plate.size?.[1] ?? 20) - 3 - pp.t * 5] : project(pp.p, R + 9 + pp.t * 4);
+      const at = plate ? plate.at && abovePlate(plate, pp.t) : project(pp.p, R + 9 + pp.t * 4);
       if (!at || underPip(pipBox, at[0], at[1], 60, 26)) {
         pp.el.style.opacity = '0';
         continue;

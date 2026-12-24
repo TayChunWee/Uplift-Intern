@@ -1274,6 +1274,17 @@ body.dragging-item * {
   margin-top: 3px;
 }
 
+/* 建得晚的村：从几件算起 */
+.vstart {
+  align-self: center;
+  padding: 0 8px;
+  border: 1px dashed rgba(255, 244, 220, 0.38);
+  border-radius: 9px;
+  font-size: 11.5px;
+  line-height: 21px;
+  color: var(--dim);
+  cursor: help;
+}
 .vgift {
   position: relative;
   width: 25px;
@@ -1988,8 +1999,18 @@ body.dragging-item * {
 .tip .gather-table > div {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 3px 5px;
   margin: 3px 0;
+}
+.tip .gather-table .sample {
+  min-width: 58px;
+}
+.tip .gather-table b {
+  font-weight: 700;
+}
+.tip .chip {
+  white-space: nowrap;
 }
 
 /* ───── 舞台底部的卡片：左边是地面镜头，右边是居民说的那句话（揭晓、组合、重新发现都用它） ───── */
@@ -2101,6 +2122,34 @@ body.dragging-item * {
   .quote-foot .chip {
     animation: none;
   }
+}
+/* 这件礼物惹了别的村：代价单独一行，和礼物自己的变化分开 */
+.quote-foot.others {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(43, 37, 64, 0.22);
+}
+.quote-foot.others b {
+  font-size: 12.5px;
+  color: #a63f16;
+}
+.quote-pop .quote-foot.others .chip {
+  background: rgba(255, 138, 92, 0.32);
+}
+.entry-envy {
+  margin-top: 4px;
+  padding-left: 29px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--coral);
+}
+/* 卡片出来时，时代和神迹的大字让到卡片上头，不要被压住半个 */
+.year-label {
+  transition: top 0.25s ease;
+}
+#app.carding .year-label {
+  top: 41%;
 }
 .entry-text.quote small {
   display: block;
@@ -4546,6 +4595,27 @@ body,
   .topbar .brand,
   .tb-energy .tb-label {
     display: none; /* 顶栏放不下：先让出游戏名，时代、流速、能量、设置都要够得着 */
+  }
+  /* 卡片：左图右文时文字只剩一百多像素宽，会高过整个舞台。改成上图下文 */
+  .quote-pop {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .quote-pop .groundcam {
+    width: 100%;
+    height: 104px;
+  }
+  .quote-body {
+    align-self: stretch;
+    padding: 4px 8px 8px 10px;
+  }
+  .quote-body p {
+    margin-top: 5px;
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .quote-foot {
+    margin-top: 6px;
   }
   /* 神迹和工具：能量点竖着排，省下的宽度给名字，不然英文会截成"Bount…" */
   .tile.mini .cost,

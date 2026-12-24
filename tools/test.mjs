@@ -19,6 +19,7 @@ import { COMBOS } from '../data/combos.js';
 import { ERAS, MAX_ERA } from '../data/eras.js';
 import { INTERP_IDS, INTERPS, GAP_WEIGHTS, OBSOLETE, STAT_WEIGHT_MODS } from '../data/interpretations.js';
 import { EPILOGUES } from '../data/epilogues.js';
+import { envyAfter } from '../src/ui/lines.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
 import { BODY_TYPES, BODY_IDS, EXPRESSION, VILLAGE_COUNT, VILLAGE_FOUNDED, MAX_SCANS } from '../data/villages.js';
 import { FAIL_ENDINGS, FINAL_ENDINGS, ENDING_BY_ID } from '../data/endings.js';
@@ -527,6 +528,7 @@ test('事故曲线：列出的原因加起来等于真的涨了多少；回退�
     assert.equal(r.stat, end.stat, why);
     assert.ok(r.causes.length && r.causes.every((c) => c.sum > 0), why);
     assert.ok(r.leftAt >= r.from && r.leftAt < s.tick, `${why}：先爬后离开安全区`);
+    assert.ok(r.late.length && r.late.every((c) => c.sum > 0) && r.late.reduce((x, c) => x + c.sum, 0) <= r.causes.reduce((x, c) => x + c.sum, 0) + 1e-6 + 1, `${why}：离开安全区之后的原因只会是全部原因的一部分`);
     // 离开安全区之后，曲线真的再没回去过
     for (const [tick, v] of r.points) if (tick > r.leftAt) assert.ok(r.up > 0 ? v > ZONES.safeMax : v < ZONES.safeMin, `${why} 第 ${tick} 步又回到了安全区`);
     // 往坏处推的减去往回拉的，等于这一路的净变化
@@ -566,6 +568,41 @@ function balance(strategy, n, prefix = 'S') {
   out.seconds.sort((a, b) => a - b);
   return { ...out, median: out.seconds[n >> 1] };
 }
+
+test('下次的建议：同一类原因合起来比，没有专门建议的占大头时给通用的', () => {
+  const c = (kind, id, sum) => ({ kind, id, sum, n: 1 });
+  assert.equal(lessonOf('waiting', [c('item', 'relic', 36), c('miracle', 'smite', 30), c('miracle', 'beasts', 16)]), 'faith.high.miracle');
+  assert.equal(lessonOf('waiting', [c('item', 'relic', 36), c('miracle', 'smite', 30)]), 'faith.high.relic');
+  assert.equal(lessonOf('forever_war', [c('combo', 'arms_race', 40), c('envy', null, 10)]), 'aggression.high');
+  assert.equal(lessonOf('forever_war', [c('combo', 'arms_race', 20), c('envy', null, 15)]), 'aggression.high.envy');
+  assert.equal(lessonOf('forever_war', []), 'aggression.high');
+});
+
+test('偏心的代价：每一条"别的村不高兴"都接在惹出它的那件礼物后面，投之前算的和真扣的一样', () => {
+  let seen = 0;
+  for (let i = 0; i < 12; i++) {
+    const s = S.createGame(`envy-${i}`);
+    for (const k in s.stats) s.stats[k] = 50;
+    const want = [];
+    for (let n = 0; n < 8 && s.phase === 'play'; n++) {
+      for (const k in s.stats) s.stats[k] = 50;
+      s.energy = 6;
+      for (const k in s.ready) s.ready[k] = 0;
+      want.push(S.envyCost(S.envyOf(s, 0)));
+      assert.ok(S.dropItem(s, 'rope', 0));
+      for (let k = 0; k < 40; k++) stepGame(s);
+    }
+    const items = s.log.filter((e) => e.kind === 'item');
+    const found = items.map((e) => envyAfter(s, e));
+    assert.deepEqual(found.filter(Boolean), s.log.filter((e) => e.kind === 'envy'), '有一条没接上');
+    found.forEach((e, k) => {
+      const cost = Object.fromEntries(Object.entries(want[k]).filter(([, v]) => v));
+      assert.deepEqual(e ? Object.fromEntries(Object.entries(e.deltas).map(([x, v]) => [x, Math.round(v)])) : {}, cost, `第 ${k + 1} 件`);
+      if (e) seen++;
+    });
+  }
+  assert.ok(seen > 50, `只碰上 ${seen} 次`);
+});
 
 test('各村去向：没收到礼物的村子最多时也不会读到同一句', () => {
   const most = Math.max(...Array.from({ length: 30 }, (_, i) => S.createGame(`ep-${i}`).villages.length));
@@ -638,7 +675,7 @@ test('当时还来得及：报出来的救法照着做一遍，倒计时真的�
     failed++;
     const { stat, side } = ENDING_BY_ID[s.ending];
     assert.ok(brink[stat], `${s.seed}：没记下进红区的那一刻`);
-    assert.ok(LESSON_KEYS.includes(lessonOf(s.ending, incidentOf(s, curve).causes)));
+    assert.ok(LESSON_KEYS.includes(lessonOf(s.ending, incidentOf(s, curve).late)));
     const way = rescueOf(brink[stat], stat, side);
     if (!way) continue;
     saved++;

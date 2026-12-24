@@ -138,7 +138,7 @@ function hindsightView(s, r, brink) {
         )}</p></div></div>`
       : `<div><div><b>${esc(t('review.rescue.lateTitle'))}</b><p>${esc(t('review.rescue.late'))}</p></div></div>`;
   }
-  return `<div class="hindsight">${left}<div><div><b>${esc(t('review.next'))}</b><p>${esc(t(`review.next.${lessonOf(s.ending, r.causes)}`))}</p></div></div></div>`;
+  return `<div class="hindsight">${left}<div><div><b>${esc(t('review.next'))}</b><p>${esc(t(`review.next.${lessonOf(s.ending, r.late)}`))}</p></div></div></div>`;
 }
 
 /** 和上一局比：走得更远、差不多、还是更早停下。没有上一局就是空的 */

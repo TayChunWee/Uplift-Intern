@@ -3,11 +3,11 @@
 import { icon } from './icons.js';
 import {
   createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
-  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf, envyOf,
+  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf, envyOf, envyCost,
   foundedVillages, isVillageRevealed, generationOf,
 } from '../state.js';
 import { interpretProbabilities } from '../interpret.js';
-import { itemLine, rediscoverLine, villageNote, whyLine } from './lines.js';
+import { envyAfter, itemLine, rediscoverLine, villageNote, whyLine } from './lines.js';
 import { showcaseOf } from './showcase.js';
 import { stepGame, crisisLeft } from '../resolve.js';
 import { record, dueToRecord } from '../incident.js';
@@ -22,7 +22,7 @@ import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { getLang, setLang, listSep, t, tx } from '../i18n.js';
-import { applyStaticI18n, statLabel, fmtDelta, deltaChips } from './dom.js';
+import { applyStaticI18n, statLabel, deltaText, deltaChips } from './dom.js';
 import { renderTopbar, refreshTopbar, renderStats, refreshStats, popStats } from './hud.js';
 import { renderFeed, appendFeed } from './chronicle.js';
 import { renderCargo, refreshCargo, renderTip } from './cargo.js';
@@ -408,7 +408,7 @@ export function mountUI(root, { seed, debug }) {
   function coachCheck(dt) {
     const step = COACH[coach];
     if (!step) return;
-    coachClock += dt;
+    if (!card) coachClock += dt; // 卡片在的时候引导让开了，看不见：这段时间不能算"已经看过一会儿"
     if (step === 'gather' && Object.values(state.samples).some((n) => n > 0)) coachDone('gather');
     else if (step === 'unlock' && (state.unlocked.length > STARTING_ITEMS.length || coachClock > 90)) coachDone('unlock');
     else if (step === 'stats' && coachClock > 20) coachDone('stats');
@@ -419,15 +419,14 @@ export function mountUI(root, { seed, debug }) {
     const seen = probe.village >= 0;
     const sample = SAMPLE_BY_ID[probe.kind];
     const got = t('toast.gather', { n: seen ? GATHER.villageYield : GATHER.wildYield, name: sample.name });
-    const moved = Object.entries(sample.local).map(([k, v]) => `${statLabel(k)} ${fmtDelta(v)}`).join(' · ');
-    return `${got}\n${seen ? t('gather.seen', { village: state.villages[probe.village].name, moved }) : t('gather.unseen')}`;
+    return `${got}\n${seen ? t('gather.seen', { village: state.villages[probe.village].name, moved: deltaText(sample.local) }) : t('gather.unseen')}`;
   }
 
-  /** 这一下要是做了，会把哪几条数值推到哪里：只有结果确定的事（神迹、采集）才预告，礼物会被看成什么没人知道 */
+  /** 这一下要是做了，会把哪几条数值推到哪里：只预告结果确定的部分（神迹、采集、偏心惹的不满）。礼物会被看成什么没人知道，不预告 */
   function previewNow() {
     if (state.phase !== 'play' || ui.menu) return null;
-    if (drag?.started) return drag.kind === 'miracle' ? MIRACLE_BY_ID[drag.id].effects : drag.kind === 'gather' ? drag.local : null;
-    if (ui.armed?.kind === 'gather' && aim.local) return aim.local;
+    if (drag?.started) return drag.kind === 'miracle' ? MIRACLE_BY_ID[drag.id].effects : drag.local;
+    if (ui.armed && aim.local) return aim.local;
     return ui.detail?.kind === 'miracle' ? MIRACLE_BY_ID[ui.detail.id].effects : null;
   }
 
@@ -458,7 +457,9 @@ export function mountUI(root, { seed, debug }) {
     }
     if (a?.kind === 'item' && !drag && !ui.menu && state.phase === 'play' && document.elementFromPoint(x, y) === els.canvas) {
       const hit = planet.pick(x, y);
-      warn = !!hit && hit.ok && envyOf(state, hit.village) > 0;
+      const envy = hit?.ok ? envyOf(state, hit.village) : 0;
+      warn = envy > 0;
+      if (warn) aim.local = envyCost(envy);
       if (hit?.ok) odds = villageOdds(a.id, hit.village);
     }
     if (!warn && !odds && !label) {
@@ -802,17 +803,19 @@ export function mountUI(root, { seed, debug }) {
   // ───── 舞台底部的卡片：左边是地面镜头（planet/pip.js 画在里面），右边是一句话 ─────
   /**
    * kind：'item' 揭晓 / 'combo' 组合 / 'redis' 重新发现，决定边框颜色。stamp：{ text, cls }，像盖章一样砸下来。
-   * deltas：这一下让哪些数值变了多少；why：为什么会这样。两样写在卡片最下面，让人把"投了什么"和"变了什么"连起来
+   * deltas：这一下让哪些数值变了多少；why：为什么会这样；others：别的村因此不高兴，又变了多少。
+   * 都写在卡片最下面，让人把"投了什么"和"变了什么"连起来
    */
-  function showCard({ kind, head, text, stamp = null, deltas = null, why = '', secs = 6.5 }) {
+  function showCard({ kind, head, text, stamp = null, deltas = null, why = '', others = null, secs = 6.5 }) {
     if (card) coachDone('reveal'); // 上一张已经给人看过了
     clearTimeout(cardFade);
     const body = els.quote.querySelector('.quote-body');
-    body.innerHTML = `<div class="quote-head"><span></span>${stamp ? `<b class="stamp big ${stamp.cls}"></b>` : ''}</div><p></p>${deltas || why ? `<div class="quote-foot">${deltaChips(deltas)}<small></small></div>` : ''}`;
+    body.innerHTML = `<div class="quote-head"><span></span>${stamp ? `<b class="stamp big ${stamp.cls}"></b>` : ''}</div><p></p>${deltas || why ? `<div class="quote-foot">${deltaChips(deltas)}<small></small></div>` : ''}${others ? `<div class="quote-foot others"><b></b>${deltaChips(others)}</div>` : ''}`;
     body.querySelector('.quote-head span').textContent = head;
     if (stamp) body.querySelector('.stamp').textContent = stamp.text;
     body.querySelector('p').textContent = text;
     if (why) body.querySelector('small').textContent = why;
+    if (others) body.querySelector('.others b').textContent = t('report.envyRow');
     els.quote.className = `quote-pop ${kind} on`;
     root.classList.add('carding'); // 引导的气泡先让开
     card = { left: secs, age: 0 };
@@ -837,6 +840,7 @@ export function mountUI(root, { seed, debug }) {
       text: itemLine(state, e),
       deltas: e.deltas,
       why: whyLine(state, e),
+      others: envyAfter(state, e)?.deltas,
       secs: ui.firstGame ? 9 : 7.5, // 第一局多留一会儿：三样东西要看
     });
   }
@@ -1600,7 +1604,9 @@ export function mountUI(root, { seed, debug }) {
       planet.setHover(hit ? { village: hit.ok ? hit.village : -1, p: hit.p, itemId: drag.id, bad: !hit.ok } : null);
       if (drag.far) label = t('drop.no');
       // 这个村已经比别人多收了好几件：照样能投，但提醒一句别的村会不满
-      drag.envy = !!drag.hit && envyOf(state, hit.village) > 0;
+      const envy = drag.hit ? envyOf(state, hit.village) : 0;
+      drag.envy = envy > 0;
+      drag.local = drag.envy ? envyCost(envy) : null;
       if (drag.envy) label = t('drop.envy', { name: label });
       const odds = drag.hit ? villageOdds(drag.id, hit.village) : '';
       if (odds) label += `\n${odds}`;

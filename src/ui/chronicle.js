@@ -9,7 +9,7 @@ import { MIRACLE_BY_ID } from '../../data/miracles.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID } from '../../data/samples.js';
 import { listSep, t, tx } from '../i18n.js';
-import { esc, deltaChips } from './dom.js';
+import { esc, deltaChips, deltaText } from './dom.js';
 import { icon } from './icons.js';
 import { isPhoneEntry } from './phone.js';
 import { itemLine, miracleLine, rediscoverLine, whyLine } from './lines.js';
@@ -115,7 +115,17 @@ function add(el, s, e, fresh) {
     fill(node, gatherView(g, s), g.gen, fresh);
     return;
   }
+  if (e.kind === 'envy') {
+    // 别的村不高兴是上一件礼物惹的：写在那件礼物下面，不另占一条（总投一个村时，以前半个日志都是它）
+    for (let n = el.lastElementChild, k = 0; n && k < 3; n = n.previousElementSibling, k++) {
+      if (n._drop !== e.tick) continue;
+      n.querySelector('.entry-text').insertAdjacentHTML('beforebegin', `<div class="entry-envy">${esc(t('feed.others', { moved: deltaText(e.deltas) }))}</div>`);
+      n.querySelector('.entry-text').insertAdjacentHTML('beforeend', `<small>${esc(t('report.envyLine', { village: s.villages[e.village]?.name }))}</small>`);
+      return;
+    }
+  }
   const node = document.createElement('div');
+  if (e.kind === 'item') node._drop = e.tick;
   fill(node, entryView(e, s), e.gen, fresh);
   el.appendChild(node);
 }

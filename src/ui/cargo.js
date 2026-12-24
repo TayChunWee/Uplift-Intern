@@ -12,7 +12,7 @@ import { REDISCOVERY } from '../../data/combos.js';
 import { canDropItem, canCastMiracle, canUnlock, isUnlocked, recipeOf, cooldownLeft, canGather } from '../state.js';
 import { interpretProbabilities, obsoleteMult } from '../interpret.js';
 import { t, tx } from '../i18n.js';
-import { esc, deltaChips } from './dom.js';
+import { esc, deltaChips, deltaText } from './dom.js';
 import { setText, fillPips } from './hud.js';
 import { icon } from './icons.js';
 
@@ -209,7 +209,7 @@ export function renderTip(el, s, focus) {
       <div class="tip-head"><span class="tip-ico">${icon('gather', 'gather')}</span><b>${esc(t('gather.name'))}</b></div>
       <p>${esc(t('gather.tip'))}</p>
       <div class="gather-table">${SAMPLES.map(
-        (k) => `<div><span class="sample ${k.id}"><i></i>${esc(tx(k.short))}</span>${deltaChips(k.local)}</div>`
+        (k) => `<div><span class="sample ${k.id}"><i></i>${esc(tx(k.short))}</span><b>${esc(deltaText(k.local))}</b></div>`
       ).join('')}</div>`;
   }
   if (!html) return false;

@@ -74,13 +74,21 @@ const LESSONS = {
   'contentment.low': { 'item/weapon': 'weapon', envy: 'envy', 'gather/flora': 'flora', miracle: 'miracle' },
 };
 
-/** 下次该注意什么：最主要的那个原因对应哪句建议。causes 是 incidentOf 给的，从大到小。返回 locales 里 review.next. 后面的部分 */
+/** 下次该注意什么：最主要的那个原因对应哪句建议。causes 是 incidentOf 给的 late（离开安全区之后的原因），从大到小。返回 locales 里 review.next. 后面的部分 */
 export function lessonOf(endingId, causes) {
   const end = ENDING_BY_ID[endingId];
   const where = `${end.stat}.${end.side}`;
-  const top = causes[0];
-  const id = top && (LESSONS[where][`${top.kind}/${top.id}`] ?? LESSONS[where][top.kind]);
-  return id ? `${where}.${id}` : where;
+  // 对应同一句建议的原因先加在一起（天雷和驱赶野兽都是"神迹"），再挑分量最大的。
+  // 没有专门建议的那些（比如凑成了组合）要是大得多，就给通用的那句
+  const by = new Map();
+  for (const c of causes) {
+    const lesson = LESSONS[where][`${c.kind}/${c.id}`] ?? LESSONS[where][c.kind] ?? '';
+    by.set(lesson, (by.get(lesson) ?? 0) + c.sum);
+  }
+  const other = by.get('') ?? 0;
+  by.delete('');
+  const [id, sum] = [...by].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  return id && sum >= other * 0.5 ? `${where}.${id}` : where;
 }
 
 /** 所有可能用到的建议的键：测试拿它核对三种语言都写了 */
