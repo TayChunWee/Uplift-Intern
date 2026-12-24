@@ -3,7 +3,7 @@
 import { icon } from './icons.js';
 import {
   createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
-  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf, envyOf, envyCost,
+  gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, cooldownLeft, zoneOf, envyOf, wasLeftOut, envyCost,
   foundedVillages, isVillageRevealed, generationOf,
 } from '../state.js';
 import { interpretProbabilities } from '../interpret.js';
@@ -780,6 +780,7 @@ export function mountUI(root, { seed, debug }) {
           planet.reveal(e.dropId, e.index, e.itemId, e.interp, e.village, tx(INTERPS[e.interp].name));
           audio.play(e.interp);
           showQuote(e);
+          if (wasLeftOut(state, e.village)) planet.ourTurn(e.village, t('stage.ourTurn'));
           dossier = true;
           break;
         case 'rediscover':
@@ -801,6 +802,7 @@ export function mountUI(root, { seed, debug }) {
           break;
         case 'calm':
           audio.play('calm');
+          planet.relief(t('stage.relief'));
           break;
         case 'crisis':
           // 文字在手机和通知条上，数值条上有倒计时；这里只响一声（以前舞台顶上还弹一条，会和居民台词叠在一起）

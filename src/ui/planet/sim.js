@@ -474,6 +474,8 @@ const NOTICES = {
   fauna: { act: 'pray', alt: 'fist', altShare: 0.4, share: 0.6, reach: 30, secs: 3.6 }, // 祭司说是好兆头，牧人不这么看
   mineral: { act: 'gape', alt: 'gaze', altShare: 0.5, share: 0.6, reach: 30, secs: 3.6 }, // 天上的人也要自己挖石头
   envy: { act: 'fist', alt: 'gape', altShare: 0.35, share: 0.6, reach: 34, secs: 4 }, // 又是那个村
+  turn: { act: 'dance', alt: 'wave', altShare: 0.45, share: 0.85, reach: 34, secs: 4.5 }, // 冷落了半天，终于轮到自己
+  relief: { act: 'sit', alt: 'wave', altShare: 0.4, share: 0.75, reach: 34, secs: 4 }, // 倒计时停了，松一口气
 };
 
 /** 让 p 附近的人对玩家刚做的事有反应。face：他们朝哪儿看（不写就是 p）。同一种反应只留最新的一个 */

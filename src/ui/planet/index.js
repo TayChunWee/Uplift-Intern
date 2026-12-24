@@ -636,6 +636,23 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     }
   }
 
+  /** 冷落了半天的村终于收到礼物：手舞足蹈，名牌旁冒出 label */
+  function ourTurn(village, label) {
+    const v = world?.villages[village];
+    if (!v) return;
+    notice(world, 'turn', v.c);
+    pop(v.c, label, 'huh glad', v.index);
+  }
+
+  /** 倒计时停了：各村都坐下来歇口气，离镜头最近的那个村冒出 label */
+  function relief(label) {
+    if (!world) return;
+    for (const v of activeVillages(world)) notice(world, 'relief', v.c, v.c, `relief${v.index}`);
+    const near = miracleSpot();
+    const v = activeVillages(world).find((x) => x.c === near);
+    if (v) pop(v.c, label, 'huh glad', v.index);
+  }
+
   // ───── 给键盘操作用 ─────
   /** 村落 i 附近现在能投东西的一个点（和 pick() 返回的 p 同一种格式）；村子还没建立或没有空地返回 null */
   function spotNear(i) {
@@ -1810,7 +1827,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   requestAnimationFrame(frame);
   return {
     setGame, sync, setSpeed, setAttract, arrive, eraUp, zoomBy, focusOn, farLabelAt, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
-    castMiracle, scan, envy, probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
+    castMiracle, scan, envy, ourTurn, relief, probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
     /** 提前失败的演出：要演多久（秒），别的情况是 0；演完了没有（按画面自己的时间算，机器慢时也演得完） */
     showTime: () => show?.def?.time ?? 0,
     showDone: () => !(show?.t < show?.def?.time),

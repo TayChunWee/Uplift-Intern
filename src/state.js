@@ -136,6 +136,15 @@ export function envyOf(state, village) {
   return lead < gap ? 0 : Math.min(max, base + (lead - gap) * step);
 }
 
+/** 刚收到礼物的这个村，之前是不是被冷落的那个（当时有别的村领先到再收就惹人不满的程度）。给界面演"终于轮到我们"用 */
+export function wasLeftOut(state, village) {
+  if (!state.envySeen) return false;
+  const counts = giftCounts(state);
+  counts[village]--; // 算回收到这件之前
+  const all = Object.values(counts);
+  return counts[village] === Math.min(...all) && Math.max(...all) - counts[village] >= CONFIG.envy.gap;
+}
+
 /** 不满到这个程度，各条数值会变多少。结算和界面的预告用的是同一份 */
 export const envyCost = (envy) => Object.fromEntries(Object.entries(CONFIG.envy.per).map(([k, m]) => [k, m * envy]));
 

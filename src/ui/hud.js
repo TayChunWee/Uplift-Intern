@@ -94,6 +94,7 @@ const TILT = Object.fromEntries(STAT_WEIGHT_MODS.map((m) => [m.stat, m]));
 /** 刚越过那条线：在数值条上方弹一句话，把名字旁那个小标是什么意思说出来 */
 function sayTilt(node, stat) {
   node._tiltAt = performance.now();
+  node.parentNode.querySelectorAll('.tilt-pop').forEach((n) => n.remove()); // 一次只说一条，不叠着
   const pop = document.createElement('span');
   pop.className = `tilt-pop ${TILT[stat].interp}`;
   pop.textContent = t('stat.tilt', { n: TILT[stat].min - 1, as: INTERPS[TILT[stat].interp].name });

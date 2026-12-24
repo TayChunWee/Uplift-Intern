@@ -595,6 +595,24 @@ test('倒计时里总有按钮能救：每条数值、每一头，都至少有�
   for (const stat of ['contentment', 'faith', 'aggression']) for (const sign of [1, -1]) assert.ok(all.some((e) => (e[stat] ?? 0) * sign > 0), `${stat} ${sign}`);
 });
 
+test('轮到我们了：只有偏心发生过、又投给了收得最少的村，才算补偿；一直轮着给不会冒出来', () => {
+  const give = (s, v) => {
+    s.energy = 6;
+    for (const k of Object.keys(s.ready)) s.ready[k] = 0;
+    s.stats = { contentment: 50, faith: 50, aggression: 50 };
+    assert.ok(S.dropItem(s, ['rope', 'ember', 'pot'][s.artifacts.length % 3], v) !== false);
+    const n = s.artifacts.length;
+    for (let i = 0; i < 60 && s.artifacts.length === n; i++) stepGame(s);
+    return S.wasLeftOut(s, v);
+  };
+  const s = S.createGame('turn');
+  assert.deepEqual([0, 1, 0, 1, 2].map((v) => !!give(s, v)), [false, false, false, false, false], '轮着给');
+  const g = S.createGame('turn2');
+  assert.deepEqual([0, 0, 0, 0].map((v) => !!give(g, v)), [false, false, false, false], '一直给同一个');
+  assert.equal(!!give(g, 1), true, '补给被冷落的村');
+  assert.equal(!!give(g, 0), false);
+});
+
 test('警告按原因说：礼物全给一个村时，好斗变黄的主要原因是别的村眼红；日志里记着领先几件', async () => {
   const { warnByKey } = await import('../src/ui/phone.js');
   let seen = 0;

@@ -737,8 +737,14 @@ body {
   background: var(--tilt);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
   pointer-events: none;
-  transform: translateX(-50%);
+  --tx: -50%;
+  transform: translateX(var(--tx));
   animation: tilt-pop 6s ease both;
+}
+/* 最左边那条：靠左对齐，不要伸到左栏上去 */
+.stat[data-stat='contentment'] .tilt-pop {
+  --tx: 0;
+  left: -4px;
 }
 .tilt-pop.weapon {
   --tilt: var(--weapon);
@@ -753,12 +759,12 @@ body {
   0%,
   100% {
     opacity: 0;
-    transform: translate(-50%, 6px);
+    transform: translate(var(--tx), 6px);
   }
   6%,
   92% {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translate(var(--tx), 0);
   }
 }
 /* 危机时那一格要让给倒计时 */
@@ -1843,6 +1849,11 @@ body.dragging-item * {
   font-size: 14px;
   color: var(--ink);
   background: var(--coral);
+}
+
+.vpop.huh.glad {
+  color: var(--space-1);
+  background: var(--teal);
 }
 
 .vpop.tool {
@@ -4872,6 +4883,16 @@ body,
   }
   .quote-foot {
     margin-top: 6px;
+  }
+  /* 两行两列：左边一列靠左对齐，右边一列靠右对齐 */
+  .stat .tilt-pop {
+    --tx: 0;
+    left: -4px;
+    max-width: 200px;
+  }
+  .stat[data-stat='faith'] .tilt-pop {
+    left: auto;
+    right: -4px;
   }
   /* 倒计时的字太长会把旁边一列挤出去：只写秒数 */
   .statsbar {
