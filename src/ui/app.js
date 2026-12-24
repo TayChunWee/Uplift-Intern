@@ -65,6 +65,7 @@ const markSeen = (key) => {
     /* 不让存就算了 */
   }
 };
+const GOT_TIME = 1700; // 点到样本后，“采到了什么”在鼠标旁边留这么久（毫秒），飞船这时正在把东西吸上去
 const CRISIS_LINGER = 4; // 危机解除后，危机的曲子再放这么久才换回平时的（秒），免得来回跳
 // 新手引导的步骤：投下第一件东西 → 看它被当成什么 → 采集 → 解锁 → 看住数值
 const COACH = ['drop', 'reveal', 'gather', 'unlock', 'stats'];
@@ -197,7 +198,7 @@ export function mountUI(root, { seed, debug }) {
       },
       onPick: (hit) => {
         if (ui.menu || !ui.armed || !hit || state.phase !== 'play') return;
-        if (ui.armed.kind === 'gather') gatherAt(hit.p);
+        if (ui.armed.kind === 'gather') gatherAt(hit.p, true);
         else if (ui.armed.kind === 'item' && !hit.ok) refuseDrop(hit.why);
         else if (hit.village < 0) toast(t('toast.tooFar'), 2600);
         else useOn(ui.armed, hit.village, hit.p, false);
@@ -501,13 +502,18 @@ export function mountUI(root, { seed, debug }) {
   // 点选"采集"时：鼠标指着的那样东西能拿几份、有没有人看见、看见了哪条数值会动
   let armTip = null;
   let aim = { x: -1, y: -1, local: null }; // 鼠标最后在哪、那里采一下会推动哪几条数值（没人看见就是 null）
+  let got = null; // 刚点到的样本 { x, y, until, text }
+  /** 刚采到东西、鼠标还没挪开：这一会儿气泡里写的是采到了什么，不是下一下会采到什么 */
+  const justGot = (x, y) => ui.armed?.kind === 'gather' && !!got && performance.now() < got.until && Math.hypot(x - got.x, y - got.y) < 14;
+
   function armedHover(x, y) {
     const a = ui.armed;
+    const done = justGot(x, y);
     let warn = false;
     let odds = '';
-    let label = '';
+    let label = done ? got.text : '';
     aim = { x, y, local: null };
-    if (a?.kind === 'gather' && !drag && !ui.menu && canGather(state) && document.elementFromPoint(x, y) === els.canvas) {
+    if (!done && a?.kind === 'gather' && !drag && !ui.menu && canGather(state) && document.elementFromPoint(x, y) === els.canvas) {
       const hit = planet.pick(x, y);
       const probe = hit && planet.probe(hit.p);
       if (probe) {
@@ -531,7 +537,7 @@ export function mountUI(root, { seed, debug }) {
       armTip = document.createElement('div');
       document.body.appendChild(armTip);
     }
-    armTip.className = `drag-ghost${warn ? ' warn' : ''}`;
+    armTip.className = `drag-ghost${warn ? ' warn' : done ? ' got' : ''}`;
     const name = label || (warn ? t('drop.envy', { name: ITEM_BY_ID[a.id].name }) : tx(ITEM_BY_ID[a.id].name));
     const text = odds ? `${name}\n${odds}` : name;
     if (armTip.textContent !== text) armTip.textContent = text;
@@ -586,7 +592,7 @@ export function mountUI(root, { seed, debug }) {
     const a = ui.armed;
     const idle = idleTip() ?? festTip();
     nudge(idle?.tile ?? '');
-    if (armTip && a?.kind !== 'item' && (a?.kind !== 'gather' || !canGather(state))) armedHover(-1, -1); // 已经不在点选状态了：收起提醒
+    if (armTip && a?.kind !== 'item' && (a?.kind !== 'gather' || !canGather(state)) && !justGot(aim.x, aim.y)) armedHover(-1, -1); // 已经不在点选状态了：收起提醒
     const carrying = !!drag?.started && drag.kind !== 'miracle';
     const text = carrying
       ? t('stage.dragTurn')
@@ -1281,7 +1287,8 @@ export function mountUI(root, { seed, debug }) {
   }
 
   /** 在 p 这个地方采集：采到什么由那里有什么决定。采集工具用完不收起，可以接着采 */
-  function gatherAt(p) {
+  /** onClick：拿着采集点的（不是拖过去、也不是按回车），采到什么就写在鼠标那儿 */
+  function gatherAt(p, onClick = false) {
     if (state.phase !== 'play') return;
     if (!canGather(state)) {
       toast(t('toast.gatherNoBeam'), 2600);
@@ -1300,8 +1307,15 @@ export function mountUI(root, { seed, debug }) {
     planet.gather(probe);
     audio.play('gather', res.kind);
     coachDone('gather');
-    toast(t('toast.gather', { n: res.n, name: SAMPLE_BY_ID[res.kind].name }), 2200);
-    if (ui.armed?.kind === 'gather') armedHover(aim.x, aim.y); // 那样东西已经不在了：鼠标没动也要重新看一眼底下是什么
+    const text = t('toast.gather', { n: res.n, name: SAMPLE_BY_ID[res.kind].name });
+    if (onClick) {
+      // 先停一会儿再预告下一下。那棵树一没，旁边正好有只狼的话，马上改写成"动物样本 +2"，看着就像点树点出了动物
+      got = { x: aim.x, y: aim.y, until: performance.now() + GOT_TIME, text };
+      armedHover(aim.x, aim.y);
+      setTimeout(() => {
+        if (ui.armed?.kind === 'gather') armedHover(aim.x, aim.y); // 鼠标一直没动：现在再看一眼底下是什么
+      }, GOT_TIME + 20);
+    } else toast(text, 2200);
     flushLog();
     refresh();
   }

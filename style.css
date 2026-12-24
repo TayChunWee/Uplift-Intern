@@ -1176,6 +1176,14 @@ body {
   background: #ff8a5c;
 }
 
+/* 已经采到了（不是预告） */
+.drag-ghost.got {
+  background: var(--teal);
+}
+.drag-ghost.got::before {
+  content: '✓ ';
+}
+
 /* 这里不能投：红底白字，前面一个禁止标志 */
 .drag-ghost.no {
   display: flex;
