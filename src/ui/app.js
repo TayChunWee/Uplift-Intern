@@ -24,7 +24,7 @@ import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { getLang, setLang, listSep, t, tx } from '../i18n.js';
 import { applyStaticI18n, statLabel, deltaText, deltaChips, sentences } from './dom.js';
 import { renderTopbar, refreshTopbar, renderStats, refreshStats, popStats } from './hud.js';
-import { renderFeed, appendFeed } from './chronicle.js';
+import { renderFeed, appendFeed, followFeed } from './chronicle.js';
 import { renderCargo, refreshCargo, renderTip } from './cargo.js';
 import { renderDossier, villageTag } from './dossier.js';
 import { renderReview, renderSignal, renderDownfall } from './review.js';
@@ -125,6 +125,7 @@ export function mountUI(root, { seed, debug }) {
     quote: $('quote'),
     tip: $('tip'),
   };
+  followFeed(els.chronicle);
 
   let state;
   let strategyRng;
@@ -875,11 +876,8 @@ export function mountUI(root, { seed, debug }) {
       }
     }
     if (ended) endRun(ended);
-    const pinned = els.chronicle.scrollHeight - els.chronicle.scrollTop - els.chronicle.clientHeight < 80;
     if (structural) render();
     else if (dossier) renderDossier(els.dossier, state, ui.lastSeen);
-    // 下面的村落档案变高会把日志挤矮：原来停在最新一条的话，接着停在最新一条
-    if (pinned) els.chronicle.scrollTop = els.chronicle.scrollHeight;
   }
 
   // ───── 舞台底部的卡片：左边是地面镜头（planet/pip.js 画在里面），右边是一句话 ─────

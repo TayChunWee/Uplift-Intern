@@ -131,16 +131,51 @@ function add(el, s, e, fresh) {
   el.appendChild(node);
 }
 
+/**
+ * 行尾的"第 N 代"要是放不下、得自己多占一行，就先收起来，点开那条才显示：日志本来就矮，一行都省。
+ * 直接比收起来前后的高度，不管是哪种条目、哪种语言。先全部量完再改，免得来回重排
+ */
+function tuckGen(nodes) {
+  const list = nodes.filter((n) => n.classList.contains('compact') && !n.classList.contains('open'));
+  list.forEach((n) => n.classList.remove('tucked'));
+  const before = list.map((n) => n.offsetHeight);
+  list.forEach((n) => n.classList.add('tucked'));
+  const saved = list.map((n, i) => n.offsetHeight < before[i]);
+  list.forEach((n, i) => n.classList.toggle('tucked', saved[i]));
+}
+
 /** 整个重画（开局、换语言、回退之后） */
 export function renderFeed(el, s) {
   el.textContent = '';
   for (const e of s.log) add(el, s, e, false);
+  tuckGen([...el.children]);
   el.scrollTop = el.scrollHeight;
+  el._follow = true;
+}
+
+const NEAR = 80; // 离最底下这么近就算"停在最新一条"
+
+/**
+ * 日志一直跟着最新一条，除非玩家自己往上翻。只有滚动这个动作会改变"跟不跟"：
+ * 窗口变大变小、下面的村落栏变高，都会让离底部的距离突然变大，不能当成玩家往上翻了
+ * （以前是现算距离，窗口一变日志就停在半路，后面的新条目全看不到）。
+ */
+export function followFeed(el) {
+  el._follow = true;
+  el.addEventListener('scroll', () => (el._follow = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR), { passive: true });
+  let width = 0;
+  new ResizeObserver(() => {
+    if (el.clientWidth !== width) {
+      width = el.clientWidth;
+      tuckGen([...el.children]);
+    }
+    if (el._follow) el.scrollTop = el.scrollHeight;
+  }).observe(el);
 }
 
 /** 追加一条。玩家没有往上翻的时候，自动滚到最新 */
 export function appendFeed(el, s, e) {
-  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   add(el, s, e, true);
-  if (atBottom) el.scrollTop = el.scrollHeight;
+  tuckGen([...el.children].slice(-3)); // 别的村不高兴是补写在前一两条礼物下面的，一起重量
+  if (el._follow) el.scrollTop = el.scrollHeight;
 }

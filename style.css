@@ -2018,6 +2018,9 @@ body.dragging-item * {
   opacity: 0.6;
   background: transparent;
   border: 0;
+  /* 字小，但能点的范围要够大；负的外边距让卡片不因此变高 */
+  padding: 8px 10px;
+  margin: -8px -10px;
   cursor: pointer;
   text-decoration: underline;
 }
@@ -3413,12 +3416,12 @@ body.dragging-item * {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  overflow: hidden;
+  gap: 1px 6px;
   font-size: 13px;
   font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.35;
 }
 
 .entry-what {
@@ -3459,6 +3462,11 @@ body.dragging-item * {
   content: '';
   display: inline-block;
   width: 58px;
+}
+/* 放不下、要自己多占一行时先收起来（chronicle.js 的 tuckGen） */
+.entry.compact.tucked:not(.open) .entry-gen,
+.entry.compact.tucked:not(.open) .entry-envy::after {
+  display: none;
 }
 /* 日志里的数值变化排紧一点：一条少占一两行，能多看见一条 */
 .entry.compact .entry-meta .chip {
@@ -4975,12 +4983,6 @@ body,
     gap: 1px;
   }
   /* 日志：一行放不下"物品 → 村名"就换行，不要截掉 */
-  .entry-line {
-    flex-wrap: wrap;
-    gap: 1px 6px;
-    line-height: 1.35;
-    white-space: normal; /* 组合、神迹的名字长，折行，不截断 */
-  }
   /* 左栏窄：数值变化不要底板、不缩进，两三个就能排进一行 */
   .entry.compact .entry-meta {
     gap: 0 9px;
@@ -5252,5 +5254,16 @@ body,
   }
   .hs-ico {
     display: none; /* 让出宽度给字，少折一行 */
+  }
+}
+
+/* 最窄的窗口：科技条右边的下一个时代写成"→ T2"，全名会被截掉半个 */
+@media (max-width: 840px) {
+  .stat.tech .stat-val {
+    font-size: 0;
+  }
+  .stat.tech .stat-val::after {
+    content: attr(data-short);
+    font-size: 13px;
   }
 }

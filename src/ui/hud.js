@@ -303,6 +303,8 @@ export function refreshStats(el, s, preview = null) {
   // 信号已经发出去了，后面没有可以走的时代，不再写"0% → 太空时代"
   const sent = s.phase !== 'play' && s.era >= CONFIG.signalEra;
   setText(r.val, sent ? t('stat.sent') : `${Math.floor(pct)}%${nextEra ? ` → ${nextEra}` : ''}`);
+  const short = sent || !nextEra ? r.val.textContent : `${Math.floor(pct)}% → T${s.era + 1}`; // 最窄的窗口里时代名放不下，写编号（和顶栏、货物上的是同一套）
+  if (r.val.dataset.short !== short) r.val.dataset.short = short;
   const w = pct.toFixed(1) + '%';
   if (r.fill._w !== w) {
     r.fill._w = w;
