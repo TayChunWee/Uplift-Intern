@@ -5,7 +5,7 @@ import { CONFIG } from '../../data/config.js';
 import { STATS } from '../../data/stats.js';
 import { zoneOf, canRollback, generationOf, foundedVillages } from '../state.js';
 import { gradeOf, breadthOf } from '../resolve.js';
-import { incidentOf } from '../incident.js';
+import { incidentOf, closestCall } from '../incident.js';
 import { rescueOf, lessonOf } from '../hindsight.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
@@ -15,7 +15,7 @@ import { MIRACLE_BY_ID } from '../../data/miracles.js';
 import { SAMPLE_BY_ID } from '../../data/samples.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { listSep, t, tx } from '../i18n.js';
-import { esc } from './dom.js';
+import { esc, sentences } from './dom.js';
 import { icon } from './icons.js';
 import { itemLine, villageNote } from './lines.js';
 import { giftChip } from './dossier.js';
@@ -115,6 +115,36 @@ function incidentView(s, r) {
       <ul>${causes}</ul></div>`;
 }
 
+// ───── 走完的一局（评估表）─────
+const SPARK_W = 150;
+const SPARK_H = 40;
+
+/** 三条数值各是怎么走过来的：名字、最后的值，底下一条小曲线。上下两头的色带是黄区和红区，虚线隔开时代 */
+function statsView(s, curve) {
+  const X = (tick) => (2 + (tick / s.tick) * (SPARK_W - 7)).toFixed(1);
+  const Y = (v) => (((100 - v) / 100) * SPARK_H).toFixed(1);
+  const band = (cls, a, b) => `<rect class="${cls}" width="${SPARK_W}" y="${Y(b)}" height="${(((b - a) / 100) * SPARK_H).toFixed(1)}"/>`;
+  const bands = band('crisis', 90, 100) + band('warn', 80, 90) + band('warn', 10, 20) + band('crisis', 0, 10);
+  const ages = s.log.filter((e) => e.kind === 'era').map((e) => `<path class="age" d="M${X(e.tick)} 0V${SPARK_H}"/>`).join('');
+  return STATS.map((def, i) => {
+    const now = s.stats[def.id];
+    const pts = [...(curve ?? []).filter((h) => h[0] < s.tick).map((h) => [h[0], h[i + 1]]), [s.tick, now]];
+    const line = pts.length > 2
+      ? `<svg viewBox="0 0 ${SPARK_W} ${SPARK_H}" aria-hidden="true">${bands}${ages}<path class="line" pathLength="1" d="M${pts.map(([tick, v]) => `${X(tick)} ${Y(v)}`).join('L')}"/><circle cx="${X(s.tick)}" cy="${Y(now)}" r="3"/></svg>`
+      : '';
+    return `<span class="${zoneOf(now)}">${esc(tx(def.name))} <b>${Math.round(now)}</b>${line}</span>`;
+  }).join('');
+}
+
+/** 最险的一次；从没进过红区也值得说一声 */
+function closestView(s) {
+  const c = closestCall(s);
+  const text = c
+    ? t('review.closest', { n: generationOf({ tick: c.tick }), stat: STATS.find((d) => d.id === c.stat).name, s: c.left })
+    : t('review.neverRed');
+  return `<p class="closest${c ? '' : ' never'}">${esc(text)}</p>`;
+}
+
 /** 救法里的一步怎么说 */
 function stepName(p) {
   if (p.kind === 'miracle') return t('review.rescue.miracle', { name: MIRACLE_BY_ID[p.id].name });
@@ -144,6 +174,8 @@ function hindsightView(s, r, brink) {
 /** 和上一局比：走得更远、差不多、还是更早停下。没有上一局就是空的 */
 function versus(s, last) {
   if (!last) return '';
+  // 这一局走完了：只有上次是中途停下的才值得比
+  if (!s.failed) return last.failed && s.era >= CONFIG.signalEra ? `<p class="versus farther">${esc(t('review.versus.done', { era: ERAS[last.era].name }))}</p>` : '';
   const now = generationOf(s);
   const id = s.era !== last.era ? (s.era > last.era ? 'farther' : 'earlier') : Math.abs(now - last.gens) < 3 ? 'same' : now > last.gens ? 'longer' : 'shorter';
   return `<p class="versus ${id}">${esc(t(`review.versus.${id}`, { era: ERAS[last.era].name, n: Math.abs(now - last.gens) }))}</p>`;
@@ -190,7 +222,7 @@ export function renderSignal(el, s, { stage }) {
       <div class="signal-wave ${sent ? '' : 'flat'}"><i></i><i></i><i></i><i></i><i></i></div>
       <p class="signal-line l1">${esc(t(sent ? 'signal.sent' : 'signal.termLead'))}</p>
       <p class="signal-line l2">${esc(t(sent ? 'signal.wait' : 'signal.termWait'))}</p>
-      <blockquote class="signal-reply l3">${esc(tx(ending.text))}</blockquote>
+      <blockquote class="signal-reply l3">${sentences(tx(ending.text))}</blockquote>
       <button class="btn primary l4" data-action="open-review">${esc(t('signal.toReview'))}</button>
     </div>`;
 }
@@ -201,7 +233,7 @@ export function renderDownfall(el, s) {
   el.className = 'overlay open low';
   el.innerHTML = `
     <div class="downfall" data-action="skip-downfall">
-      <div role="status"><b>${esc(tx(ending.name))}</b><span>${esc(tx(ending.text))}</span><small>${esc(t('review.goOn'))}</small></div>
+      <div role="status"><b>${esc(tx(ending.name))}</b><span>${sentences(tx(ending.text))}</span><small>${esc(t('review.goOn'))}</small></div>
     </div>`;
 }
 
@@ -213,9 +245,6 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
     return;
   }
   const ending = ENDING_BY_ID[s.ending];
-  const stats = STATS.map(
-    (def) => `<span class="${zoneOf(s.stats[def.id])}">${esc(tx(def.name))} <b>${Math.round(s.stats[def.id])}</b></span>`
-  ).join('');
   const rediscovered = s.artifacts.filter((a) => a.rediscovered).length;
   const why = whyNotS(s);
   const odd = strangest(s);
@@ -233,7 +262,7 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
         <div class="grade"><span>${esc(t('review.grade'))}</span><b>${esc(gradeOf(s))}</b></div>
       </div>
       <h1 class="ending-name">${esc(tx(ending.name))}</h1>
-      <p class="ending-text">${esc(tx(ending.text))}</p>
+      <p class="ending-text">${sentences(tx(ending.text))}</p>
       ${
         s.failed && excuse
           ? `<p class="excuse"><span>${esc(t('review.excuseBy'))}</span>${esc(t('review.quote', { text: tx(excuse) }))}${
@@ -250,29 +279,20 @@ export function renderReview(el, s, { open, excuse = null, uncovered = null, cur
                <p>${esc(itemLine(s, odd))}</p></div></div>`
           : ''
       }
-      ${incident || `<div class="review-stats">${stats}</div>`}
-      ${
-        s.failed
-          ? `<p class="review-facts">${[
-              t('review.stopped', { n: generationOf(s) }),
-              tx(ERAS[s.era].name),
-              t('dossier.gifts', { n: s.artifacts.length }),
-              combos && t('review.combosWere', { list: combos }),
-              `${t('review.seed')} ${s.seed}`,
-            ]
-              .filter(Boolean)
-              .map((f) => `<span>${esc(f)}</span>`)
-              .join('')}</p>`
-          : `<dl class="kv review-kv">
-        <dt>${esc(t('review.duration'))}</dt><dd>${esc(t('review.genValue', { n: generationOf(s) }))}</dd>
-        <dt>${esc(t('review.finalEra'))}</dt><dd>${esc(tx(ERAS[s.era].name))}</dd>
-        <dt>${esc(t('review.itemsDropped'))}</dt><dd>${s.artifacts.length}<small>${esc(t('review.breadthValue', { n: breadthOf(s), need: CONFIG.sBreadth }))}</small></dd>
-        <dt>${esc(t('review.combos'))}</dt><dd>${s.combos.length ? `${s.combos.length}<small>${esc(combos)}</small>` : 0}</dd>
-        <dt>${esc(t('review.rediscovered'))}</dt><dd>${rediscovered}</dd>
-        <dt>${esc(t('review.seed'))}</dt><dd>${esc(s.seed)}</dd>
-      </dl>`
-      }
-      ${s.failed ? versus(s, last) : ''}
+      ${incident || `<div class="review-stats">${statsView(s, curve)}</div>`}
+      ${s.failed ? '' : closestView(s)}
+      <p class="review-facts">${[
+        s.failed ? t('review.stopped', { n: generationOf(s) }) : t('review.genValue', { n: generationOf(s) }),
+        tx(ERAS[s.era].name),
+        t('review.gifts', { n: s.artifacts.length, k: breadthOf(s) }),
+        combos && t('review.combosWere', { list: combos }),
+        rediscovered && t('review.by.rediscover', { n: rediscovered }),
+        `${t('review.seed')} ${s.seed}`,
+      ]
+        .filter(Boolean)
+        .map((f) => `<span>${esc(f)}</span>`)
+        .join('')}</p>
+      ${versus(s, last)}
       ${s.rollbackUsed ? `<p class="review-note">${esc(t('review.rollbackUsed'))}</p>` : ''}
       <div class="review-actions">
         ${canRollback(s) ? `<button class="btn primary" data-action="rollback">${esc(t('review.rollback'))}</button>` : ''}

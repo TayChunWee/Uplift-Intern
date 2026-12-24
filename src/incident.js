@@ -83,3 +83,25 @@ export function incidentOf(s, history) {
   const causes = causesFrom(from, marks);
   return { stat: end.stat, up, points, from: points[from][0], leftAt: points[left][0], causes, late: causesFrom(left), marks };
 }
+
+/**
+ * 走完的一局里最险的一次：进过红区又救回来（或到结束时还没救回来）的那些里，倒计时剩得最少的。
+ * 返回 { stat, left 还剩几秒, tick }；一次都没进过红区返回 null。
+ */
+export function closestCall(s) {
+  const open = {};
+  let worst = null;
+  const close = (stat, tick) => {
+    const c = open[stat];
+    if (!c) return;
+    delete open[stat];
+    const left = Math.max(1, Math.round(c.seconds - (tick - c.tick) / CONFIG.tps));
+    if (!worst || left < worst.left) worst = { stat, left, tick };
+  };
+  for (const e of s.log) {
+    if (e.kind === 'crisis') open[e.stat] = e;
+    else if (e.kind === 'calm') close(e.stat, e.tick);
+  }
+  for (const stat of Object.keys(open)) close(stat, s.tick);
+  return worst;
+}

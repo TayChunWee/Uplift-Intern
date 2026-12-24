@@ -21,9 +21,9 @@ export function isPhoneEntry(e) {
  * 一条日志拆成几条消息。cls：vrell 普通消息 / alert 红色的最后通牒 / sys 居中的系统提示。
  * wait：上一条出现后隔几秒再出现（真实时间）。ping：出现时响一声（警告和危机自己有音效，就不再响）。
  * nth：同一条警告（危机）这一局里第几次了，第二次起换一句；again：不是第一局了，简报只发两句新的；
- * after：上一局的结局（同一次打开页面里），第一句就拿它说事。
+ * help：第一局第一次进红区，多说一句去哪儿看怎么救；after：上一局的结局（同一次打开页面里），第一句就拿它说事。
  */
-export function partsOf(e, { nth = 0, again = false, seed = '', after = null } = {}) {
+export function partsOf(e, { nth = 0, again = false, seed = '', after = null, help = false } = {}) {
   // 这一局第一次有村落因为偏心不满：上司提醒一句。这条日志本身仍然留在地面日志里
   if (e.kind === 'envy') return e.first ? [{ gen: e.gen, cls: 'vrell', key: 'vrell.envy', wait: 1.4, ping: true }] : [];
   if (!isPhoneEntry(e)) return [];
@@ -48,6 +48,7 @@ export function partsOf(e, { nth = 0, again = false, seed = '', after = null } =
         // 进危机区时换一句更重的话，不把刚才那句警告原样再说一遍
         { ...base, cls: 'vrell', key: `vrell.crisis${nth % 2 ? '2' : ''}.${e.stat}.${e.side}`, wait: 0 },
         { ...base, cls: 'alert', key: `vrell.lastChance.${e.side}`, stat: e.stat, vars: { seconds: e.seconds ?? CONFIG.crisisSeconds }, wait: 0.9, ping: true },
+        ...(help ? [{ ...base, cls: 'vrell', key: 'phone.help', wait: 3.2, ping: true }] : []),
       ];
     case 'calm':
       return [{ ...base, cls: 'sys', key: 'report.calm', stat: e.stat, wait: 0 }];
@@ -61,6 +62,15 @@ export function partsOf(e, { nth = 0, again = false, seed = '', after = null } =
       return [{ ...base, cls: 'vrell', key, strip: true, wait: 0 }];
     }
   }
+}
+
+/**
+ * 旧教训：上次就是这条数值往这一头出的事，这回又到了黄区，上司把上次报告里"下次"那句再念一遍。
+ * heed：{ stat, side, lesson, from }，lesson 是 review.next. 后面的部分，from 是从第几步起算（回退之后只看后来的警告）
+ */
+export function heedParts(e, heed) {
+  if (!heed || e.kind !== 'warn' || e.stat !== heed.stat || e.side !== heed.side || e.tick < heed.from) return [];
+  return ['phone.heed', `review.next.${heed.lesson}`].map((key) => ({ gen: e.gen, cls: 'vrell', key, wait: 2.4, ping: true }));
 }
 
 export function partText(p) {

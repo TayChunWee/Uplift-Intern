@@ -7,7 +7,9 @@ import { STATS, ZONES } from '../../data/stats.js';
 import { zoneOf, generationOf } from '../state.js';
 import { crisisLeft, computeDrift } from '../resolve.js';
 import { FAIL_ENDINGS } from '../../data/endings.js';
-import { t, tx } from '../i18n.js';
+import { MIRACLES } from '../../data/miracles.js';
+import { SAMPLES } from '../../data/samples.js';
+import { t, tx, listSep } from '../i18n.js';
 import { recentPushes } from '../incident.js';
 import { esc, fmtDelta, deltaClass } from './dom.js';
 import { pushName } from './lines.js';
@@ -84,6 +86,17 @@ export function refreshTopbar(el, s, ui) {
   }
 }
 
+/** 哪些事能把这条数值往一个方向推，从最有力的排起。都是效果确定的事：神迹和在村边采集 */
+function helpers(stat, sign) {
+  return [
+    ...MIRACLES.map((m) => ({ name: tx(m.name), d: m.effects[stat] ?? 0 })),
+    ...SAMPLES.map((k) => ({ name: t(`review.rescue.${k.id}`), d: k.local[stat] ?? 0 })),
+  ]
+    .filter((x) => x.d * sign > 0)
+    .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
+    .map((x) => `${x.name} ${fmtDelta(x.d)}`);
+}
+
 export function renderStats(el, s) {
   // 两头各会出什么事：用对应的失败结局的名字（有的结局要到某个时代之后才会出现）
   const endName = (id, side) => {
@@ -97,6 +110,7 @@ export function renderStats(el, s) {
           <p>${esc(t(`stat.what.${def.id}`))}</p>
           <p>${esc(t(`stat.drift.${def.id}`, { era: ERAS[def.drift?.minEra ?? 0].name }))} <span class="st-now"></span></p>
           <ul class="st-recent"></ul>
+          <p class="st-help"></p>
           <p class="st-ends">${esc(t('stat.ends', { low: endName(def.id, 'low'), high: endName(def.id, 'high') }))}</p>
           <p class="st-rule">${esc(t('stat.rule', { seconds: CONFIG.crisisSeconds }))}</p>
         </div>`;
@@ -150,6 +164,7 @@ export function renderStats(el, s) {
         ghost: node.querySelector('.stat-ghost'),
         now: node.querySelector('.st-now'),
         recent: node.querySelector('.st-recent'),
+        help: node.querySelector('.st-help'),
         fill: node.querySelector('.tech-fill'),
       },
     ])
@@ -205,6 +220,11 @@ export function refreshStats(el, s, preview = null) {
       r.trend._k = trendKey;
       r.trend.className = `stat-trend${dir > 0 ? ' up' : dir < 0 ? ' down' : ''}${fast ? ' fast' : ''}${outward ? ' out' : ''}`;
       setText(r.now, t(dir > 0 ? 'stat.now.up' : dir < 0 ? 'stat.now.down' : 'stat.now.steady'));
+    }
+    const side = v >= 50 ? 'down' : 'up';
+    if (r.help && r.help._k !== side) {
+      r.help._k = side;
+      setText(r.help, t(`stat.help.${side}`, { list: helpers(def.id, side === 'up' ? 1 : -1).join(listSep()) }));
     }
     if (r.node._zone !== zone) {
       r.node.classList.remove('safe', 'warn', 'crisis');

@@ -27,7 +27,7 @@ import * as S from '../src/state.js';
 import { stepGame, advance, gradeOf, crisisLeft, pickFinalEnding } from '../src/resolve.js';
 import { interpretProbabilities, interpretationEffects, whyRead } from '../src/interpret.js';
 import { makeStrategyRng, autoPlayToEnd, autoRun } from '../src/autoplay.js';
-import { record, incidentOf, recentPushes } from '../src/incident.js';
+import { record, incidentOf, recentPushes, closestCall } from '../src/incident.js';
 import { freeze, rescueOf, lessonOf, LESSON_KEYS } from '../src/hindsight.js';
 import { preloadBlock } from './preload.mjs';
 import { makeRng, next } from '../src/rng.js';
@@ -576,6 +576,49 @@ test('下次的建议：同一类原因合起来比，没有专门建议的占�
   assert.equal(lessonOf('forever_war', [c('combo', 'arms_race', 40), c('envy', null, 10)]), 'aggression.high');
   assert.equal(lessonOf('forever_war', [c('combo', 'arms_race', 20), c('envy', null, 15)]), 'aggression.high.envy');
   assert.equal(lessonOf('forever_war', []), 'aggression.high');
+});
+
+test('好斗类的建议和"信仰·神物"都要带上"过了 70 先压下来再投"：同种子对照里只有这一条真的管用', () => {
+  for (const lang of ['en', 'zh', 'ja']) {
+    const dict = JSON.parse(read(`locales/${lang}.json`));
+    const keys = Object.keys(dict).filter((k) => k.startsWith('review.next.aggression.high') || k === 'review.next.faith.high.relic');
+    assert.ok(keys.length >= 6);
+    for (const k of keys) assert.match(dict[k], /70/, `${lang} ${k}`);
+  }
+});
+
+test('旧教训：同一条数值、同一头、回退之后的警告才提；提的那句三种语言都有', async () => {
+  const { heedParts } = await import('../src/ui/phone.js');
+  const heed = { stat: 'aggression', side: 'high', lesson: 'aggression.high.weapon', from: 100 };
+  const warn = (o) => ({ kind: 'warn', stat: 'aggression', side: 'high', tick: 200, gen: 9, ...o });
+  assert.deepEqual(heedParts(warn(), heed).map((p) => p.key), ['phone.heed', 'review.next.aggression.high.weapon']);
+  for (const e of [warn({ side: 'low' }), warn({ stat: 'faith' }), warn({ kind: 'crisis' }), warn({ tick: 50 })]) assert.deepEqual(heedParts(e, heed), []);
+  assert.deepEqual(heedParts(warn(), null), []);
+  for (const lang of ['en', 'zh', 'ja']) {
+    const dict = JSON.parse(fs.readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), 'utf8'));
+    assert.ok(dict['phone.heed'] && dict['review.next.aggression.high.weapon'], lang);
+  }
+});
+
+test('最险的一次：取倒计时剩得最少的那次；没进过红区是 null；到结束还没救回来的也算', () => {
+  const log = [
+    { kind: 'crisis', stat: 'faith', tick: 1000, seconds: 60 },
+    { kind: 'calm', stat: 'faith', tick: 1200 }, // 剩 40 秒
+    { kind: 'crisis', stat: 'aggression', tick: 2000, seconds: 60 },
+    { kind: 'calm', stat: 'aggression', tick: 2480 }, // 剩 12 秒
+    { kind: 'crisis', stat: 'faith', tick: 3000, seconds: 60 },
+  ];
+  assert.deepEqual(closestCall({ log, tick: 3100 }), { stat: 'aggression', left: 12, tick: 2480 });
+  assert.deepEqual(closestCall({ log, tick: 3550 }), { stat: 'faith', left: 5, tick: 3550 });
+  assert.equal(closestCall({ log: [{ kind: 'warn', stat: 'faith', tick: 5 }], tick: 900 }), null);
+  // 真打几局：走完的局里，剩下的秒数总在 1 到 60 之间
+  for (const seed of ['W12', 'W2', 'W8']) {
+    const s = S.createGame(seed);
+    autoPlayToEnd(s, makeStrategyRng(s), 'careful');
+    assert.equal(s.failed, false);
+    const c = closestCall(s);
+    if (c) assert.ok(c.left >= 1 && c.left <= 60 && c.tick <= s.tick, JSON.stringify(c));
+  }
 });
 
 test('偏心的代价：每一条"别的村不高兴"都接在惹出它的那件礼物后面，投之前算的和真扣的一样', () => {

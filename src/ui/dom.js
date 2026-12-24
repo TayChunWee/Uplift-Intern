@@ -34,3 +34,9 @@ export function applyStaticI18n(root) {
     el.title = text;
   }
 }
+
+/** 把一段话拆成一句一个 <span class="sen">：中文界面里放不下就整句挪到下一行，不在"大部|分人"这种地方断开（样式在 .sen） */
+export function sentences(text) {
+  const parts = String(text).match(/[^。！？]+[。！？]+[”」』）]*|[^。！？]+$/g);
+  return parts?.length > 1 ? parts.map((p) => `<span class="sen">${esc(p)}</span>`).join('') : esc(text);
+}

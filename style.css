@@ -757,6 +757,11 @@ body {
   line-height: 1;
 }
 
+/* 中文短句整句换行（dom.js 的 sentences）。日文已经按词换行，英文本来就按词 */
+:root:lang(zh) .sen {
+  display: inline-block;
+}
+
 .ending-name {
   margin: 16px 0 6px;
   font-size: 26px;
@@ -765,6 +770,7 @@ body {
 .ending-text {
   margin: 0 0 14px;
   font-size: 15px;
+  text-wrap: pretty; /* 别让最后一行只剩一两个字 */
 }
 
 .kv {
@@ -784,14 +790,6 @@ body {
   text-align: right;
   font-weight: 700;
   border-bottom: 1px dotted rgba(43, 37, 64, 0.35);
-}
-
-.review-kv dd.warn {
-  color: #b9770a;
-}
-
-.review-kv dd.crisis {
-  color: #c93a3a;
 }
 
 .review-actions {
@@ -3262,6 +3260,10 @@ body.dragging-item * {
   margin: 3px 0 0;
 }
 
+.st-help {
+  color: var(--teal);
+}
+
 .st-now {
   color: var(--teal);
   font-weight: 700;
@@ -4122,6 +4124,55 @@ body,
 .review-stats b {
   float: right;
 }
+/* 数值底下的小曲线：这一局从头到尾怎么走过来的 */
+.review-stats svg {
+  display: block;
+  width: 100%;
+  margin: 4px 0 5px;
+  border-radius: 4px;
+  overflow: visible;
+}
+.review-stats svg .warn {
+  fill: rgba(224, 150, 40, 0.2);
+}
+.review-stats svg .crisis {
+  fill: rgba(214, 69, 69, 0.26);
+}
+.review-stats svg path {
+  fill: none;
+}
+.review-stats svg .age {
+  stroke: rgba(43, 37, 64, 0.22);
+  stroke-dasharray: 2 3;
+}
+.review-stats svg .line {
+  stroke: #5b5380;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.review-stats svg circle {
+  fill: #5b5380;
+  stroke: var(--paper);
+  stroke-width: 1.2;
+}
+/* 最险的一次 */
+.closest {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.closest::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #d64545;
+}
+.closest.never::before {
+  background: #2fae8f;
+}
 .review-stats .warn b {
   color: #b9770a;
 }
@@ -4330,6 +4381,15 @@ body,
     stroke-dashoffset: 1;
     animation: curve-draw calc(var(--left) * 1.5s) 0.25s linear forwards;
   }
+  .review-stats svg .line {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+    animation: curve-draw 1.5s 0.25s linear forwards;
+  }
+  .review-stats svg circle {
+    opacity: 0;
+    animation: curve-dot 0.2s 1.7s forwards;
+  }
   .incident .line.out {
     animation-duration: calc((1 - var(--left)) * 1.5s);
     animation-delay: calc(0.25s + var(--left) * 1.5s);
@@ -4529,7 +4589,7 @@ body,
   -webkit-text-stroke: 6px var(--space-1);
   paint-order: stroke fill;
 }
-.downfall span {
+.downfall div > span {
   font-size: 17px;
   line-height: 1.6;
   text-shadow: 0 1px 6px rgba(12, 10, 32, 0.9);
@@ -4697,4 +4757,49 @@ body,
   font-size: 14px;
   line-height: 1.6;
   text-align: center;
+}
+
+/* 窗口很矮时成绩单再压紧一点：按钮要露在窗口里 */
+@media (max-height: 640px) {
+  .review-card {
+    padding: 10px 24px 14px;
+  }
+  .review-card .grade {
+    width: 62px;
+    height: 62px;
+    border-width: 3px;
+  }
+  .review-card .grade b {
+    font-size: 26px;
+  }
+  .review-card .review-head {
+    padding-bottom: 6px;
+  }
+  .review-card .ending-name {
+    margin: 9px 0 3px;
+    font-size: 23px;
+  }
+  .review-card .ending-text {
+    margin-bottom: 9px;
+  }
+  .review-card .review-actions {
+    margin-top: 10px;
+  }
+  .review-card .excuse {
+    padding-block: 5px 6px;
+    margin-bottom: 7px;
+  }
+  .hindsight {
+    margin-top: 6px;
+  }
+  .hindsight > div {
+    padding: 5px 10px 6px;
+  }
+  .hindsight p {
+    font-size: 12px;
+    line-height: 1.38;
+  }
+  .hs-ico {
+    display: none; /* 让出宽度给字，少折一行 */
+  }
 }

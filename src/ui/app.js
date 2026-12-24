@@ -10,8 +10,8 @@ import { interpretProbabilities } from '../interpret.js';
 import { envyAfter, itemLine, rediscoverLine, villageNote, whyLine } from './lines.js';
 import { showcaseOf } from './showcase.js';
 import { stepGame, crisisLeft } from '../resolve.js';
-import { record, dueToRecord } from '../incident.js';
-import { freeze } from '../hindsight.js';
+import { record, dueToRecord, incidentOf } from '../incident.js';
+import { freeze, lessonOf } from '../hindsight.js';
 import { autoRun, makeStrategyRng } from '../autoplay.js';
 import { randomSeedString } from '../rng.js';
 import { CONFIG } from '../../data/config.js';
@@ -22,7 +22,7 @@ import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { getLang, setLang, listSep, t, tx } from '../i18n.js';
-import { applyStaticI18n, statLabel, deltaText, deltaChips } from './dom.js';
+import { applyStaticI18n, statLabel, deltaText, deltaChips, sentences } from './dom.js';
 import { renderTopbar, refreshTopbar, renderStats, refreshStats, popStats } from './hud.js';
 import { renderFeed, appendFeed } from './chronicle.js';
 import { renderCargo, refreshCargo, renderTip } from './cargo.js';
@@ -33,7 +33,7 @@ import { renderDebug, applyDebugForm } from './debug.js';
 import { renderMenu, showVolume } from './menu.js';
 import { storyPlan, updateStory, holdStory, storyReady } from './story.js';
 import { CREDITS_SECONDS, updateCredits } from './credits.js';
-import { isPhoneEntry, partsOf, renderPhoneBar, renderPhone } from './phone.js';
+import { isPhoneEntry, partsOf, heedParts, renderPhoneBar, renderPhone } from './phone.js';
 import { newBoss, bossNote } from './boss.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
@@ -134,6 +134,7 @@ export function mountUI(root, { seed, debug }) {
   // menu：null = 在游戏里；'title' = 主页面；'settings' = 设置面板。menuFrom：设置是从主页面还是从游戏里打开的
   const ui = { armed: null, detail: null, speed: 1, resume: 1, muted: audio.isMuted(), menu: 'title', menuFrom: 'title' };
   ui.curve = []; // 三条数值每秒记一次，提前失败时用来画事故曲线（incident.js）。回退后自动截掉后面的
+  ui.heed = null; // 上次出事的那条数值和该注意什么（lessonLearned），只在内存里
   ui.last = null; // 上一局怎么结束的（只记到关掉页面为止，不存到设备上）：开场白和评估表会提到它
   ui.brink = {}; // 三条数值各自最近一次进红区时的完整状态，失败时用来推演当时还来不来得及（hindsight.js）
   ui.uncovered = new Set(); // 评估表附件里已经揭开的是哪几个村（换语言、合上再打开都还是揭开的）
@@ -291,16 +292,20 @@ export function mountUI(root, { seed, debug }) {
     renderPhone(els.phone, { open: phone.open, parts: phone.parts, typing: phoneTyping() });
   }
 
-  /** 照着 state.log 重建手机里的消息。instant：全部直接显示（回退、调试之后）；否则排队一条条来（开局） */
   /** 一条日志在手机上变成哪几条消息：本来就进手机的，加上上司对这件事的短评（boss.js） */
   function phoneParts(e) {
     const note = bossNote(e, phone.boss);
     // 同一条警告、同一种危机，这一局里第几次了
     const nth = e.kind === 'warn' || e.kind === 'crisis' ? (phone.told[e.kind + e.key] = (phone.told[e.kind + e.key] ?? -1) + 1) : 0;
-    const parts = partsOf(e, { nth, again: !ui.firstGame, seed: state.seed, after: ui.last?.seed === state.seed ? null : ui.last?.ending });
-    return note ? [...parts, { gen: e.gen, cls: 'vrell', ...note, wait: 2.6, ping: true }] : parts;
+    const help = e.kind === 'crisis' && ui.firstGame && !phone.told.help;
+    if (help) phone.told.help = true;
+    const parts = partsOf(e, { nth, help, again: !ui.firstGame, seed: state.seed, after: ui.last?.seed === state.seed ? null : ui.last?.ending });
+    const heed = phone.told.heed ? [] : heedParts(e, ui.heed);
+    if (heed.length) phone.told.heed = true; // 一局只提一次
+    return [...parts, ...heed, ...(note ? [{ gen: e.gen, cls: 'vrell', ...note, wait: 2.6, ping: true }] : [])];
   }
 
+  /** 照着 state.log 重建手机里的消息。instant：全部直接显示（回退、调试之后）；否则排队一条条来（开局） */
   function phoneLoad(instant) {
     phone.boss = newBoss();
     phone.told = {};
@@ -651,7 +656,14 @@ export function mountUI(root, { seed, debug }) {
     if (ui.speed === 0) setSpeed(ui.resume);
   }
 
+  /** 这一局是怎么出的事、该注意什么：下一局（或回退之后）同一条数值再变黄时，上司会提起 */
+  function lessonLearned(from) {
+    const r = state.failed && incidentOf(state, ui.curve);
+    return r ? { stat: r.stat, side: r.up > 0 ? 'high' : 'low', lesson: lessonOf(state.ending, r.late), from } : null;
+  }
+
   function newGame(newSeed) {
+    if (state?.phase === 'review') ui.heed = lessonLearned(0);
     if (state?.phase === 'review') ui.last = { ending: state.ending, failed: state.failed, era: state.era, gens: generationOf(state), seed: state.seed };
     state = createGame(newSeed);
     ui.curve.length = 0;
@@ -685,7 +697,7 @@ export function mountUI(root, { seed, debug }) {
       // 方便在控制台里查看和快进
       window.game = state;
       window.planet = planet;
-      window.ui = { run, tick, state: () => state, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false, true), phone: () => phone, arriving: () => arriving, story: () => ({ ...story, plan: storyPlan() }), credits: () => ({ ...credits, total: CREDITS_SECONDS }), music: () => musicFor() };
+      window.ui = { run, tick, state: () => state, view: () => ui, audio, coach: () => COACH[coach] ?? null, menu: () => ui.menu, start: () => enterGame(false, true), phone: () => phone, arriving: () => arriving, story: () => ({ ...story, plan: storyPlan() }), credits: () => ({ ...credits, total: CREDITS_SECONDS }), music: () => musicFor() };
     }
     // 把种子写进地址栏，方便复现和分享。托管在网页（沙盒框架）里时可能不允许改地址，失败就算了
     try {
@@ -813,7 +825,7 @@ export function mountUI(root, { seed, debug }) {
     body.innerHTML = `<div class="quote-head"><span></span>${stamp ? `<b class="stamp big ${stamp.cls}"></b>` : ''}</div><p></p>${deltas || why ? `<div class="quote-foot">${deltaChips(deltas)}<small></small></div>` : ''}${others ? `<div class="quote-foot others"><b></b>${deltaChips(others)}</div>` : ''}`;
     body.querySelector('.quote-head span').textContent = head;
     if (stamp) body.querySelector('.stamp').textContent = stamp.text;
-    body.querySelector('p').textContent = text;
+    body.querySelector('p').innerHTML = sentences(text);
     if (why) body.querySelector('small').textContent = why;
     if (others) body.querySelector('.others b').textContent = t('report.envyRow');
     els.quote.className = `quote-pop ${kind} on`;
@@ -1338,7 +1350,9 @@ export function mountUI(root, { seed, debug }) {
       renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
     },
     rollback: () => {
+      const heed = lessonLearned(0); // 倒回去之前先记下是怎么出的事
       if (!rollback(state)) return;
+      ui.heed = heed && { ...heed, from: state.tick };
       reviewOpen = false;
       resync(true);
       // 回退批复是一条新消息：让手机响一声、记一条未读
