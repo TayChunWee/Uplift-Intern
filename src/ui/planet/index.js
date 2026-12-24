@@ -52,6 +52,7 @@ const GATHER_R = 10; // 采集光束能够到多远的东西
 const GATHER_TIME = 1.1; // 采集光束把东西吸上去的时间
 const REGROW = 70; // 被采走的东西多久之后长回来 / 补上来
 const POP_TIME = 2.6; // 解读标签停留多久
+const POP_STEP = 30; // 两个气泡叠起来时隔多高（像素）
 const FEST_POP = 5; // 节日的名字停留多久：没人预告，要给玩家时间发现它
 const BANNER_TIME = 2.8; // 舞台上的大字停留多久
 const ERA_BANNER = 4.6; // 新时代的大字底下还有一句话，多留一会儿
@@ -1007,6 +1008,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     }
     // 每帧重算一次：星球在转，名牌会从不动的鼠标底下移开（或移过来）
     setLabelHover(mouseAt && !pointers.size ? labelAt(mouseAt[0], mouseAt[1]) : -1);
+    const laid = []; // 这一帧已经摆好的气泡：后来的撞上了就往上叠一层（窄窗口里两个村挨着，"又是他们？"和"轮到我们了！"会同时冒）
     for (const pp of pops) {
       const plate = labelNodes[pp.village];
       pp.half ??= Math.max(58, pp.el.offsetWidth / 2 + 6); // 字有多宽：长名字（节日）也不伸到面板底下
@@ -1015,9 +1017,13 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
         pp.el.style.opacity = '0';
         continue;
       }
+      pp.wide ??= pp.el.offsetWidth / 2;
+      let y = at[1];
+      for (const o of laid) if (Math.abs(o.x - at[0]) < o.wide + pp.wide && Math.abs(o.y - y) < POP_STEP) y = o.y - POP_STEP;
+      laid.push({ x: at[0], y, wide: pp.wide });
       pp.el.style.opacity = String(Math.min(1, (1 - pp.t / pp.time) * 3));
       const k = 0.7 + Math.min(1, pp.t * 7) * 0.3;
-      pp.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
+      pp.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
     }
   }
 
