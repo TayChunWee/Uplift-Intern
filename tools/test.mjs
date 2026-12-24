@@ -651,6 +651,13 @@ test('好斗类的建议和"信仰·神物"都要带上"过了 70 先压下来�
     const keys = Object.keys(dict).filter((k) => k.startsWith('review.next.aggression.high') || k.startsWith('review.next.contentment.high') || k === 'review.next.faith.high.relic' || k === 'review.next.faith.high.miracle');
     assert.ok(keys.length >= 6);
     for (const k of keys) assert.match(dict[k], /70/, `${lang} ${k}`);
+    // 只说"用神迹"不够：降雨和丰收压不住好斗。要点名，而且点的都得真的能压
+    const calm = MIRACLES.filter((m) => (m.effects.aggression ?? 0) < 0).map((m) => m.name[lang]);
+    const useless = MIRACLES.filter((m) => !((m.effects.aggression ?? 0) < 0)).map((m) => m.name[lang]).filter((n) => n.length > 1); // 日文的"雨"太短，会误中别的字
+    for (const k of keys.filter((x) => x.startsWith('review.next.aggression.high'))) {
+      assert.ok(calm.some((n) => dict[k].includes(n)), `${lang} ${k} 没说用哪个神迹`);
+      assert.ok(!useless.some((n) => dict[k].includes(n)), `${lang} ${k} 点了压不住好斗的神迹`);
+    }
   }
 });
 
