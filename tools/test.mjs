@@ -152,8 +152,9 @@ test('文字：代码里用到的键都存在（包括按编号拼出来的）',
   need.add('phone.heed');
   for (const k of ['aggression.high.envy', 'aggression.high.gather', 'contentment.low.envy', 'contentment.low.gather', 'faith.high.miracle']) need.add(`vrell.warnBy.${k}`);
   need.add('phone.help');
+  need.add('phone.helpWait');
   for (const s2 of SAMPLE_IDS) need.add(`review.rescue.${s2}`);
-  for (const w of ['ahead', 'looks', 'aggression', 'faith', 'contentment', 'harvest', 'eclipse', 'village', 'unsure', 'ready', 'old', 'luck', 'chance']) need.add(`why.${w}`);
+  for (const w of ['ahead', 'looks', 'aggression', 'faith', 'contentment', 'harvest', 'eclipse', 'village', 'unsure', 'ready', 'old', 'luck', 'chance', 'even', 'close', 'reach', 'still']) need.add(`why.${w}`);
   for (const w of ['farther', 'earlier', 'longer', 'shorter', 'same']) need.add(`review.versus.${w}`);
   for (const s of SAMPLE_IDS) need.add(`gather.line.${s}`);
   for (const i of INTERP_IDS) if (i !== 'tool') need.add(`report.rediscover.${i}`);

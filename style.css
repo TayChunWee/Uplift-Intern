@@ -1997,6 +1997,7 @@ body.dragging-item * {
 
 .coach.on {
   display: flex;
+  transition: visibility 0s 0.4s; /* 等卡片淡完再出来，不然两段字叠在一起 */
 }
 
 .coach-step {
@@ -2447,8 +2448,10 @@ body.dragging-item * {
   background: rgba(43, 37, 64, 0.22);
 }
 /* 卡片亮着时，引导的气泡先让开（两个都在舞台底部） */
-#app.carding .coach {
-  visibility: hidden;
+#app.carding .coach,
+.year-label.era:not(:empty) ~ .coach {
+  visibility: hidden; /* 换时代的大字也在这一块，同样让开 */
+  transition: none; /* 让开要快，回来才等一会儿 */
 }
 
 /* 现在用不了的格子被往外拖：抖一下 */
@@ -4530,6 +4533,12 @@ body,
   fill: var(--paper-ink);
   opacity: 0.72;
 }
+.incident .tilt {
+  fill: none;
+  stroke: rgba(43, 37, 64, 0.38);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
 .incident .tick {
   font-size: 9.5px;
 }
@@ -5010,8 +5019,7 @@ body,
     grid-template-columns: 218px minmax(0, 1fr) 246px;
     gap: 6px;
   }
-  .topbar .brand,
-  .tb-energy .tb-label {
+  .topbar .brand {
     display: none; /* 顶栏放不下：先让出游戏名，时代、流速、能量、设置都要够得着 */
   }
   /* 卡片：左图右文时文字只剩一百多像素宽，会高过整个舞台。改成上图下文 */

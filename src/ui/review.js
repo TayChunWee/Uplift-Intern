@@ -8,7 +8,7 @@ import { gradeOf, breadthOf } from '../resolve.js';
 import { incidentOf, ledgerOf, closestCall } from '../incident.js';
 import { rescueOf, lessonOf } from '../hindsight.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
+import { INTERPS, INTERP_IDS, STAT_WEIGHT_MODS } from '../../data/interpretations.js';
 import { EPILOGUES } from '../../data/epilogues.js';
 import { MAX_SCANS } from '../../data/villages.js';
 import { MIRACLE_BY_ID } from '../../data/miracles.js';
@@ -80,8 +80,12 @@ function incidentView(s, r) {
   const band = (cls, a, b) => `<rect class="${cls}" x="0" width="${CURVE_W}" y="${Y(b)}" height="${(curveY(a) - curveY(b)).toFixed(1)}"/>`;
   const bands = r.up > 0 ? band('warn', 80, 90) + band('crisis', 90, 100) : band('warn', 10, 20) + band('crisis', 0, 10);
 
-  // 纵轴只写两个数：黄区、红区从几点开始
-  const ticks = (r.up > 0 ? [80, 90] : [10, 20]).map((v) => `<text class="tick" x="3" y="${(curveY(v) + (r.up > 0 ? -2 : 9)).toFixed(1)}">${v}</text>`).join('');
+  // 纵轴只写几个要紧的数：黄区、红区从几点开始
+  // 过了 70 礼物就更容易被认成那一种，右边的建议说的就是这条线：也画出来
+  const tilt = r.up > 0 && STAT_WEIGHT_MODS.find((m) => m.stat === r.stat);
+  const at70 = tilt ? tilt.min - 1 : 0;
+  const line = tilt ? `<path class="tilt" d="M0 ${Y(at70)}H${CURVE_W}"/>` : '';
+  const ticks = (r.up > 0 ? [80, 90, ...(tilt ? [at70] : [])] : [10, 20]).map((v) => `<text class="tick" x="3" y="${(curveY(v) + (r.up > 0 ? -2 : 9)).toFixed(1)}">${v}</text>`).join('');
 
   // 时代：竖着的虚线隔开，写得下名字的才写
   const eras = [{ tick: 0, era: 0 }, ...s.log.filter((e) => e.kind === 'era')];
@@ -116,7 +120,7 @@ function incidentView(s, r) {
     (book.rest ? `<li class="plain">${esc(t('review.by.rest'))} ${amount(book.rest)}</li>` : '') +
     (book.back ? `<li class="plain">${esc(t('review.by.eased'))} ${amount(-book.back)}</li>` : '');
   return `<div class="incident" style="--left:${(r.leftAt / s.tick).toFixed(3)}"><b>${esc(title)}</b>
-      <svg viewBox="0 0 ${CURVE_W} ${CURVE_H + 12}" role="img" aria-label="${esc(title)}">${bands}${ticks}${ages}
+      <svg viewBox="0 0 ${CURVE_W} ${CURVE_H + 12}" role="img" aria-label="${esc(title)}">${bands}${line}${ticks}${ages}
         ${path('line', r.points.filter((p) => p[0] <= r.leftAt))}${path('line out', r.points.filter((p) => p[0] >= r.leftAt))}${dots}
         <path class="end" d="M${endX - 5} ${endY - 5}l10 10m0 -10l-10 10"/></svg>
       <ul>${r.from > 0 ? `<li class="since">${esc(t('review.since', { n: generationOf({ tick: r.from }), v: book.start }))}</li>` : ''}${causes}</ul></div>`;

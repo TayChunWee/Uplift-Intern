@@ -17,7 +17,7 @@ import { randomSeedString } from '../rng.js';
 import { CONFIG } from '../../data/config.js';
 import { ERAS } from '../../data/eras.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { MIRACLE_BY_ID } from '../../data/miracles.js';
+import { MIRACLES, MIRACLE_BY_ID } from '../../data/miracles.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
@@ -281,7 +281,7 @@ export function mountUI(root, { seed, debug }) {
   function drawPhoneBar() {
     const last = phone.parts[phone.parts.length - 1];
     // 倒计时里只有说这条数值的话才先让人看几秒，别的话（比如信仰变黄）留在手机里，通知条一直是倒计时
-    const now = last?.about === phone.stat && performance.now() - phone.at < (last.key === 'phone.help' ? 10000 : 4500);
+    const now = last?.about === phone.stat && performance.now() - phone.at < (last.key?.startsWith('phone.help') ? 10000 : 4500);
     renderPhoneBar(els.phonebar, {
       last,
       unread: phone.unread,
@@ -302,7 +302,9 @@ export function mountUI(root, { seed, debug }) {
     const note = bossNote(e, phone.boss);
     // 同一条警告、同一种危机，这一局里第几次了
     const nth = e.kind === 'warn' || e.kind === 'crisis' ? (phone.told[e.kind + e.key] = (phone.told[e.kind + e.key] ?? -1) + 1) : 0;
-    const help = e.kind === 'crisis' && ui.firstGame && !phone.told.help;
+    const pull = e.side === 'high' ? -1 : 1;
+    const canPull = MIRACLES.some((m) => (m.effects[e.stat] ?? 0) * pull > 0 && canCastMiracle(state, m.id));
+    const help = e.kind === 'crisis' && ui.firstGame && !phone.told.help && (canPull ? 'now' : 'wait');
     if (help) phone.told.help = true;
     let by = e.kind === 'warn' ? warnByKey(e, pushedBy(state, ui.curve, e.stat, e.side, e.tick)[0]?.kind) : null;
     if (by && phone.told[by]) by = null; // 同一个原因一局只说一次
@@ -433,7 +435,7 @@ export function mountUI(root, { seed, debug }) {
     if (!card) coachClock += dt; // 卡片在的时候引导让开了，看不见：这段时间不能算"已经看过一会儿"
     if (step === 'gather' && Object.values(state.samples).some((n) => n > 0)) coachDone('gather');
     else if (step === 'unlock' && (state.unlocked.length > STARTING_ITEMS.length || coachClock > 90)) coachDone('unlock');
-    else if (step === 'stats' && coachClock > 20) coachDone('stats');
+    else if (step === 'stats' && coachClock > 10) coachDone('stats'); // 只算没被卡片挡住的时间，10 秒够读完；再久就是挡路
   }
 
   /** 采集的标签：第一行拿到什么，第二行有没有人看见、看见了会怎样 */
@@ -753,6 +755,7 @@ export function mountUI(root, { seed, debug }) {
     lastVillage = -1;
     ui.uncovered.clear();
     root.classList.add('settling'); // 鼠标还停在刚才那个按钮的位置：真的挪动之前，不弹数值条的说明
+    els.cargo.querySelectorAll('.card.cargo, .tiles.icons').forEach((n) => (n.scrollTop = 0)); // 上一局翻到了后面的物品：新一局从头看起，不然一眼全是锁着的
     planet.setGame(state);
     setSpeed(1);
     // 第一次玩：时间先停着，等玩家投下第一件东西再走。上一局没讲完的，从没讲到的那一步接着讲

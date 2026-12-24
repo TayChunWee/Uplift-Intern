@@ -173,9 +173,11 @@ export function refreshCargo(el, s, ui) {
   const push = (effects) => (urgent ? (effects[urgent] ?? 0) * pull : 0); // 大于 0 = 往回拉
   for (const node of r.miracles) {
     const id = node.dataset.id;
-    const left = cooldownLeft(s, `miracle:${id}`);
-    setTile(node, { off: !canCastMiracle(s, id), cd: left / CONFIG.miracleCooldown, left, poor: playing && s.energy < MIRACLE_BY_ID[id].cost });
+    const cool = cooldownLeft(s, `miracle:${id}`);
     const fx = MIRACLE_BY_ID[id].effects;
+    // 倒计时里能救场、只是能量不够的：写出还要等几秒。只挂个绿标、按下去又没反应，像是坏了
+    const wait = push(fx) > 0 ? Math.max(0, MIRACLE_BY_ID[id].cost - s.energy) * CONFIG.energySeconds : 0;
+    setTile(node, { off: !canCastMiracle(s, id), cd: cool / CONFIG.miracleCooldown, left: Math.max(cool, wait), poor: playing && s.energy < MIRACLE_BY_ID[id].cost });
     setAid(node, push(fx) ? `${statLabel(urgent)} ${fmtDelta(fx[urgent])}` : '', push(fx) < 0);
   }
   // 采集只有在村边、被人看见时才动数值，小标上要写明

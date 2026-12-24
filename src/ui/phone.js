@@ -28,7 +28,7 @@ export function isPhoneEntry(e) {
  * wait：上一条出现后隔几秒再出现（真实时间）。ping：出现时响一声（警告和危机自己有音效，就不再响）。
  * tag：{ stat, side }，这句话说的是哪条数值太高还是太低，写成小标（话本身是俏皮话，常常不提数值的名字）。about：和哪条数值有关。
  * nth：同一条警告（危机）这一局里第几次了，第二次起换一句；again：不是第一局了，简报只发两句新的；
- * by：警告换成按原因说的那一句（warnByKey 给的键）；help：第一局第一次进红区，多说一句去哪儿看怎么救；after：上一局的结局（同一次打开页面里），第一句就拿它说事；'same' 是又来了同一颗星球。
+ * by：警告换成按原因说的那一句（warnByKey 给的键）；help：第一局第一次进红区，多说一句去哪儿看怎么救（'wait' = 能救场的现在一个都放不出来，要等）；after：上一局的结局（同一次打开页面里），第一句就拿它说事；'same' 是又来了同一颗星球。
  */
 export function partsOf(e, { nth = 0, again = false, seed = '', after = null, help = false, by = null } = {}) {
   // 这一局第一次有村落因为偏心不满：上司提醒一句。这条日志本身仍然留在地面日志里
@@ -58,7 +58,7 @@ export function partsOf(e, { nth = 0, again = false, seed = '', after = null, he
         // 进危机区时换一句更重的话，不把刚才那句警告原样再说一遍
         { ...base, tag, cls: 'vrell', key: `vrell.crisis${nth % 2 ? '2' : ''}.${e.stat}.${e.side}`, wait: 0 },
         { ...base, cls: 'alert', key: `vrell.lastChance.${e.side}`, stat: e.stat, vars: { seconds: e.seconds ?? CONFIG.crisisSeconds }, wait: 0.9, ping: true },
-        ...(help ? [{ ...base, cls: 'vrell', key: 'phone.help', wait: 3.2, ping: true }] : []),
+        ...(help ? [{ ...base, cls: 'vrell', key: help === 'wait' ? 'phone.helpWait' : 'phone.help', wait: 3.2, ping: true }] : []),
       ];
     case 'calm':
       return [{ ...base, cls: 'sys', key: 'report.calm', stat: e.stat, wait: 0 }];
