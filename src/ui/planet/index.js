@@ -15,7 +15,7 @@ import {
   buildBuilding, buildingFx, SMOKE_AT, buildSmoke, buildDeco, buildItem, buildArtifact, buildShip,
   lookFor, updatePose, drawResident, shapeFor,
 } from './models.js';
-import { wheelZoom } from './scale.js';
+import { dragTurn, wheelZoom } from './scale.js';
 import { makeRng } from '../../rng.js';
 import { buildSurface, buildPeaks, plantFlora, buildFlora } from './terrain.js';
 import { CELLS, byCell, cellMarks, cellTable, cullFor } from './cells.js';
@@ -402,6 +402,13 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     ]);
   }
 
+  /** 镜头坐标系里的方向 → 没有俯仰的坐标系（Q 就是在这里面转的） */
+  function unTilt(h) {
+    const c = Math.cos(cam.tilt);
+    const s = Math.sin(cam.tilt);
+    return norm([h[0], h[1] * c - h[2] * s, h[1] * s + h[2] * c]);
+  }
+
   /**
    * 以鼠标为中心缩放：滚轮开始时记下鼠标指着的那一点，缩放的每一帧都把星球转一下，
    * 让那一点留在鼠标底下。这样鼠标指着哪儿，镜头就朝哪儿拉近。
@@ -418,10 +425,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       zoomAnchor = null;
       return;
     }
-    // 鼠标底下现在是哪个方向（换回没有俯仰的坐标系），再把记下的那一点转过去
-    const c = Math.cos(cam.tilt);
-    const sn = Math.sin(cam.tilt);
-    const want = norm([h[0], h[1] * c - h[2] * sn, h[1] * sn + h[2] * c]);
+    // 鼠标底下现在是哪个方向，再把记下的那一点转过去
+    const want = unTilt(h);
     const cur = mat3Apply(m3, zoomAnchor.p);
     const ang = angleBetween(cur, want);
     if (ang < 1e-5) return;
@@ -1801,6 +1806,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     if (!p) return;
     const dx = ev.clientX - p.x;
     const dy = ev.clientY - p.y;
+    const from = rayHit(p.x, p.y);
     const now = performance.now();
     const dtMs = Math.max(1, now - p.t);
     p.x = ev.clientX;
@@ -1817,9 +1823,17 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     }
     const k = radPerPx();
     // 往右拖 = 绕屏幕竖轴转；往下拖 = 绕屏幕横轴转。合起来就能朝任意方向转。
-    Q = qNorm(qMul(qAxisAngle([1, 0, 0], dy * k), qMul(qAxisAngle([0, 1, 0], dx * k), Q)));
+    let turn = [dy * k, dx * k];
+    // 抓住的那一点要一直在鼠标底下。拉近后镜头是斜着看的，竖着走一个像素要转的角度比横着大得多，不能都按 k 算
+    const to = from && rayHit(ev.clientX, ev.clientY);
+    if (to) {
+      const exact = dragTurn(unTilt(from), unTilt(to));
+      const cap = (3 * k * Math.hypot(dx, dy)) / Math.hypot(...exact); // 贴着地平线时一个像素就是一大片地，照实转会猛地窜出去
+      turn = cap < 1 ? exact.map((a) => a * cap) : exact;
+    }
+    Q = qNorm(qMul(qAxisAngle([1, 0, 0], turn[0]), qMul(qAxisAngle([0, 1, 0], turn[1]), Q)));
     const v = 1000 / dtMs;
-    spinVel = [clamp(dy * k * v, -6, 6) * 0.6 + spinVel[0] * 0.4, clamp(dx * k * v, -6, 6) * 0.6 + spinVel[1] * 0.4];
+    spinVel = turn.map((a, i) => clamp(a * v, -6, 6) * 0.6 + spinVel[i] * 0.4);
   });
 
   canvas.addEventListener('pointermove', (ev) => {

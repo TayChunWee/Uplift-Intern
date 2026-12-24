@@ -23,7 +23,7 @@ import { envyAfter } from '../src/ui/lines.js';
 import { scaleFor, UI_SIZES } from '../src/ui/uiscale.js';
 import { makePace, slowDown } from '../src/ui/pace.js';
 import { cardSecs, readSecs } from '../src/ui/reading.js';
-import { isPinch, wheelZoom } from '../src/ui/planet/scale.js';
+import { dragTurn, isPinch, wheelZoom } from '../src/ui/planet/scale.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
 import { BODY_TYPES, BODY_IDS, EXPRESSION, VILLAGE_COUNT, VILLAGE_FOUNDED, MAX_SCANS } from '../data/villages.js';
@@ -1106,6 +1106,19 @@ test('缩放：触摸板捏合张开几倍，星球就放大几倍；滚轮一�
   const wheel = (ctrlKey, deltaY, deltaMode = 0) => ({ ctrlKey, deltaY, deltaMode });
   assert.ok(isPinch(wheel(true, -3.2)) && isPinch(wheel(true, 18)));
   assert.ok(!isPinch(wheel(false, -3.2)) && !isPinch(wheel(false, 100)) && !isPinch(wheel(true, -100)) && !isPinch(wheel(true, 3, 1)));
+});
+
+test('拖动星球：抓住的那一点转完正好到鼠标底下，不管抓在哪里、往哪边拖', async () => {
+  const { mat3Apply, qAxisAngle, qMul, qToMat3 } = await import('../src/ui/planet/glkit.js');
+  const at = (x, y) => [x, y, Math.sqrt(1 - x * x - y * y)]; // 朝着镜头的半个球面上的一点
+  for (const a of [at(0, 0), at(0.6, 0.2), at(-0.3, 0.7), at(0.1, -0.8)]) {
+    for (const [dx, dy] of [[0, 0], [0.05, 0], [0, 0.05], [-0.2, -0.1], [0.15, -0.05]]) {
+      const b = at(a[0] + dx, a[1] + dy);
+      const [x, y] = dragTurn(a, b);
+      const got = mat3Apply(qToMat3(qMul(qAxisAngle([1, 0, 0], x), qAxisAngle([0, 1, 0], y)), new Float32Array(9)), a);
+      assert.ok(Math.hypot(got[0] - b[0], got[1] - b[1], got[2] - b[2]) < 1e-5, `${a} → ${b}，转到了 ${got}`);
+    }
+  }
 });
 
 test('手机通知条：每句话都留够读完的时间，短的不拖、长的不赶', () => {

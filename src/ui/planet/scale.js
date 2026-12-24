@@ -18,6 +18,16 @@ export const wheelZoom = (deltaY, pinch = false) => Math.exp(pinch ? -clamp(delt
 /** 这个滚轮事件是捏合，还是真按着 Ctrl 滚鼠标：捏合一次只有几个像素，鼠标一格至少一百（Firefox 按行数算，单位都不一样） */
 export const isPinch = (ev) => ev.ctrlKey && ev.deltaMode === 0 && Math.abs(ev.deltaY) < 50;
 
+/**
+ * 拖动星球：抓住的那一点从方向 a 挪到方向 b（从球心出发的单位向量，z 朝着镜头），星球绕横轴、竖轴各转多少弧度。
+ * 先绕竖轴把左右对上，再绕横轴把上下对上；只用这两根轴，拖来拖去星球不会自己打歪。
+ */
+export function dragTurn(a, b) {
+  const r = Math.max(1e-6, Math.hypot(a[0], a[2]));
+  const s = clamp(b[0] / r, -1, 1);
+  return [Math.atan2(b[2], b[1]) - Math.atan2(r * Math.sqrt(1 - s * s), a[1]), Math.asin(s) - Math.atan2(a[0], a[2])];
+}
+
 export const rnd = (rng, lo, hi) => lo + next(rng) * (hi - lo);
 
 /** 球面上均匀的随机方向 */
