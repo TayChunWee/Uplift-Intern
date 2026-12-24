@@ -4,7 +4,7 @@ import { ITEM_BY_ID } from '../../data/items.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { BODY_TYPES, MAX_SCANS } from '../../data/villages.js';
 import { foundedVillages, giftCounts, envyOf } from '../state.js';
-import { t, tx } from '../i18n.js';
+import { t, tx, listSep } from '../i18n.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { villageNote } from './lines.js';
@@ -30,9 +30,19 @@ export function giftChip(a, index, still = false) {
   return `<button class="${cls}" data-action="gift-watch" data-index="${index}" title="${tip}" aria-label="${tip}">${pic}</button>`;
 }
 
+/** 收起来时的一排小圆点：颜色是被认成了什么，空心的是建得晚、先算上的那几件 */
+function marks(mine, start) {
+  const dots = [...Array(Math.max(0, start)).fill('start'), ...mine.map((g) => g.a.interp)];
+  if (!dots.length) return '';
+  const names = INTERP_IDS.map((id) => [id, mine.filter((g) => g.a.interp === id).length]).filter(([, n]) => n).map(([id, n]) => `${tx(INTERPS[id].name)} ${n}`);
+  return `<span class="vmarks" title="${esc(names.join(listSep()))}">${dots.map((d) => `<i class="${d}"></i>`).join('')}</span>`;
+}
+
 /**
  * openId：最近观察或点过名字的村。六个村的线索文字全摊开会把上面的日志挤得只剩三四条，
  * 所以放不下时只留这一个村的，别的村把鼠标停在标签上看（样式里的 .tight）。
+ * 还放不下（五六个村、十几件礼物）就再收一级（.packed）：别的村缩成一行，礼物变成一排小圆点。
+ * 要轮着给，就得一眼看到每个村收了几件；点村名展开那个村的图标。
  */
 export function renderDossier(el, s, openId = -1) {
   const counts = giftCounts(s);
@@ -52,7 +62,7 @@ export function renderDossier(el, s, openId = -1) {
       return `<li${v.id === openId ? ' class="open"' : ''}>
         <div class="vhead"><button class="vname" data-action="village-visit" data-village="${v.id}" title="${esc(t('dossier.visit'))}">${esc(tx(v.name))}</button>${
           tag ? `<span class="vtag" title="${esc(note)}">${esc(tag)}</span>` : ''
-        }${count}</div>
+        }${marks(mine, start)}${count}</div>
         ${gifts ? `<div class="vgift-row">${gifts}</div>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</li>`;
     })
     .join('');
@@ -61,7 +71,7 @@ export function renderDossier(el, s, openId = -1) {
   el.innerHTML = `
     <h3>${esc(t('dossier.villages'))}<span class="vlegend">${legend}</span></h3>
     <ul class="vlist">${villages}</ul>`;
-  el.classList.remove('tight');
-  el.classList.toggle('tight', el.scrollHeight > el.clientHeight + 2);
+  el.classList.remove('tight', 'packed');
+  for (const step of ['tight', 'packed']) if (el.scrollHeight > el.clientHeight + 2) el.classList.add(step);
   el.scrollTop = top;
 }

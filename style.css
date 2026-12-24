@@ -1298,6 +1298,46 @@ body.dragging-item * {
   display: none;
 }
 
+/* 还放不下：别的村只留一行，礼物变成小圆点 */
+.vmarks {
+  display: none;
+}
+.dossier.packed .vlist li:not(.open) .vgift-row {
+  display: none;
+}
+.dossier.packed .vlist li:not(.open) .vmarks {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  margin: 0 8px;
+  overflow: hidden;
+}
+.vmarks i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+.vmarks .tool {
+  --mark: var(--tool);
+}
+.vmarks .toy {
+  --mark: var(--toy);
+}
+.vmarks .weapon {
+  --mark: var(--weapon);
+}
+.vmarks .relic {
+  --mark: var(--relic);
+}
+.vmarks .start {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--dim);
+}
+
 .vlegend {
   display: flex;
   white-space: nowrap;

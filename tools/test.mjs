@@ -27,7 +27,7 @@ import * as S from '../src/state.js';
 import { stepGame, advance, gradeOf, crisisLeft, pickFinalEnding } from '../src/resolve.js';
 import { interpretProbabilities, interpretationEffects, whyRead } from '../src/interpret.js';
 import { makeStrategyRng, autoPlayToEnd, autoRun } from '../src/autoplay.js';
-import { record, incidentOf, recentPushes, closestCall, pushedBy } from '../src/incident.js';
+import { record, incidentOf, ledgerOf, recentPushes, closestCall, pushedBy } from '../src/incident.js';
 import { freeze, rescueOf, lessonOf, LESSON_KEYS } from '../src/hindsight.js';
 import { preloadBlock } from './preload.mjs';
 import { makeRng, next } from '../src/rng.js';
@@ -540,6 +540,10 @@ test('事故曲线：列出的原因加起来等于真的涨了多少；回退�
       const d = e.deltas?.[r.stat];
       if (d && e.tick > r.from && d * r.up < 0) back -= d * r.up;
     }
+    // 报告上写出来的整数：起点加各项减拉回来的，正好是最后显示的数
+    const book = ledgerOf(r);
+    assert.equal(book.start + r.up * (book.top.reduce((n, x) => n + x.n, 0) + book.rest - book.back), S.shownStat(s.stats[r.stat]), `${why}：报告上的数加不起来`);
+    assert.ok(book.rest >= 0 && book.back >= 0, why);
     const pushed = r.causes.reduce((n, c) => n + c.sum, 0);
     const climb = (s.stats[r.stat] - start) * r.up;
     const extra = pushed - back - climb;

@@ -39,14 +39,14 @@ export const COMBOS = [
     text: {
       en: 'Marks plus the copying machine: a building full of arguments nobody has to shout.',
       zh: '记号加上抄写机器：一座装满争论的大房子，而且谁也不用喊。',
-      ja: 'しるしと写しの機械が合わさった。誰も怒鳴らなくていい議論で、建物がひとつ埋まった。',
+      ja: 'しるしと写しの機械が合わさった。大きな建物が、怒鳴り声のしない言い争いでいっぱいになった。',
     },
   },
   {
     id: 'star_church',
     when: { items: ['telescope'], allInterp: 'relic', minStat: { faith: 61 } },
     deltas: { faith: 15 },
-    name: { en: 'Church of the Long Eye', zh: '观星教会', ja: '長い目の教会' },
+    name: { en: 'Church of the Long Eye', zh: '观星教会', ja: '遠見の目の教会' },
     text: {
       en: 'They have started looking for you, nightly, in shifts, with a rota.',
       zh: '他们开始找你了。每天晚上，轮班，还排了值日表。',

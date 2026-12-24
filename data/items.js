@@ -260,7 +260,7 @@ export const ITEMS = [
       tool: {
         en: "The bent thorn pulls fish out of the river while we sit. Sitting is now called working.",
         zh: "弯刺能在我们坐着的时候把鱼从河里拉上来。从此坐着也算干活。",
-        ja: "曲がりトゲは、座っているだけで川から魚を揚げてくれる。おかげで、座ることも仕事になった。",
+        ja: "曲がりトゲは、座っているだけで川から魚を引き上げてくれる。おかげで、座ることも仕事になった。",
       },
       toy: {
         en: "The children hang the bent thorn from their ears. The elders are upset. So it spreads.",
@@ -498,7 +498,7 @@ export const ITEMS = [
       weapon: {
         en: "The sun-stone holds an edge. The valley now has one opinion, and it is ours.",
         zh: "太阳石磨得出刃。现在山谷里只剩一种意见，就是我们的。",
-        ja: "太陽石は刃がつく。谷の意見はいまやひとつになった。われらの意見だ。",
+        ja: "太陽石は、研げば刃になる。谷の意見はいまやひとつになった。われらの意見だ。",
       },
       relic: {
         en: "The sun-stone sits on the high altar. Too holy to melt, say the priests, eyeing it.",
@@ -664,7 +664,7 @@ export const ITEMS = [
       tool: {
         en: "The marks hold words still so they cannot be changed after dinner. Debts are now permanent. So is poetry.",
         zh: "这些记号能把话定住，饭后也改不了口。债从此赖不掉了，诗也是。",
-        ja: "しるしは言葉を留めておく。夕食のあとで言い換えることはできない。借りは消えなくなった。詩もだ。",
+        ja: "しるしは言葉を留めておく。もう夕食のあとで「そんなことは言っていない」は通らない。借りは消えなくなった。詩もだ。",
       },
       toy: {
         en: "We arrange the marks into rude shapes. Then ruder ones. Literature has begun.",
@@ -767,6 +767,15 @@ export const ITEMS = [
         zh: "计数之神知道你还剩多少天。祭司每天清晨慢慢拨过去一颗珠子。",
         ja: "数えの神は、おまえの残りの日数を知っている。祭司は夜明けごとに、珠をひとつ、ゆっくりと動かす。",
       },
+    },
+    more: {
+      tool: [
+        {
+          en: "Two bead-frames, two counters, one sum. When the answers differ, we finally know that somebody is wrong.",
+          zh: "两副珠架，两个人，算同一笔账。对不上的时候，我们总算知道有人算错了。",
+          ja: "珠の枠が二つ、数える者が二人、勘定はひとつ。答えが食い違えば、誰かが間違えたとようやくわかる。",
+        },
+      ],
     },
     early: {
       tool: {
@@ -906,17 +915,17 @@ export const ITEMS = [
       tool: {
         en: "The long eye shows that the wandering lights are worlds. One of them seems to have something parked beside it.",
         zh: "长眼睛让我们看清，那些游走的光点是一个个世界。其中一个旁边好像停着什么东西。",
-        ja: "長い目でのぞくと、さまよう光はひとつひとつが世界だった。そのひとつの脇に、何かが停まっている。",
+        ja: "遠見の目でのぞくと、さまよう光はひとつひとつが世界だった。そのひとつの脇に、何かが停まっている。",
       },
       toy: {
         en: "The long eye is mostly used on the neighbours' windows. The neighbours have bought curtains. Trade is up.",
         zh: "长眼睛主要用来看邻居的窗户。邻居们都买了窗帘，生意兴隆。",
-        ja: "長い目は、もっぱら隣家の窓に向けられている。隣人たちはカーテンを買った。商いは上向きだ。",
+        ja: "遠見の目は、もっぱら隣家の窓に向けられている。隣人たちはカーテンを買った。商いは上向きだ。",
       },
       weapon: {
         en: "From the tower, the long eye sees armies three days off. Nobody surprises us now. We surprise them.",
         zh: "站在塔上，长眼睛能看见三天路程外的军队。再没人偷袭得了我们。现在是我们偷袭别人。",
-        ja: "塔の上から、長い目は三日先の軍勢を見つける。もう誰もわれらの不意を突けない。突くのはわれらだ。",
+        ja: "塔の上から、遠見の目は三日先の軍勢を見つける。もう誰もわれらの不意を突けない。突くのはわれらだ。",
       },
       relic: {
         en: "Through the Eye of Heaven the priests have seen the face of god. It is round, grey, and has craters.",
@@ -928,17 +937,17 @@ export const ITEMS = [
       tool: {
         en: "The long eye spots the herd before the herd spots us. At night it found a small light that does not move with the stars.",
         zh: "长眼睛让我们赶在鹿群发现之前先发现鹿群。到了夜里，它还找到一个小亮点，不跟别的星星一起走。",
-        ja: "長い目は、鹿に気づかれる前に鹿を見つける。夜には、ほかの星と一緒に動かない小さな光も見つけた。",
+        ja: "遠見の目は、鹿に気づかれる前に鹿を見つける。夜には、ほかの星と一緒に動かない小さな光も見つけた。",
       },
       toy: {
         en: "The long eye is mostly pointed at the neighbours' cave. They have hung up a hide. There is now great interest in the hide.",
         zh: "长眼睛主要用来瞧邻居的山洞。邻居在洞口挂了张兽皮，现在大家对那张皮很感兴趣。",
-        ja: "長い目は、もっぱら隣の洞穴に向けられる。隣は入口に毛皮を垂らした。今度はその毛皮が注目の的だ。",
+        ja: "遠見の目は、もっぱら隣の洞穴に向けられる。隣は入口に毛皮を垂らした。今度はその毛皮が注目の的だ。",
       },
       weapon: {
         en: "From the tall rock the long eye sees raiders a day off. Nobody surprises us now. We surprise them.",
         zh: "站在高石头上，长眼睛能看见还有一天路程的来犯者。再没人偷袭得了我们，现在是我们偷袭别人。",
-        ja: "高い岩の上の長い目は、一日先の敵を見つける。もう誰もわれらの不意を突けない。突くのはわれらだ。",
+        ja: "高い岩の上の遠見の目は、一日先の敵を見つける。もう誰もわれらの不意を突けない。突くのはわれらだ。",
       },
       relic: {
         en: "Through the Eye of Heaven the elders saw the face of the night god. Round, pale and pockmarked. They found it beautiful.",
@@ -981,6 +990,41 @@ export const ITEMS = [
         zh: "机器印出一页圣典后，我们就把它永远停掉了，免得第二页说的不一样。",
         ja: "機械は聖なる一枚を刷った。そこでわれらは永遠に止めた。二枚目が違うことを言うといけないから。",
       },
+    },
+    more: {
+      tool: [
+        {
+          en: "A second printer opened across the square. Now there are two versions of everything, and for the first time people read both.",
+          zh: "广场对面又开了一家印坊。现在什么事都有两个版本，人们头一回两份都看。",
+          ja: "広場の向かいに二軒目の印刷屋ができた。何事にも二通りの話がある。人々は初めて、両方を読むようになった。",
+        },
+        {
+          en: "Someone printed how to mend a roof. It sold out in the rain.",
+          zh: "有人印了一本怎么补屋顶，下雨那天卖光了。",
+          ja: "誰かが屋根の直し方を刷った。雨の日に売り切れた。",
+        },
+      ],
+      toy: [
+        {
+          en: "One sheet folds into a boat, a hat, or a bird. The news is mostly birds now.",
+          zh: "一张纸能折成船、帽子，或者一只鸟。如今的新闻大多是鸟。",
+          ja: "一枚の紙は、船にも帽子にも鳥にもなる。近ごろの知らせは、たいてい鳥だ。",
+        },
+      ],
+      weapon: [
+        {
+          en: "This time we printed their general's letters home. He misses his mother. Nobody over there takes his orders now.",
+          zh: "这回我们印的是对方将军的家书。他想妈妈了。那边再没人听他的命令。",
+          ja: "今度は敵の将軍が家に宛てた手紙を刷った。母に会いたい、とある。もう誰も彼の命令を聞かない。",
+        },
+      ],
+      relic: [
+        {
+          en: "There is a new page on the Machine, and no one was near it. We read it aloud once, and locked the door.",
+          zh: "机器上多了一页，当时谁也不在旁边。我们大声念了一遍，然后把门锁上了。",
+          ja: "誰もいないのに、機械に新しい一枚が載っていた。一度だけ声に出して読み、扉に鍵をかけた。",
+        },
+      ],
     },
     early: {
       tool: {
@@ -1185,6 +1229,29 @@ export const ITEMS = [
         zh: "祭司日夜给呼吸铁喂煤。它什么活也不干。干活有失它的身份。",
         ja: "祭司たちは息をする鉄に、昼も夜も石炭を食べさせる。それは何の仕事もしない。仕事など、その身分にふさわしくない。",
       },
+    },
+    more: {
+      tool: [
+        {
+          en: "The iron lung has become our clock. Shops open when it breathes in and close when it breathes out.",
+          zh: "铁肺成了大家的钟。它吸气，铺子开门；它呼气，铺子打烊。",
+          ja: "鉄の肺が町の時計になった。吸えば店が開き、吐けば店が閉まる。",
+        },
+      ],
+      toy: [
+        {
+          en: "We fixed a whistle to it. It has one note. It is requested at weddings.",
+          zh: "我们给它装了个汽笛。它只会一个音，办喜事的人家都来请。",
+          ja: "笛をつけてみた。音はひとつしか出ない。それでも婚礼には必ず呼ばれる。",
+        },
+      ],
+      weapon: [
+        {
+          en: "It drags a gun so large that the enemy can walk away from where it points. They have to keep walking.",
+          zh: "它拖来一门大得出奇的炮。敌人来得及从炮口前走开，只是得一直走。",
+          ja: "鉄の肺は、途方もなく大きな大砲を引いてきた。敵は狙いから歩いて逃げられる。ただし、歩き続けなければならない。",
+        },
+      ],
     },
     early: {
       tool: {
@@ -1598,6 +1665,22 @@ export const ITEMS = [
         ja: "祭司が杖を掲げると、人々はそれが指す先を見上げ、微笑む。古い彫り物にあるとおりに。",
       },
     },
+    more: {
+      relic: [
+        {
+          en: "The pilgrims bring sticks of their own now, each a little longer than the last. The sky has been pointed at from every side.",
+          zh: "朝圣的人都带了自己的棍子，一根比一根长。天已经被从四面八方指了个遍。",
+          ja: "巡礼の者たちは、めいめいの棒を持ってくる。前の者より少しだけ長い。空はもう、あらゆる方から指されている。",
+        },
+      ],
+      toy: [
+        {
+          en: "Two sticks can hold hands. This may be most of what they are for.",
+          zh: "两根棍子能手拉手。它们大概主要就是干这个用的。",
+          ja: "棒が二本あれば、手をつなげる。どうやら、おもにそのための物らしい。",
+        },
+      ],
+    },
     early: {
       weapon: {
         en: "We tie a flint to the end, and then we extend it. The man across the stream had felt quite safe.",
@@ -1645,6 +1728,15 @@ export const ITEMS = [
         zh: "它上面有一个用神的语言写的名字。学者们一致认为写的是：实习生所有，请勿食用。",
         ja: "それには神々の言葉で名前が記されている。学者たちの読みは一致している。「インターン所有。食べるな。」",
       },
+    },
+    more: {
+      relic: [
+        {
+          en: "The lid will not open for us, and we have stopped trying. It is enough to know there is lunch.",
+          zh: "盖子不肯为我们打开，我们也不再试了。知道里面有午饭，就够了。",
+          ja: "ふたは、われらには開かない。もう試すのはやめた。中に昼食がある。それを知っているだけでいい。",
+        },
+      ],
     },
     early: {
       weapon: {

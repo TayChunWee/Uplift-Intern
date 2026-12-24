@@ -5,7 +5,7 @@ import { CONFIG } from '../../data/config.js';
 import { STATS } from '../../data/stats.js';
 import { zoneOf, shownStat, canRollback, rollbackPoint, generationOf, foundedVillages } from '../state.js';
 import { gradeOf, breadthOf } from '../resolve.js';
-import { incidentOf, closestCall } from '../incident.js';
+import { incidentOf, ledgerOf, closestCall } from '../incident.js';
 import { rescueOf, lessonOf } from '../hindsight.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
@@ -67,7 +67,8 @@ function causeName(c, up) {
  * 圆点是把它往坏处推的那几下，颜色对应底下列出的最主要的三类原因。
  */
 function incidentView(s, r) {
-  const top = r.causes.slice(0, 3);
+  const book = ledgerOf(r);
+  const top = book.top.map((x) => x.c);
   // 纵轴只取用得到的那一段：冲过头的从最低点画到 100，掉到底的从 0 画到最高点
   const values = r.points.map((p) => p[1]);
   const lo = r.up > 0 ? Math.max(0, Math.min(60, ...values) - 8) : 0;
@@ -108,21 +109,17 @@ function incidentView(s, r) {
 
   const title = t('review.incident', { stat: STATS.find((d) => d.id === r.stat).name, n: generationOf({ tick: r.leftAt }) });
   const [endX, endY] = [curveX(s.tick, s.tick), curveY(r.points[r.points.length - 1][1])];
-  const amount = (n) => `<b>${n * r.up > 0 ? '+' : '−'}${Math.max(1, Math.round(Math.abs(n)))}</b>`;
+  const amount = (n) => `<b>${n * r.up > 0 ? '+' : '−'}${Math.abs(n)}</b>`;
   // 列不下的合成"其他"，往回拉的也写出来：不然几项加起来超过 100，看着像算错了
-  const sum = (list) => list.reduce((n, c) => n + c.sum, 0);
-  const start = r.points.find((p) => p[0] === r.from)[1];
-  const rest = sum(r.causes) - sum(top);
-  const eased = sum(r.causes) - (r.points[r.points.length - 1][1] - start) * r.up;
   const causes =
-    top.map((c) => `<li class="by ${c.kind} ${c.id ?? ''}"><i></i>${esc(causeName(c, r.up))} ${amount(c.sum)}</li>`).join('') +
-    (rest >= 3 ? `<li class="plain">${esc(t('review.by.rest'))} ${amount(rest)}</li>` : '') +
-    (eased >= 3 ? `<li class="plain">${esc(t('review.by.eased'))} ${amount(-eased)}</li>` : '');
+    book.top.map(({ c, n }) => `<li class="by ${c.kind} ${c.id ?? ''}"><i></i>${esc(causeName(c, r.up))} ${amount(n)}</li>`).join('') +
+    (book.rest ? `<li class="plain">${esc(t('review.by.rest'))} ${amount(book.rest)}</li>` : '') +
+    (book.back ? `<li class="plain">${esc(t('review.by.eased'))} ${amount(-book.back)}</li>` : '');
   return `<div class="incident" style="--left:${(r.leftAt / s.tick).toFixed(3)}"><b>${esc(title)}</b>
       <svg viewBox="0 0 ${CURVE_W} ${CURVE_H + 12}" role="img" aria-label="${esc(title)}">${bands}${ticks}${ages}
         ${path('line', r.points.filter((p) => p[0] <= r.leftAt))}${path('line out', r.points.filter((p) => p[0] >= r.leftAt))}${dots}
         <path class="end" d="M${endX - 5} ${endY - 5}l10 10m0 -10l-10 10"/></svg>
-      <ul>${r.from > 0 ? `<li class="since">${esc(t('review.since', { n: generationOf({ tick: r.from }), v: shownStat(start) }))}</li>` : ''}${causes}</ul></div>`;
+      <ul>${r.from > 0 ? `<li class="since">${esc(t('review.since', { n: generationOf({ tick: r.from }), v: book.start }))}</li>` : ''}${causes}</ul></div>`;
 }
 
 // ───── 走完的一局（评估表）─────

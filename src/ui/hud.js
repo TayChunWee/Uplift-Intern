@@ -97,7 +97,7 @@ function sayTilt(node, stat) {
   node.parentNode.querySelectorAll('.tilt-pop').forEach((n) => n.remove()); // 一次只说一条，不叠着
   const pop = document.createElement('span');
   pop.className = `tilt-pop ${TILT[stat].interp}`;
-  pop.textContent = t('stat.tilt', { n: TILT[stat].min - 1, as: INTERPS[TILT[stat].interp].name });
+  pop.textContent = t('stat.tilt', { stat: STATS.find((d) => d.id === stat).name, n: TILT[stat].min - 1, as: INTERPS[TILT[stat].interp].name });
   node.append(pop);
   setTimeout(() => pop.remove(), 6000);
 }
@@ -125,7 +125,7 @@ export function renderStats(el, s) {
           <b>${esc(tx(def.name))}</b>
           <p>${esc(t(`stat.what.${def.id}`))}</p>
           <p>${esc(t(`stat.drift.${def.id}`, { era: ERAS[def.drift?.minEra ?? 0].name }))} <span class="st-now"></span></p>
-          ${TILT[def.id] ? `<p class="st-tilt ${TILT[def.id].interp}">${esc(t('stat.tilt', { n: TILT[def.id].min - 1, as: INTERPS[TILT[def.id].interp].name }))}</p>` : ''}
+          ${TILT[def.id] ? `<p class="st-tilt ${TILT[def.id].interp}">${esc(t('stat.tilt', { stat: def.name, n: TILT[def.id].min - 1, as: INTERPS[TILT[def.id].interp].name }))}</p>` : ''}
           <ul class="st-recent"></ul>
           <p class="st-help"></p>
           <p class="st-ends">${esc(t('stat.ends', { low: endName(def.id, 'low'), high: endName(def.id, 'high') }))}</p>

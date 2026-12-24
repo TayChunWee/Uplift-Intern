@@ -34,7 +34,8 @@ export function whyLine(s, e) {
   const known = isVillageRevealed(s, e.village);
   let id = first === 'village' && !known ? 'unsure' : first ?? second ?? 'chance';
   const tier = ITEM_BY_ID[e.itemId]?.tier;
-  if (id === 'ready' && tier > e.era) id = 'close'; // 用得上有两种：他们已经到了那个时代，或者只超前一点
+  // 用得上有三种：正好是那个时代的东西、他们早就过了那个时代、只超前一点
+  if (id === 'ready' && tier >= e.era) id = tier > e.era ? 'close' : 'even';
   // 太超前：把物品格子上的 T 和他们的时代对着说；风气：说出是哪条数值过了多少
   const n = (STAT_WEIGHT_MODS.find((m) => m.stat === id)?.min ?? 1) - 1;
   return t('report.why', { text: t(`why.${id}`, { village: s.villages[e.village]?.name, tier, era: e.era, n, as: INTERPS[e.interp].name }) });

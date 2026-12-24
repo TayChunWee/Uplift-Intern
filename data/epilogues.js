@@ -18,7 +18,7 @@ export const EPILOGUES = {
   weapon: [
     { en: 'They built three walls. The third one is there because of the second.', zh: '他们修了三道围墙。第三道防的是第二道。', ja: '彼らは壁を三重に築いた。三番目の壁は、二番目の壁に備えたものだ。' },
     { en: 'People there greet each other by comparing what they are holding.', zh: '那里的人见了面，先看看对方手里拿的是什么。', ja: 'あそこの人々は、会うとまず互いが手にしている物を見比べる。' },
-    { en: 'They have not fought anyone yet. There is a list.', zh: '他们还没跟谁打起来。名单已经列好了。', ja: 'まだ誰とも戦っていない。名簿はもうできている。' },
+    { en: 'They keep a list of who to fight next. It is alphabetical.', zh: '他们有一张名单，写着接下来跟谁打，按笔画排的。', ja: '次に戦う相手の名簿がある。五十音順だ。' },
     { en: 'Every weapon there has a name. It took them longer to name the children.', zh: '那里的每件武器都有名字。孩子的名字是后来才想到要起的。', ja: '武器にはひとつ残らず名前がある。子どもに名前をつけることは、あとになって思いついた。' },
   ],
   relic: [

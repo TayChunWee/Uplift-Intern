@@ -3,6 +3,7 @@
 import { CONFIG } from '../data/config.js';
 import { ENDING_BY_ID } from '../data/endings.js';
 import { STATS, ZONES } from '../data/stats.js';
+import { shownStat } from './state.js';
 
 /**
  * 记下此刻的三条数值：[第几步, 满足, 信仰, 好斗]（顺序同 STATS），每秒记一次就够画曲线。
@@ -94,6 +95,23 @@ export function incidentOf(s, history) {
   const marks = [];
   const causes = causesFrom(from, marks);
   return { stat: end.stat, up, points, from: points[from][0], leftAt: points[left][0], causes, marks };
+}
+
+/**
+ * 报告上那行账：从几开始、最大的几项各推了多少、列不下的合起来多少、被拉回来多少，都是整数。
+ * 起点 + 各项 + 其他 − 拉回来的，正好等于最后显示的那个数：各项分别取整会差一两点，差的并进后两项，不然看着像算错了。
+ */
+export function ledgerOf(r, most = 3) {
+  const top = r.causes.slice(0, most).map((c) => ({ c, n: Math.max(1, Math.round(c.sum)) }));
+  const from = r.points.find((p) => p[0] === r.from)[1];
+  const to = r.points[r.points.length - 1][1];
+  const pushed = r.causes.reduce((n, c) => n + c.sum, 0);
+  const start = shownStat(from);
+  const end = shownStat(to);
+  let back = Math.max(0, Math.round(pushed - (to - from) * r.up));
+  let rest = (end - start) * r.up - top.reduce((n, x) => n + x.n, 0) + back;
+  if (rest < 0) [rest, back] = [0, back - rest];
+  return { start, end, top, rest, back };
 }
 
 /**

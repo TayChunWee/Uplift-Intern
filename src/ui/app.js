@@ -913,6 +913,7 @@ export function mountUI(root, { seed, debug }) {
   // ───── 舞台排队 ─────
   // 一件礼物常常同时带出揭晓、换时代、组合和重新发现。揭晓当场就演，其余的排在后面一件一件来，
   // 免得挤在同一秒，一件也没看清。只推迟舞台上的部分：规则、日志、数值和手机都不等。
+  const CARD_WAIT = 15; // 被倒计时挡住的卡片最多等几秒
   function stagePush(kind, run) {
     // 换时代只排一次（演的时候看的是最新的时代）；卡片最多排三张，多了丢掉最早的，日志里都还在
     if (kind === 'era' && stageQueue.some((q) => q.kind === 'era')) return;
@@ -934,9 +935,13 @@ export function mountUI(root, { seed, debug }) {
       if (card.left <= 0) closeCard();
     }
     stageHold -= dt;
+    // 倒计时里不插播组合和重新发现：要盯着数值条救场。等太久就不演了，日志里都有
+    const urgent = Object.keys(state.crisis).length > 0;
+    if (urgent) for (const q of stageQueue) if (q.kind === 'card') q.held = (q.held ?? 0) + dt;
+    while (stageQueue[0]?.held > CARD_WAIT) stageQueue.shift();
     const next = stageQueue[0];
     if (!next || stageHold > 0) return;
-    if (state.phase !== 'play') return;
+    if (state.phase !== 'play' || (urgent && next.kind === 'card')) return;
     // 刚揭晓的那张卡片先让人看完
     const cramped = next.kind === 'era' && crampedCard();
     if (card && card.age < (next.kind === 'era' && !cramped ? 2.4 : 4.2)) return;
