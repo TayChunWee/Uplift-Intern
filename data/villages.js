@@ -22,19 +22,19 @@ export const BODY_TYPES = {
     clue: {
       en: 'They can argue all evening about how a thing works. The thing itself stays on the ground, untouched.',
       zh: '他们能为一样东西的原理争上一整晚。东西本身一直放在地上，没人去碰。',
-      ja: 'ある物の仕組みについて、彼らはひと晩じゅう議論できる。物そのものは地面に置かれたまま、誰も触らない。',
+      ja: '彼らは物の仕組みをひと晩じゅうでも論じ合う。当の物は地面に置かれたまま、誰も触らない。',
     },
     reveal: {
       en: 'Thinkers. They usually work out what a thing is really for. Then they lie down.',
       zh: '智者。他们多半能想明白一件东西到底是干什么用的，然后就躺下了。',
-      ja: '知恵者。たいていの場合、物の本当の使い道を突き止める。それから横になる。',
+      ja: '知恵者。物の本当の使い道は、たいてい突き止める。それから横になる。',
     },
     // 同一种人的第二个村用这一套（lines.js 的 villageNote）
     second: {
       clue: {
         en: 'Somebody here has been counting the legs of one beetle since morning. It is still six. They would like to be sure.',
         zh: '这里有人从早上起就在数一只甲虫有几条腿。还是六条。他们想再确认一遍。',
-        ja: '朝からずっと、一匹の甲虫の足を数えている者がいる。やはり六本だ。念のため、もう一度数えるそうだ。',
+        ja: '朝からずっと、一匹の甲虫の足を数えている者がいる。何度数えても六本だ。念のため、もう一度数えるそうだ。',
       },
       reveal: {
         en: 'Thinkers. Give them a thing and one evening, and they will know what it does. Do not expect them to get up.',
@@ -56,14 +56,14 @@ export const BODY_TYPES = {
     reveal: {
       en: 'Runners. Quick to act, slow to understand. Whatever they decide a thing is, they do a great deal of it.',
       zh: '疾行者。动手快，明白得慢。不管他们认定一件东西是什么，都会拿它大干一场。',
-      ja: '韋駄天。動くのは早く、わかるのは遅い。物を何だと決めたにせよ、それを盛大にやる。',
+      ja: '韋駄天。動くのは早く、わかるのは遅い。こういう物だと決めたら、盛大にやらかす。',
     },
     // 同一种人的第二个村用这一套（lines.js 的 villageNote）
     second: {
       clue: {
         en: 'They were gone before we finished looking at them. They came back with somebody else\'s basket.',
         zh: '还没看清楚，他们已经跑没影了。回来的时候，手里提着别人的篮子。',
-        ja: 'よく見る前に、もう走り去っていた。戻ってきたときには、誰か別の人のかごを提げていた。',
+        ja: 'こちらがよく見る前に、もう走り去っていた。戻ったときには、よその誰かのかごを提げていた。',
       },
       reveal: {
         en: 'Runners. They start before you have finished explaining, and they do not stop for corrections.',
@@ -91,7 +91,7 @@ export const BODY_TYPES = {
       clue: {
         en: 'They greet each other with a shoulder. The trees by the path all lean.',
         zh: '他们用肩膀互相打招呼。路边的树都是歪的。',
-        ja: 'ここの挨拶は肩でする。道ばたの木は、どれも傾いている。',
+        ja: '肩をぶつけて挨拶する。道ばたの木は、どれも傾いている。',
       },
       reveal: {
         en: 'Brawlers. Whatever arrives, their first question is how far it can be thrown.',
@@ -163,7 +163,7 @@ export const BODY_TYPES = {
     clue: {
       en: 'Nothing unusual. They squint at new things the way anyone would.',
       zh: '没什么特别的。他们眯着眼打量新东西的样子，换谁都一样。',
-      ja: '変わったところはない。新しい物を見れば、誰でもするように目を細める。',
+      ja: '変わったところはない。新しい物を見れば、誰でもするように目を凝らす。',
     },
     reveal: {
       en: 'Ordinary folk. No particular leaning.',

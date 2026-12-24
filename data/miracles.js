@@ -29,7 +29,7 @@ export const MIRACLES = [
     line: {
       en: 'The wolves left in one night and did not come back. The spears now mostly hold up laundry.',
       zh: '狼群一夜之间走光了，再没回来。长矛现在主要用来晾衣服。',
-      ja: 'オオカミはひと晩でいなくなり、戻ってこなかった。槍はいま、主に洗濯物を干すのに使われている。',
+      ja: '狼はひと晩でいなくなり、戻ってこなかった。槍はいま、主に洗濯物を干すのに使われている。',
     },
   },
   {

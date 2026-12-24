@@ -726,8 +726,8 @@ body {
   bottom: calc(100% + 6px);
   z-index: 6; /* 压在 +8 这类小数字上头 */
   width: max-content;
-  max-width: 230px;
-  padding: 5px 12px;
+  max-width: 350px; /* 一行放得下，只压住上面的时代进度 */
+  padding: 3px 12px;
   border-radius: 12px;
   font-size: 12.5px;
   font-weight: 700;
@@ -3422,6 +3422,25 @@ body.dragging-item * {
 .entry.compact .entry-gen {
   margin-left: auto;
 }
+.entry.compact.shared {
+  position: relative;
+}
+.entry.compact.shared .entry-gen {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+}
+.entry.compact.shared.open .entry-gen {
+  display: none; /* 展开后最后一行是台词，不和它抢位置 */
+}
+/* 日志里的数值变化排紧一点：一条少占一两行，能多看见一条 */
+.entry.compact .entry-meta .chip {
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+.entry.compact .entry-meta .chip::after {
+  margin-left: 0;
+}
 
 .entry.compact .entry-text {
   display: none;
@@ -4931,9 +4950,27 @@ body,
   /* 日志：一行放不下"物品 → 村名"就换行，不要截掉 */
   .entry-line {
     flex-wrap: wrap;
+    gap: 1px 6px;
   }
   .entry-what {
     white-space: normal;
+  }
+  /* 左栏窄：数值变化不要底板、不缩进，两三个就能排进一行 */
+  .entry.compact .entry-meta {
+    gap: 0 9px;
+    padding-left: 0;
+  }
+  .entry.compact .entry-meta .chip {
+    padding: 0;
+    background: none;
+  }
+  .entry.compact .entry-meta .chip::after {
+    content: none;
+  }
+  .entry-envy {
+    margin-top: 1px;
+    padding-left: 0;
+    font-size: 11.5px;
   }
 }
 /* 再窄（800 宽左右）：以前页面被最小宽度撑到 844，右边一截够不着 */
@@ -5008,22 +5045,6 @@ body,
   .quote-foot {
     margin-top: 6px;
   }
-  /* 两行两列：左边一列靠左对齐，右边一列靠右对齐 */
-  .stat .tilt-pop {
-    --tx: 0;
-    left: -4px;
-    padding: 2px 10px;
-    max-width: 338px;
-    font-size: 11.5px;
-  }
-  /* 第二行的那条也弹到最上面，不盖住第一行的数值 */
-  .stat[data-stat='aggression'] .tilt-pop {
-    bottom: calc(100% + 40px);
-  }
-  .stat[data-stat='faith'] .tilt-pop {
-    left: auto;
-    right: -4px;
-  }
   /* 倒计时的字太长会把旁边一列挤出去：只写秒数 */
   .statsbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5094,6 +5115,26 @@ body,
 .groundcam[hidden] {
   display: none;
 }
+/* 1140 以下数值栏是两行两列。"过了 70"的提醒：左边一列靠左对齐，右边一列靠右对齐；
+   最宽到整个数值栏（两格加中间的缝），放不下就往上折成两行，不伸到旁边的面板底下 */
+@media (max-width: 1140px) {
+  .stat .tilt-pop {
+    --tx: 0;
+    left: -4px;
+    padding: 2px 10px;
+    max-width: calc(200% + 22px);
+    font-size: 11.5px;
+  }
+  /* 第二行的那条也弹到最上面，不盖住第一行的数值 */
+  .stat[data-stat='aggression'] .tilt-pop {
+    bottom: calc(100% + 40px);
+  }
+  .stat[data-stat='faith'] .tilt-pop {
+    left: auto;
+    right: -4px;
+  }
+}
+
 /* 中等宽度：左图收窄、文字放宽，卡片矮下来，别把整颗星球挡住（860 以下是上图下文，另有一套） */
 @media (min-width: 861px) and (max-width: 1140px) {
   .quote-pop {

@@ -17,7 +17,7 @@ export const ITEMS = [
       tool: {
         en: "The sky-vine ties what our hands cannot hold. We now own more things than we can carry, and carry them anyway.",
         zh: "天藤能绑住手拿不下的东西。我们拥有的东西比背得动的多了，但还是都背着。",
-        ja: "天のつるは、手で持ちきれない物を縛ってくれる。われらは運べる以上の物を持つようになり、それでも全部運んでいる。",
+        ja: "天のつるは、手で持ちきれない物を縛ってくれる。われらの持ち物は運びきれぬほど増え、それでも全部運んでいる。",
       },
       toy: {
         en: "Two children pulled the sky-vine from each end. Now the whole tribe pulls. Nobody remembers why.",
@@ -32,7 +32,7 @@ export const ITEMS = [
       relic: {
         en: "We cannot find where the sky-vine begins. The elders say the other end is tied to the sky.",
         zh: "我们找不到天藤的起点。长老说它的另一头系在天上。",
-        ja: "天のつるがどこから始まるのか、見つけられない。長老たちは、もう一方の端は空に結ばれていると言う。",
+        ja: "天のつるの始まりは、どうしても見つからない。長老たちは、もう一方の端は空に結ばれていると言う。",
       },
     },
     more: {
@@ -52,7 +52,7 @@ export const ITEMS = [
         {
           en: "The new sky-vine hangs from the old tree. Children swing out over the river and come back changed, mostly wetter.",
           zh: "新来的天藤挂在老树上。孩子们荡到河面上再荡回来，整个人都不一样了，主要是湿了。",
-          ja: "新しい天のつるは老木に掛けられた。子どもたちは川の上まで揺れて戻り、見違えて帰る。おもに、びしょ濡れになって。",
+          ja: "新しい天のつるは老木に掛けた。子どもたちは川の上まで飛び出し、別人になって戻る。おもに、濡れ具合が。",
         },
         {
           en: "Two swing the vine, one jumps. The eldest tried it once. She will not say she enjoyed it.",
@@ -69,7 +69,7 @@ export const ITEMS = [
         {
           en: "With a sky-vine across each end of the path, Ugg no longer chases anyone. He waits, humming.",
           zh: "小路两头各绷一根天藤以后，乌格再也不用追人了。他蹲在那儿，哼着歌等。",
-          ja: "小道の両端に天のつるを張ってから、ウグは誰も追いかけない。鼻歌まじりに待っている。",
+          ja: "小道の両端に天のつるを張ってから、ウグはもう誰も追わない。鼻歌まじりに待っている。",
         },
       ],
       relic: [
@@ -93,7 +93,7 @@ export const ITEMS = [
     power: 2,
     affinity: ["tool", "relic"],
     name: { en: "Ember", zh: "火种", ja: "火種" },
-    desc: { en: "Portable fire. Hard to misunderstand, one would think.", zh: "便携火源。按理说很难被误解。", ja: "持ち運べる火。誤解のしようがない、と思うだろう。" },
+    desc: { en: "Portable fire. Hard to misunderstand, one would think.", zh: "便携火源。按理说很难被误解。", ja: "持ち運べる火。誤解のしようがない、はずである。" },
     lines: {
       tool: {
         en: "A burning seed fell from the sky. We learned to carry fire from cave to cave. Nights are shorter now.",
@@ -108,7 +108,7 @@ export const ITEMS = [
       weapon: {
         en: "Brak waved the sky-ember at the next valley. The next valley ran. Brak has not put it down since.",
         zh: "布拉克举着天火冲向隔壁山谷。隔壁山谷的人跑了。从此布拉克再也没放下过它。",
-        ja: "ブラクは天の火を隣の谷に向かって振りかざした。隣の谷は逃げた。ブラクはそれ以来、火を手放さない。",
+        ja: "ブラクは天の火を隣の谷に向かって振りかざした。隣の谷の連中は逃げた。ブラクはそれ以来、火を手放さない。",
       },
       relic: {
         en: "The sky-ember sleeps in a ring of stones. Whoever lets it die is not invited to dinner.",
@@ -121,12 +121,12 @@ export const ITEMS = [
         {
           en: "Another falling ember. Nobody screamed. Someone simply held out a dry stick, as if expecting it.",
           zh: "又落下一颗火种。这回没人尖叫，有个人默默递过去一根干柴，像是早就等着了。",
-          ja: "また火の種が落ちてきた。今度は誰も叫ばない。待っていたかのように、誰かが枯れ枝を差し出した。",
+          ja: "また火種が落ちてきた。今度は誰も叫ばない。待っていたかのように、誰かが枯れ枝を差し出した。",
         },
         {
           en: "With fire at the cave mouth the dark stays outside. With nothing to fear until morning, we have started telling stories.",
           zh: "洞口生起火，黑夜就只能待在外头。天亮前没什么好怕的，我们开始讲故事。",
-          ja: "洞口に火を焚けば、闇は中へ入れない。朝まで怖いものがないので、われらは物語を始めた。",
+          ja: "洞穴の口で火を焚けば、闇は中へ入れない。朝まで怖いものがないので、われらは夜語りを始めた。",
         },
       ],
       toy: [
@@ -145,7 +145,7 @@ export const ITEMS = [
         {
           en: "Brak has two embers now. When he disagrees with someone, he sets fire to the grass upwind of them.",
           zh: "布拉克现在有两份天火了。跟谁意见不合，他就到谁的上风头点草。",
-          ja: "ブラクの火は二つになった。気の合わない者がいると、その風上で枯れ草に火をつける。",
+          ja: "ブラクの火は二つになった。意見の合わない者がいると、その風上で枯れ草に火をつける。",
         },
         {
           en: "At night the next valley sees countless torches coming. There are nine of us. We walk in circles.",
@@ -184,7 +184,7 @@ export const ITEMS = [
       toy: {
         en: "Hit the hollow stone and it sings. We have a drummer now. We did not ask for one.",
         zh: "敲一下空心石头它就唱歌。我们现在有鼓手了，虽然没人要过。",
-        ja: "空ろな石は、叩くと歌う。われらには太鼓打ちができた。頼んだ覚えはない。",
+        ja: "空ろな石は、叩くと歌う。こうして太鼓打ちが誕生した。頼んだ覚えはない。",
       },
       weapon: {
         en: "The hollow stone fits a head exactly. Some wear it to war; some throw it.",
@@ -231,7 +231,7 @@ export const ITEMS = [
         {
           en: "Our warriors wear hollow stones on their heads. Nothing hurts them. No order reaches them either.",
           zh: "勇士们头扣空心石头，怎么打都不怕，怎么喊也听不见。",
-          ja: "戦士は空ろな石をかぶる。殴られても平気、号令も平気で聞き逃す。",
+          ja: "戦士は空ろな石をかぶる。殴られても平気。号令も、まるで聞こえない。",
         },
       ],
       relic: [
@@ -260,7 +260,7 @@ export const ITEMS = [
       tool: {
         en: "The bent thorn pulls fish out of the river while we sit. Sitting is now called working.",
         zh: "弯刺能在我们坐着的时候把鱼从河里拉上来。从此坐着也算干活。",
-        ja: "曲がりトゲは、座っているだけで川から魚を引き上げてくれる。おかげで、座ることも仕事になった。",
+        ja: "曲がりトゲがあれば、座っているだけで川の魚が捕れる。おかげで、座るのも仕事になった。",
       },
       toy: {
         en: "The children hang the bent thorn from their ears. The elders are upset. So it spreads.",
@@ -270,7 +270,7 @@ export const ITEMS = [
       weapon: {
         en: "The bent thorn goes in easily and comes out badly. The river tribe learned this first.",
         zh: "弯刺扎进去容易，往外拔才叫惨。河边的部落最先领教了这一点。",
-        ja: "曲がりトゲは、刺さるのはたやすく、抜けるときがひどい。川の部族がまずそれを学んだ。",
+        ja: "曲がりトゲは、刺さるのはたやすく、抜けるときがひどい。川の部族が、まず身をもって知った。",
       },
       relic: {
         en: "The Thorn of the Sky catches no fish for those who doubt. So far it has caught no fish at all.",
@@ -283,7 +283,7 @@ export const ITEMS = [
         {
           en: "Another bent thorn. This one goes on a long line, down to the deep pool where the big one lives. He suspects.",
           zh: "又得一根弯刺。这根接上长线，直放到深潭里大鱼住的地方。大鱼已经有所察觉。",
-          ja: "曲がりトゲがもう一本。長い糸をつけて、主の棲む深い淵へ垂らした。主もうすうす感づいている。",
+          ja: "曲がりトゲがもう一本。長い糸をつけて、ヌシの棲む深い淵へ垂らした。ヌシもうすうす感づいている。",
         },
         {
           en: "Now the lame and the very old bring home supper too. They mention it often.",
@@ -300,14 +300,14 @@ export const ITEMS = [
         {
           en: "The children fish for each other's fur caps. The elder's scores highest, and the running afterwards is superb.",
           zh: "孩子们拿弯刺钓皮帽子。长老那顶分最高，钓完逃跑那一段也最精彩。",
-          ja: "子どもたちは曲がりトゲで毛皮の帽子を釣り合う。長老の帽子がいちばん高得点で、あとの逃げ足比べがまた楽しい。",
+          ja: "子どもたちは曲がりトゲで毛皮の帽子を引っかけて遊ぶ。長老の帽子が最高得点で、そのあとの逃走がまた見ものだ。",
         },
       ],
       weapon: [
         {
           en: "We hang bent thorns at knee height along the path. Visitors now call out from very far away before coming.",
           zh: "小路两旁齐膝高挂满弯刺。现在客人老远就得喊一声，等主人来接才敢进。",
-          ja: "小道の脇、膝の高さに曲がりトゲを吊るした。客は遠くから声をかけてから来るようになった。",
+          ja: "小道の脇、膝の高さに曲がりトゲを吊るした。客はずっと遠くから一声かけて来るようになった。",
         },
         {
           en: "A thorn on a cord, swung hard, takes things from people without asking. Ears, for instance.",
@@ -324,7 +324,7 @@ export const ITEMS = [
         {
           en: "Perhaps, say the elders, it was never for fish. Perhaps someone up there is fishing, very gently, for us.",
           zh: "长老说，也许它本来就不是钓鱼用的。也许是天上有人，在轻轻地钓我们。",
-          ja: "長老は言う。魚を釣るものではないのかもしれぬ。空の誰かが、そっとわれらを釣っているのかもしれぬ。",
+          ja: "長老は言う。もともと魚用ではなかったのかもしれぬ。空の誰かが、そっとわれらを釣っているのかもしれぬ。",
         },
       ],
     },
@@ -351,12 +351,12 @@ export const ITEMS = [
       weapon: {
         en: "Whoever holds the pouch decides who eats. Thrown hard, the pebbles also sting, but less.",
         zh: "谁拿着袋子，谁决定谁有饭吃。用力扔出去石子也打人，但没那么疼。",
-        ja: "袋を持つ者が、誰が食べるかを決める。強く投げれば小石も痛いが、そこまでではない。",
+        ja: "袋を持つ者が、誰が食べるかを決める。小石は投げつけても痛いが、そちらは大したことない。",
       },
       relic: {
         en: "We ate the gift of the sky in one sacred meal. It was delicious. We pray for a second pouch.",
         zh: "我们在一顿神圣的饭里把天赐吃光了。很好吃。我们祈祷再来一袋。",
-        ja: "われらは天の授かり物を、聖なる一食で食べ尽くした。うまかった。二袋目を祈っている。",
+        ja: "天の授かり物は、神聖な食事として一度で平らげた。うまかった。二袋目を祈っている。",
       },
     },
     more: {
@@ -381,14 +381,14 @@ export const ITEMS = [
         {
           en: "The children hid pebbles for a game. One was never found. By summer it was waving at us.",
           zh: "孩子们拿天石子玩藏宝，有一颗怎么也没找着。到了夏天，它在地里冲我们招手。",
-          ja: "子どもたちが小石を隠して遊んだ。一粒だけ、ついに見つからなかった。夏になると、それは土の中から手を振っていた。",
+          ja: "子どもたちが小石を隠して遊んだ。一粒だけ、ついに見つからなかった。夏になると、地面から顔を出して手を振っていた。",
         },
       ],
       weapon: [
         {
           en: "With two pouches a man can feed his friends twice and his critics not at all.",
           zh: "两个袋子在手，自己人吃双份，说闲话的一口也没有。",
-          ja: "袋が二つあれば、身内には二人前、文句を言う者には何もなし、とできる。",
+          ja: "袋が二つあれば、身内には二人前、口うるさいやつには何もなし、だ。",
         },
         {
           en: "We scattered pebbles in the neighbours' camp by night. In spring things came up through their bedding.",
@@ -405,7 +405,7 @@ export const ITEMS = [
         {
           en: "One pebble slipped from the sacred pouch and sprouted. Nobody dares weed near it. People walk far to see it.",
           zh: "圣袋里漏出一颗，发了芽。谁也不敢动它周围的草，已经有人走很远的路专程来看它。",
-          ja: "聖なる袋からこぼれた一粒が芽を出した。まわりの草は誰も抜けない。いまでは遠くから拝みに来る者がいる。",
+          ja: "聖なる袋からこぼれた一粒が芽を出した。まわりの草を抜く度胸は誰にもない。いまでは遠くから拝みに来る者がいる。",
         },
       ],
     },
@@ -432,7 +432,7 @@ export const ITEMS = [
       weapon: {
         en: "We found the round stone flattens enemies when released from high places. Diplomacy has improved.",
         zh: "我们发现从高处放下圆石能把敌人压扁。外交关系明显改善。",
-        ja: "丸石を高い所から放せば、敵は平たくなる。外交はめっきり改善した。",
+        ja: "丸石を高い所から放せば、敵は平たくなる。外交は目に見えて改善した。",
       },
       relic: {
         en: "The Sky-Wheel rolled into the river. We now worship the river.",
@@ -445,12 +445,12 @@ export const ITEMS = [
         {
           en: "We put a box on the round stones. Grandmother rode it to the next village and back. She says it could go faster.",
           zh: "我们在圆石上架了个箱子。奶奶坐着去了趟邻村，回来说还可以再快点。",
-          ja: "丸石の上に箱をのせた。祖母がそれに乗って隣村まで行って戻り、もっと速くできるはずだと言った。",
+          ja: "丸石の上に箱をのせた。祖母は隣村まで乗って往復し、「もっと速くならんのか」と言った。",
         },
         {
           en: "The path to the river has two grooves in it now. Without meaning to, our feet walk in them.",
           zh: "去河边的路上压出了两道沟。走着走着，脚自己就进了沟里。",
-          ja: "川への道に、二本の溝ができた。気がつくと、足はその溝の中を歩いている。",
+          ja: "川への道に、二本の溝ができた。気がつくと、足がひとりでに溝をたどっている。",
         },
       ],
       toy: [
@@ -493,7 +493,7 @@ export const ITEMS = [
       toy: {
         en: "Polished, the sun-stone shows your own face. The chief has not left his hut in a month.",
         zh: "太阳石磨亮了能照出自己的脸。首领已经一个月没出屋了。",
-        ja: "磨いた太陽石は、自分の顔を映す。族長はひと月、小屋から出てこない。",
+        ja: "磨いた太陽石は、自分の顔を映す。族長はもうひと月、小屋から出てこない。",
       },
       weapon: {
         en: "The sun-stone holds an edge. The valley now has one opinion, and it is ours.",
@@ -503,7 +503,7 @@ export const ITEMS = [
       relic: {
         en: "The sun-stone sits on the high altar. Too holy to melt, say the priests, eyeing it.",
         zh: "太阳石供在高坛上。祭司们一边盯着它一边说，它太神圣了，不能熔。",
-        ja: "太陽石は高い祭壇に置かれている。溶かすには神聖すぎる、と祭司たちは言う。それを見つめながら。",
+        ja: "太陽石は高い祭壇に置かれている。溶かすには神聖すぎる、と祭司たちは言う。ちらちら見ながら。",
       },
     },
     more: {
@@ -511,7 +511,7 @@ export const ITEMS = [
         {
           en: "Another sun-stone. This time it went straight into the fire, and came out a blade that skins a deer and does not chip.",
           zh: "又一块太阳石。这回知道直接往火里送了，趁热敲出一把刀，剥鹿皮一点不崩口。",
-          ja: "太陽石がまた来た。今度は迷わず火にくべた。叩き出した刃は、鹿の皮を剥いでも欠けない。",
+          ja: "太陽石がまた来た。今度は迷わず火に放り込んだ。叩き出した刃は、鹿の皮を剥いでも欠けない。",
         },
         {
           en: "The old needle-maker beat a sliver thin and pierced it. Our furs now meet at the edges, and winter is shorter.",
@@ -571,7 +571,7 @@ export const ITEMS = [
     again: {
       en: "{gens} generations later, a smith saw it was never one thing. It was all the things not yet made, waiting to be chosen.",
       zh: "过了 {gens} 代人，一位匠人明白了：它本身什么也不是，是一切还没打出来的东西，只等人拿主意。",
-      ja: "{gens} 世代ののち、鍛冶が悟った。これは一つの道具ではない。まだ作られていない全ての物が、決められるのを待っていた。",
+      ja: "{gens} 世代ののち、鍛冶が悟った。これは何かひとつの物ではない。まだ作られていない全ての物が、選ばれるのを待つ姿なのだ。",
     },
   },
   {
@@ -586,7 +586,7 @@ export const ITEMS = [
       tool: {
         en: "Different whistles now mean different things: wolf, rain, dinner. We have signals. Dinner is the popular one.",
         zh: "不同的哨声有了不同的意思：狼来了，下雨了，开饭了。我们有了信号。最受欢迎的是开饭。",
-        ja: "笛の音ごとに意味ができた。オオカミ、雨、夕食。われらは合図を手に入れた。人気があるのは夕食だ。",
+        ja: "笛の音ごとに意味ができた。狼、雨、夕食。われらは合図を手に入れた。いちばん人気は夕食だ。",
       },
       toy: {
         en: "The singing reed makes sounds that feel like something. We dance until the fields are, briefly, forgotten.",
@@ -596,7 +596,7 @@ export const ITEMS = [
       weapon: {
         en: "Blown wrongly, the reed is unbearable. We blow it wrongly at our enemies before every battle.",
         zh: "吹错了的时候，芦管的声音无法忍受。每次开战前我们都对着敌人吹错。",
-        ja: "吹き方を間違えると、葦の音は耐えがたい。われらは戦のたびに、敵に向かって間違えて吹く。",
+        ja: "吹き方を間違えると、葦の音は耐えがたい。われらは戦の前に必ず、敵に向けてわざと間違える。",
       },
       relic: {
         en: "Only the priest may breathe into the Sky-Reed. When he does, the gods answer. They sound a lot like the reed.",
@@ -621,7 +621,7 @@ export const ITEMS = [
         {
           en: "There are more reeds now, and they do not agree. We listen to them bicker until the moon is high.",
           zh: "芦管多起来了，谁也不肯跟谁一个调。我们听它们拌嘴，一直听到月亮升高。",
-          ja: "葦の笛が増えた。どれも気が合わない。月が高くなるまで、その口げんかを聞いている。",
+          ja: "葦の笛が増えた。どれも調子が合わない。月が高くなるまで、その口げんかを聞いている。",
         },
       ],
       weapon: [
@@ -699,12 +699,12 @@ export const ITEMS = [
         {
           en: "Two tablets make two teams. Whoever finds the matching mark first is allowed to shriek.",
           zh: "两块石板正好分两队，谁先找出一样的记号，谁就有权尖叫。",
-          ja: "石板が二枚あれば二組に分かれられる。同じしるしを先に見つけた者は、叫んでよい。",
+          ja: "石板が二枚なら、ちょうど二組。同じしるしを先に見つけた者は、叫んでよい。",
         },
         {
           en: "Each child has taken a favourite mark as a name and answers to nothing else. Mothers are learning the shapes.",
           zh: "孩子们各认领一个记号当名字，叫别的一概不应。当妈的只好开始认字。",
-          ja: "子どもたちは好きなしるしを名前に選び、それ以外では返事をしない。母親たちは字を覚えはじめた。",
+          ja: "子どもたちは好きなしるしを名前に選び、ほかの呼び方では返事をしない。母親たちは字を覚えはじめた。",
         },
       ],
       weapon: [
@@ -735,7 +735,7 @@ export const ITEMS = [
     again: {
       en: "{gens} generations later, a woman wrote down her mother's sayings, and grandchildren who never met the old lady heard her.",
       zh: "过了 {gens} 代人，有个女人把母亲常念叨的话刻了下来。没见过老人家的孙辈，也听到了。",
-      ja: "{gens} 世代ののち、ある女が母の口ぐせを刻んだ。会ったこともない孫たちが、それを声に出して読んだ。",
+      ja: "{gens} 世代ののち、ある女が母の口ぐせを刻んだ。孫たちは、会ったこともない祖母の声を聞いた。",
     },
   },
   {
@@ -760,12 +760,12 @@ export const ITEMS = [
       weapon: {
         en: "Tax is now exact. The collector carries the bead-frame like a club, and it works like one.",
         zh: "税现在算得一分不差。收税的人像拎棍子一样拎着珠架，效果也跟棍子一样。",
-        ja: "税はいまや正確だ。取り立て人は珠の枠をこん棒のように持ち歩く。効き目もこん棒と同じだ。",
+        ja: "税の計算はいまや正確だ。取り立て人は珠の枠をこん棒のように持ち歩く。効き目もこん棒と同じだ。",
       },
       relic: {
         en: "The Counting God knows how many days you have left. Each dawn the priest slides one bead across, slowly.",
         zh: "计数之神知道你还剩多少天。祭司每天清晨慢慢拨过去一颗珠子。",
-        ja: "数えの神は、おまえの残りの日数を知っている。祭司は夜明けごとに、珠をひとつ、ゆっくりと動かす。",
+        ja: "数えの神は、人の残りの日数をご存じだ。祭司は夜明けごとに、珠をひとつ、ゆっくりと動かす。",
       },
     },
     more: {
@@ -900,7 +900,7 @@ export const ITEMS = [
     again: {
       en: "{gens} generations later, a lost child held it and walked home. Never mind where the cold is. It is for coming back.",
       zh: "过了 {gens} 代人，走丢的孩子攥着它回了家。指哪儿不要紧，要紧的是人回得来。",
-      ja: "{gens} 世代ののち、迷子がそれを握って家まで帰りついた。指す方角がどこでもよかった。帰ってくるための針だった。",
+      ja: "{gens} 世代ののち、迷子がそれを握って家に帰りついた。どこを指すかは問題ではない。帰るための針だった。",
     },
   },
   {
@@ -937,7 +937,7 @@ export const ITEMS = [
       tool: {
         en: "The long eye spots the herd before the herd spots us. At night it found a small light that does not move with the stars.",
         zh: "长眼睛让我们赶在鹿群发现之前先发现鹿群。到了夜里，它还找到一个小亮点，不跟别的星星一起走。",
-        ja: "遠見の目は、鹿に気づかれる前に鹿を見つける。夜には、ほかの星と一緒に動かない小さな光も見つけた。",
+        ja: "遠見の目は、鹿に気づかれる前に鹿を見つける。夜には、星と一緒には巡らない小さな光も見つけた。",
       },
       toy: {
         en: "The long eye is mostly pointed at the neighbours' cave. They have hung up a hide. There is now great interest in the hide.",
@@ -958,7 +958,7 @@ export const ITEMS = [
     again: {
       en: "{gens} generations later, someone turned it skyward and did not lower it till dawn. Something may have been looking back.",
       zh: "过了 {gens} 代人，有人把它转向夜空，一直看到天亮。远方，好像也有谁在看这边。",
-      ja: "{gens} 世代ののち、誰かがそれを夜空に向け、明け方まで下ろさなかった。遠くのほうも、こちらを見ている気がした。",
+      ja: "{gens} 世代ののち、誰かがそれを夜空に向け、明け方まで下ろさなかった。向こうからも、何かが見ている気がした。",
     },
   },
   {
@@ -1008,7 +1008,7 @@ export const ITEMS = [
         {
           en: "One sheet folds into a boat, a hat, or a bird. The news is mostly birds now.",
           zh: "一张纸能折成船、帽子，或者一只鸟。如今的新闻大多是鸟。",
-          ja: "一枚の紙は、船にも帽子にも鳥にもなる。近ごろの知らせは、たいてい鳥だ。",
+          ja: "一枚の紙は、船にも帽子にも鳥にもなる。近ごろのニュースは、たいてい鳥だ。",
         },
       ],
       weapon: [
@@ -1030,7 +1030,7 @@ export const ITEMS = [
       tool: {
         en: "The Machine stamps one handprint a hundred times. Every jar and every fork in the path is marked. Nobody has to ask whose.",
         zh: "机器能把一个手印按上一百遍。现在每只罐子、每个岔路口都有记号，谁的是谁的不用问了。",
-        ja: "機械は手形ひとつを百回押せる。つぼにも分かれ道にもしるしがつき、誰のものか聞かずに済む。",
+        ja: "機械は手の形ひとつを百回押せる。つぼにも分かれ道にもしるしがつき、誰のものか聞かずに済む。",
       },
       toy: {
         en: "We press pictures onto bark: beasts, birds, the chief with a pig's nose. The chief presses back.",
@@ -1118,7 +1118,7 @@ export const ITEMS = [
       tool: {
         en: "The thunder-dust split the boulder that blocked the path. The path is clear. Our ears are not.",
         zh: "雷尘崩开了堵路的大石头。路通了，大家的耳朵还没通。",
-        ja: "雷の粉は道をふさぐ大岩を割った。道は通った。耳はまだ通らない。",
+        ja: "雷の粉が道をふさぐ大岩を割った。道は開いた。耳はふさがった。",
       },
       toy: {
         en: "We toss a pinch on the night fire and flowers of sparks burst out. Nobody sleeps. Nobody minds.",
@@ -1154,12 +1154,12 @@ export const ITEMS = [
       tool: {
         en: "The ticking box tells everyone the same hour. We can now be late, and we have invented blame.",
         zh: "嘀嗒盒子告诉所有人同一个钟点。我们现在可以迟到了，还发明了怪罪。",
-        ja: "チクタク箱は、全員に同じ時刻を告げる。われらは遅刻できるようになり、責めることを発明した。",
+        ja: "チクタク箱は、全員に同じ時刻を告げる。遅刻が可能になり、「お前のせいだ」が発明された。",
       },
       toy: {
         en: "A small bird leaps out of the box and shouts. Crowds gather every hour to be shouted at.",
         zh: "一只小鸟从盒子里跳出来大叫。每到整点，人群就聚过来挨它叫。",
-        ja: "小さな鳥が箱から飛び出して叫ぶ。時が来るたび、叱られに人が集まる。",
+        ja: "小さな鳥が箱から飛び出して叫ぶ。一時間ごとに、叱られに人が集まる。",
       },
       weapon: {
         en: "Both armies now attack at dawn, exactly. The generals call it progress.",
@@ -1169,7 +1169,7 @@ export const ITEMS = [
       relic: {
         en: "The Heartbeat of Heaven must never stop. One family has wound it for six generations. They would like a holiday.",
         zh: "天之心跳绝不能停。一家人已经给它上了六代发条。他们想放个假。",
-        ja: "天の鼓動は決して止めてはならない。ある一家が六代にわたってねじを巻いてきた。彼らは休みが欲しい。",
+        ja: "天の鼓動は決して止めてはならない。ある一家が六代にわたってねじを巻いてきた。そろそろ休みが欲しいそうだ。",
       },
     },
     early: {
@@ -1217,7 +1217,7 @@ export const ITEMS = [
       toy: {
         en: "We built a small one that carries children in a circle. Adults queue for it. Nobody admits this.",
         zh: "我们造了个小号的，载着孩子转圈。大人也在排队，只是没人承认。",
-        ja: "子どもを乗せてぐるぐる回る小さいのを作った。大人が列に並んでいる。誰も認めない。",
+        ja: "子どもを乗せてぐるぐる回る小さいのを作った。大人も並んでいるが、本人たちは認めない。",
       },
       weapon: {
         en: "The iron lung now sits inside a ship with guns. It arrives against the wind, which the old admirals call cheating.",
@@ -1227,7 +1227,7 @@ export const ITEMS = [
       relic: {
         en: "Priests feed the Breathing Iron coal day and night. It does no work. Work would be beneath it.",
         zh: "祭司日夜给呼吸铁喂煤。它什么活也不干。干活有失它的身份。",
-        ja: "祭司たちは息をする鉄に、昼も夜も石炭を食べさせる。それは何の仕事もしない。仕事など、その身分にふさわしくない。",
+        ja: "祭司たちは息をする鉄に、昼も夜も石炭を食べさせる。当の鉄は何もしない。働くなど、ご身分に障る。",
       },
     },
     more: {
@@ -1249,7 +1249,7 @@ export const ITEMS = [
         {
           en: "It drags a gun so large that the enemy can walk away from where it points. They have to keep walking.",
           zh: "它拖来一门大得出奇的炮。敌人来得及从炮口前走开，只是得一直走。",
-          ja: "鉄の肺は、途方もなく大きな大砲を引いてきた。敵は狙いから歩いて逃げられる。ただし、歩き続けなければならない。",
+          ja: "鉄の肺は、途方もなく大きな大砲を引いてきた。狙われても、敵は歩いてよけられる。ただし、歩き続けねばならない。",
         },
       ],
     },
@@ -1293,7 +1293,7 @@ export const ITEMS = [
       tool: {
         en: "It floats where stones sink. Our shipwrights studied its belly for a year. The fleet is now yellow.",
         zh: "石头沉的地方它浮着。造船匠研究了它的肚子一整年。现在舰队是黄色的。",
-        ja: "石が沈む所で、それは浮く。船大工たちは一年かけてその腹を調べた。艦隊はいま黄色い。",
+        ja: "石が沈む水でも、これは浮く。船大工たちは一年かけてその腹を調べた。いまや艦隊は黄色い。",
       },
       toy: {
         en: "Squeeze it and it screams with joy. So do we. The bathhouse has never been so full.",
@@ -1303,7 +1303,7 @@ export const ITEMS = [
       weapon: {
         en: "Its cry at night cannot be endured. We leave it outside the enemy's gate and wait.",
         zh: "它在夜里的叫声谁也受不了。我们把它放在敌人城门外，然后等着。",
-        ja: "夜のその鳴き声は耐えられない。われらはそれを敵の門の外に置いて、待つ。",
+        ja: "夜のあの鳴き声は耐えられない。われらはあれを敵の門の外に置いて、待つ。",
       },
       relic: {
         en: "The Yellow One does not blink, does not sink, and does not answer. Its temple has a small pond.",
@@ -1316,12 +1316,12 @@ export const ITEMS = [
         {
           en: "The chief takes it to meetings. When the talk goes badly, the chief squeezes it. The talk no longer goes badly.",
           zh: "首领开会也带着它。谈不拢的时候，首领就捏一下。现在没有谈不拢的了。",
-          ja: "長は話し合いにもそれを持っていく。話がこじれると、ひと握りする。もう話はこじれない。",
+          ja: "族長は話し合いにもそれを持っていく。話がこじれると、ひと握りする。もう話はこじれない。",
         },
         {
           en: "There are more of them now. No bath is over until they have all been introduced.",
           zh: "现在有好几只了。洗澡得等它们互相认识完，才算洗好。",
-          ja: "数が増えた。全員の紹介が済むまで、水浴びは終わらない。",
+          ja: "仲間が増えた。全員の紹介が済むまで、水浴びは終わらない。",
         },
       ],
       relic: [
@@ -1362,7 +1362,7 @@ export const ITEMS = [
     again: {
       en: "{gens} generations later, a mother floated it beside a child afraid of water. The child laughed. That is all. It is a lot.",
       zh: "过了 {gens} 代人，有位母亲把它放进水里陪怕水的孩子。孩子笑了。就这一个用处，可不小。",
-      ja: "{gens} 世代ののち、水を怖がる子のそばに母親がそれを浮かべた。子どもは笑った。用途はそれだけ。それが、ずいぶん大きい。",
+      ja: "{gens} 世代ののち、水を怖がる子のそばに母親がそれを浮かべた。子どもは笑った。用途はそれだけ。それが、何より大きい。",
     },
   },
   {
@@ -1387,7 +1387,7 @@ export const ITEMS = [
       weapon: {
         en: "Shone in the eyes at the right moment, the glass star ends an interrogation quickly.",
         zh: "在恰当的时候照着眼睛，玻璃星能让一场审讯很快结束。",
-        ja: "ここぞという瞬間に目に当てれば、ガラスの星は尋問を早く終わらせる。",
+        ja: "ここぞという時に目に当てれば、ガラスの星で尋問はすぐ終わる。",
       },
       relic: {
         en: "The Captive Star hangs in the great hall. Nobody knows what it eats. A committee leaves it fruit.",
@@ -1404,7 +1404,7 @@ export const ITEMS = [
       weapon: {
         en: "Shone in a sleeping enemy's face, the glass star begins a very short and very confused battle.",
         zh: "冲着熟睡敌人的脸一亮，玻璃星就能开启一场很短、很糊涂的战斗。",
-        ja: "眠る敵の顔にいきなり当てれば、短くて支離滅裂な戦が始まる。",
+        ja: "眠る敵の顔にいきなり当てれば、短くて大混乱の戦が始まる。",
       },
       relic: {
         en: "The Captive Star hangs in the deepest cave. Nobody knows what it eats. An old woman leaves it berries.",
@@ -1430,7 +1430,7 @@ export const ITEMS = [
       tool: {
         en: "The box hears voices from beyond the hills, and when we speak into it the hills answer. We wonder who else is listening.",
         zh: "盒子听得见山那边的声音；我们对它说话，山那边也会回答。我们开始好奇还有谁在听。",
-        ja: "箱には丘の向こうの声が聞こえる。話しかければ、丘が返事をする。ほかに誰が聞いているのだろう。",
+        ja: "箱から丘の向こうの声がする。話しかければ、丘が返事をする。ほかに誰が聞いているのだろう。",
       },
       toy: {
         en: "Each evening the whole street gathers at the box for the detective story. Crime is down. It is the detective's hour.",
@@ -1445,7 +1445,7 @@ export const ITEMS = [
       relic: {
         en: "The box hisses the true name of god, all day, on every setting. The faithful are learning to hiss it back.",
         zh: "盒子整天在每个档位上嘶嘶地念着神的真名。信徒们正在学着嘶回去。",
-        ja: "箱は神の真の名を、一日中、どの目盛りでもシューシューと唱えている。信者たちはシューと返すことを学んでいる。",
+        ja: "箱は神の真の名を、一日中、どの目盛りでもシューシューと唱えている。信者たちはシューと返す練習中だ。",
       },
     },
     early: {
@@ -1483,7 +1483,7 @@ export const ITEMS = [
       tool: {
         en: "The red thread is perfectly straight. Our builders follow it, and for once the new bridge met in the middle.",
         zh: "这根红丝拉得比什么都直。工匠照着它干活，新桥头一回在正中间合了龙。",
-        ja: "赤い糸は完璧にまっすぐだ。大工たちはそれに従う。新しい橋は、今回ばかりは真ん中でぴたりとつながった。",
+        ja: "赤い糸は完璧にまっすぐだ。大工たちはそれに合わせる。新しい橋は、初めて真ん中でぴたりとつながった。",
       },
       toy: {
         en: "The red dot cannot be caught. A whole city has tried. The cats are winning.",
@@ -1498,14 +1498,14 @@ export const ITEMS = [
       relic: {
         en: "The Red Eye chooses the next king by landing on his forehead. The priest's hand is very steady.",
         zh: "红眼落在谁的额头上，谁就是下一任国王。祭司的手非常稳。",
-        ja: "赤い目は、額に止まることで次の王を選ぶ。祭司の手はとても安定している。",
+        ja: "次の王は、赤い目が額に止まった者だ。祭司の手は、決して震えない。",
       },
     },
     early: {
       tool: {
         en: "The red thread is perfectly straight. We drove the fish-trap stakes along it, and for once both ends met mid-river.",
         zh: "这根红丝拉得比什么都直。照着它打鱼栅的桩子，两头头一回在河心接上了。",
-        ja: "赤い糸はどこまでもまっすぐだ。それに沿って梁の杭を打つと、両岸の杭が初めて川の真ん中でつながった。",
+        ja: "赤い糸はどこまでもまっすぐだ。それに沿って魚とりの柵を打つと、両岸の杭が初めて川の真ん中でつながった。",
       },
       toy: {
         en: "The red dot cannot be caught. The whole tribe has tried. The wildcats are winning.",
@@ -1541,17 +1541,17 @@ export const ITEMS = [
       tool: {
         en: "Somebody finally read the back panel. We do not have its lightning yet, but now we know lightning can live in a wall.",
         zh: "终于有人读了背面的铭牌。我们还没有它要的闪电，但知道了闪电可以养在墙里。",
-        ja: "ついに誰かが裏の板を読んだ。その稲妻はまだ持っていないが、稲妻が壁の中に住めることはわかった。",
+        ja: "ついに誰かが裏の札を読んだ。要るという稲妻はまだないが、稲妻が壁の中に住めることはわかった。",
       },
       toy: {
         en: "The door opens. The door closes. The plate inside turns if you push it. Best box we ever had.",
         zh: "门能开，门能关，里面的盘子推一下会转。这是我们有过的最好的箱子。",
-        ja: "扉が開く。扉が閉まる。中の皿は押せば回る。われらが持った中で最高の箱だ。",
+        ja: "扉が開く。扉が閉まる。中の皿は押せば回る。われら史上、最高の箱だ。",
       },
       weapon: {
         en: "Dropped from the wall, the humming box ended the siege. It is heavy, and it has corners.",
         zh: "从城墙上扔下去，嗡嗡箱结束了围城。它很沉，而且有棱角。",
-        ja: "壁の上から落とされて、うなる箱は包囲を終わらせた。重く、そして角がある。",
+        ja: "城壁から落としたら、うなる箱ひとつで包囲戦が終わった。重いうえに、角がある。",
       },
       relic: {
         en: "Offerings go into the Box of Waiting. The door is closed. Nothing happens. The waiting is the point, say the priests.",
@@ -1568,7 +1568,7 @@ export const ITEMS = [
       weapon: {
         en: "Rolled off the cliff, the humming box ended our quarrel with the people below. It is heavy, and it has corners.",
         zh: "从悬崖上推下去，嗡嗡箱了结了我们和崖下人家的纠纷。它很沉，而且有棱角。",
-        ja: "崖の上から落とせば、うなる箱は下の連中とのいさかいを終わらせる。重いうえに、角がある。",
+        ja: "崖から落としたら、うなる箱で下の連中とのいさかいが片づいた。重いうえに、角がある。",
       },
       relic: {
         en: "Offerings go into the Box of Waiting. The door is closed. Nothing happens. The waiting is the point, say the elders.",
@@ -1609,7 +1609,7 @@ export const ITEMS = [
       relic: {
         en: "The Holy Slab glowed for three days, then went dark forever. We have prayed for it to wake ever since.",
         zh: "圣板发光了三天，然后永远黑了下去。从那以后我们一直祈祷它醒来。",
-        ja: "聖なる板は三日間光り、それから永遠に暗くなった。それ以来、われらは目覚めを祈り続けている。",
+        ja: "聖なる板は三日間光ったのち、二度と光らなくなった。以来われらは、お目覚めを祈り続けている。",
       },
     },
     early: {
@@ -1670,7 +1670,7 @@ export const ITEMS = [
         {
           en: "The pilgrims bring sticks of their own now, each a little longer than the last. The sky has been pointed at from every side.",
           zh: "朝圣的人都带了自己的棍子，一根比一根长。天已经被从四面八方指了个遍。",
-          ja: "巡礼の者たちは、めいめいの棒を持ってくる。前の者より少しだけ長い。空はもう、あらゆる方から指されている。",
+          ja: "巡礼の者はめいめい棒を持参する。一本ごとに少しずつ長くなる。空はもう、四方八方から指されている。",
         },
       ],
       toy: [
@@ -1685,7 +1685,7 @@ export const ITEMS = [
       weapon: {
         en: "We tie a flint to the end, and then we extend it. The man across the stream had felt quite safe.",
         zh: "棍头绑上一块燧石，再往外一抽。溪对岸那位本来觉得自己很安全。",
-        ja: "先に火打ち石をくくりつけ、そこから伸ばす。小川の向こうの男は、安全だと思っていた。",
+        ja: "棒の先に火打ち石をくくりつけ、そこから伸ばす。小川の向こうの男は、安全だと思っていた。",
       },
       relic: {
         en: "The elder raises the Staff and the people look up at where it points, and smile, as the old cave paintings show.",
@@ -1726,7 +1726,7 @@ export const ITEMS = [
       relic: {
         en: "It bears a name in the language of the gods. Scholars agree it reads: PROPERTY OF INTERN. DO NOT EAT.",
         zh: "它上面有一个用神的语言写的名字。学者们一致认为写的是：实习生所有，请勿食用。",
-        ja: "それには神々の言葉で名前が記されている。学者たちの読みは一致している。「インターン所有。食べるな。」",
+        ja: "箱には神々の言葉で名前が記されている。学者たちの読みは一致している。「インターン所有。食べるな。」",
       },
     },
     more: {
@@ -1753,7 +1753,7 @@ export const ITEMS = [
     again: {
       en: "{gens} generations later, they understood: it was someone's lunch. Someone came a very long way and packed something to eat.",
       zh: "过了 {gens} 代人，他们明白了：这只是谁的午饭。有人出了趟很远很远的门，给自己装了点吃的。",
-      ja: "{gens} 世代ののち、わかった。これはただ、誰かの弁当だったのだ。はるばる来るその人が、食べるものを詰めてきた。",
+      ja: "{gens} 世代ののち、わかった。これはただ、誰かの弁当だったのだ。はるばる旅する誰かが、食べるものを詰めてきた。",
     },
   },
 ];

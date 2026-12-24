@@ -8,11 +8,11 @@ export const FINAL_ENDINGS = [
     grade: 'A',
     // 原设计要到太空时代（9）。实时版在无线电时代（8）发出信号就结束，所以条件降到 8（AI 改的，待作者确认）
     when: { minEra: 8, minStat: { aggression: 70 } },
-    name: { en: 'Reverse Uplift', zh: '反向提升', ja: '引き上げ返し' },
+    name: { en: 'Reverse Uplift', zh: '反向提升', ja: '援助返し' },
     text: {
       en: 'The signal was a courtesy. Their probe is already parked beside your ship. They come in peace. Probably.',
       zh: '那段信号只是打个招呼。他们的探测器已经停在你的飞船旁边了。他们是来和平访问的。大概吧。',
-      ja: 'あの信号はただの挨拶だった。彼らの探査機は、もうあなたの船の隣に停まっている。彼らは平和のために来た。たぶん。',
+      ja: 'あの信号はただの挨拶だった。彼らの探査機は、もう君の船の隣に停まっている。彼らは平和のために来た。たぶん。',
     },
   },
   {
@@ -23,7 +23,7 @@ export const FINAL_ENDINGS = [
     text: {
       en: 'They built a radio. They use it exclusively to pray to you, on every frequency, all day.',
       zh: '他们造出了无线电，然后专门用它向你祈祷，全频段，全天候。',
-      ja: '彼らは無線機を作った。使い道はただひとつ、あなたに祈ること。全周波数で、一日中。',
+      ja: '彼らは無線機を作った。使い道はただひとつ、君に祈ること。全周波数で、一日中。',
     },
   },
   {
@@ -46,7 +46,7 @@ export const FINAL_ENDINGS = [
     text: {
       en: 'They have radio. They answered. Nobody can agree on what they said.',
       zh: '他们有了无线电，也回应了。只是没人说得清他们回了什么。',
-      ja: '彼らは無線を手に入れた。返事もした。何と言ったのかは、誰の意見も一致しない。',
+      ja: '彼らは無線を手に入れた。返事もした。何と言ったのかは、誰に聞いても話が違う。',
     },
   },
   {
@@ -69,7 +69,7 @@ export const FINAL_ENDINGS = [
     text: {
       en: 'Promising. Slow. The Council has scheduled a follow-up review in 3,000 years.',
       zh: '很有潜力，就是慢。议会把复查安排在三千年后。',
-      ja: '見込みはある。遅い。評議会は再審査を三千年後に予定した。',
+      ja: '見込みはある。ただ遅い。評議会は再審査を三千年後に予定した。',
     },
   },
   {
@@ -80,7 +80,7 @@ export const FINAL_ENDINGS = [
     text: {
       en: 'The fire is going quite well, to be fair.',
       zh: '说句公道话，火生得还不错。',
-      ja: '公平に言えば、火のほうはなかなか順調だ。',
+      ja: 'まあ、火の具合はなかなかいい。',
     },
   },
 ];
@@ -109,7 +109,7 @@ export const FAIL_ENDINGS = [
     text: {
       en: 'They are perfectly happy. They have stopped inventing things, including tomorrow.',
       zh: '他们幸福极了，什么都懒得发明了，连明天也懒得想。',
-      ja: '彼らは完璧に幸せだ。発明するのをやめてしまった。明日も含めて。',
+      ja: '彼らは申し分なく幸せだ。もう何も発明しない。明日さえも。',
     },
   },
   {
@@ -122,7 +122,7 @@ export const FAIL_ENDINGS = [
     text: {
       en: 'They piled up every gift you ever sent and set fire to the heap. The smoke was aimed at you.',
       zh: '他们把你送过的每一件礼物堆在一起，点了一把火。烟是冲着你来的。',
-      ja: '彼らはあなたが贈った物をすべて積み上げ、火をつけた。煙はあなたに向けられていた。',
+      ja: '彼らは君が贈った物をすべて積み上げ、火をつけた。煙は君宛てだった。',
     },
   },
   {
@@ -134,7 +134,7 @@ export const FAIL_ENDINGS = [
     text: {
       en: 'They built a runway and sat down beside it. They are still sitting. They are sure you will come.',
       zh: '他们修了一条跑道，在旁边坐了下来。现在还坐着。他们确信你会来。',
-      ja: '彼らは滑走路を作り、そのそばに座った。いまも座っている。あなたが来ると信じきっている。',
+      ja: '彼らは滑走路を作り、そのそばに座った。いまも座っている。君が来ると信じきっている。',
     },
   },
   {
@@ -146,7 +146,7 @@ export const FAIL_ENDINGS = [
     text: {
       en: 'The neighbours walked in and asked nicely. Your civilization said yes, and is now a province with good manners.',
       zh: '邻族走进来，客气地问了一句。你的文明说了好，如今是一个很有礼貌的行省。',
-      ja: '隣の民が歩いて入ってきて、丁寧に頼んだ。あなたの文明は「はい」と答え、いまでは礼儀正しい属州になっている。',
+      ja: '隣の民がやって来て、丁寧にお願いした。君の文明は「どうぞ」と答え、いまでは礼儀正しい属州だ。',
     },
   },
   {

@@ -17,7 +17,7 @@ export const COMBOS = [
     text: {
       en: 'Someone put the hollow stone on the sky-ember. Food is now soft, hot, and argued about at length.',
       zh: '有人把空心石头架在了天火上。食物从此又软又热，至于谁家做得对，一直吵到现在。',
-      ja: '誰かが空ろな石を天の火にかけた。食べ物は柔らかく、熱くなり、どちらの味付けが正しいかで延々ともめるようになった。',
+      ja: '誰かが空ろな石を天の火にかけた。食べ物は柔らかく、熱くなり、味付けをめぐって延々ともめる種になった。',
     },
   },
   {
@@ -28,7 +28,7 @@ export const COMBOS = [
     text: {
       en: 'Round stone, sky-vine, a plank, a reluctant ox. Things can now be somewhere else by evening.',
       zh: '圆石，天藤，一块木板，一头不情愿的牛。东西现在可以在天黑前到达别的地方了。',
-      ja: '丸石、天のつる、板が一枚、気乗りしない牛が一頭。物は、日暮れまでに別の場所へ行けるようになった。',
+      ja: '丸石、天のつる、板が一枚、気乗りしない牛が一頭。これで物は、日暮れまでによそへ届くようになった。',
     },
   },
   {
@@ -39,7 +39,7 @@ export const COMBOS = [
     text: {
       en: 'Marks plus the copying machine: a building full of arguments nobody has to shout.',
       zh: '记号加上抄写机器：一座装满争论的大房子，而且谁也不用喊。',
-      ja: 'しるしと写しの機械が合わさった。大きな建物が、怒鳴り声のしない言い争いでいっぱいになった。',
+      ja: 'しるしに写しの機械が加わった。大きな建物は言い争いでいっぱいだが、誰も怒鳴らなくてすむ。',
     },
   },
   {
@@ -50,7 +50,7 @@ export const COMBOS = [
     text: {
       en: 'They have started looking for you, nightly, in shifts, with a rota.',
       zh: '他们开始找你了。每天晚上，轮班，还排了值日表。',
-      ja: '彼らはあなたを探し始めた。毎晩、交代制で、当番表まで作って。',
+      ja: '彼らは君を探し始めた。毎晩、交代制で、当番表まで作って。',
     },
   },
   {
@@ -61,7 +61,7 @@ export const COMBOS = [
     text: {
       en: 'Thunder-dust met everything else they already hit each other with. Budgets have been approved.',
       zh: '雷尘遇上了他们原本就用来互殴的一切。预算批下来了。',
-      ja: '雷の粉が、もともと殴り合いに使っていたあらゆる物と出会った。予算は承認された。',
+      ja: 'これまで殴り合いに使ってきた物すべてに、雷の粉が加わった。予算は承認された。',
     },
   },
   {

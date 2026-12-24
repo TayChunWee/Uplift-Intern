@@ -119,6 +119,7 @@ function add(el, s, e, fresh) {
     // 别的村不高兴是上一件礼物惹的：写在那件礼物下面，不另占一条（总投一个村时，以前半个日志都是它）
     for (let n = el.lastElementChild, k = 0; n && k < 3; n = n.previousElementSibling, k++) {
       if (n._drop !== e.tick) continue;
+      n.classList.add('shared'); // 第几代挪到最后一行的行尾，少占一行
       n.querySelector('.entry-text').insertAdjacentHTML('beforebegin', `<div class="entry-envy">${esc(t('feed.others', { moved: deltaText(e.deltas) }))}</div>`);
       n.querySelector('.entry-text').insertAdjacentHTML('beforeend', `<small>${esc(t('report.envyLine', { village: s.villages[e.village]?.name }))}</small>`);
       return;

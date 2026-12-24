@@ -15,7 +15,7 @@ export const EXCUSES = [
   {
     en: 'Nobody panic. I am panicking, but nobody else panic.',
     zh: '谁都别慌。我在慌，但别人都别慌。',
-    ja: '誰も慌てないで。私は慌ててますけど、ほかの人は慌てないで。',
+    ja: '皆さん慌てないで。慌てるのは私だけで十分です。',
   },
   {
     en: 'That was not in the manual. I checked. Twice.',
