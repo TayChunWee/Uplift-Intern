@@ -7,6 +7,7 @@ import { cullFor } from './cells.js';
 import { PLANET_R, FOOTPRINT } from './sim.js';
 import { drawFauna } from './fauna.js';
 import { buildingFx, buildBuilding, SMOKE_AT, buildSmoke, lookFor, drawResident } from './models.js';
+import { uiScale } from '../uiscale.js';
 
 const R = PLANET_R;
 const U = 1 / PLANET_R;
@@ -155,8 +156,9 @@ export function createPip(host) {
     if (!fresh && tick % 2) return;
     // 主页面开着时整个游戏区是隐藏的
     if (getComputedStyle(el).visibility === 'hidden') return;
-    const w = Math.min(glCanvas.width, Math.round(view.clientWidth * dpr));
-    const h = Math.min(glCanvas.height, Math.round(view.clientHeight * dpr));
+    const sharp = dpr * uiScale(); // 界面放大几倍，这个小窗口就多画几倍的点，不然会糊
+    const w = Math.min(glCanvas.width, Math.round(view.clientWidth * sharp));
+    const h = Math.min(glCanvas.height, Math.round(view.clientHeight * sharp));
     if (w < 2 || h < 2) return;
     if (view.width !== w || view.height !== h) {
       view.width = w;

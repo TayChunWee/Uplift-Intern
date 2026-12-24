@@ -30,6 +30,7 @@ import { DOWNFALLS } from './downfall.js';
 import { openFestival, stepFestival, drawFestival, closeFestival } from './festival.js';
 import { FAIL_ENDINGS } from '../../../data/endings.js';
 import { crisisLeft } from '../../resolve.js';
+import { uiScale } from '../uiscale.js';
 
 const R = PLANET_R;
 const FOV = (30 * Math.PI) / 180;
@@ -877,7 +878,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     const cy = view.cy - (sy / -sz) * view.fpx;
     const d = Math.hypot(sx, sy, sz);
     const rs = (R * view.fpx) / Math.sqrt(Math.max(1, d * d - R * R));
-    return [cx + (vx / len) * (rs + 16), cy - (vy / len) * (rs + 16) + 10];
+    const u = uiScale();
+    return [cx + (vx / len) * (rs + 16 * u), cy - (vy / len) * (rs + 16 * u) + 10 * u];
   }
 
   /**
@@ -888,8 +890,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     if (arriving > 0) return -1;
     for (let i = 0; i < labelNodes.length; i++) {
       const node = labelNodes[i];
-      if (!node.at || !node.size) continue;
-      const [w, h] = node.size;
+      if (!node.at || !node.box) continue;
+      const [w, h] = node.box;
       if (Math.abs(x - node.at[0]) <= w / 2 + 4 && y >= node.at[1] - h - 4 && y <= node.at[1] + 4) return i;
     }
     return -1;
@@ -926,14 +928,16 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   /** 贴着名牌冒的字放在哪：平时在名牌上头；名牌已经顶到画面上边时改放下头，不然会被顶栏切掉 */
   function abovePlate(plate, t, half) {
     const [x, y] = plate.at;
-    const h = plate.size?.[1] ?? 20;
+    const u = uiScale();
+    const h = plate.box?.[1] ?? 20 * u;
     const box = view.rect;
-    const top = y - h - 3 - t * 5;
+    const top = y - h - (3 + t * 5) * u;
     if (!box) return [x, top];
-    return [clamp(x, box.left + half, box.right - half), top - 30 < box.top ? y + 32 : top];
+    return [clamp(x, box.left + half, box.right - half), top - 30 * u < box.top ? y + 32 * u : top];
   }
 
   function updateLabels() {
+    const u = uiScale(); // 名牌和气泡放大了几倍：位置和大小都按屏幕像素算，写进样式时再除回去
     const shown = []; // 这一帧要显示的名牌
     labelNodes.forEach((node, i) => {
       const v = world.villages[i];
@@ -957,13 +961,15 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       }
       const box = view.rect;
       if (box) {
-        const x = clamp(at[0], box.left + 44, box.right - 44);
-        const y = clamp(at[1], box.top + 30, box.bottom - 44);
-        if (Math.hypot(x - at[0], y - at[1]) > 36) far = true;
+        const x = clamp(at[0], box.left + 44 * u, box.right - 44 * u);
+        const y = clamp(at[1], box.top + 30 * u, box.bottom - 44 * u);
+        if (Math.hypot(x - at[0], y - at[1]) > 36 * u) far = true;
         at = [x, y];
       }
       if (!node.size && node.el.offsetWidth) node.size = [node.el.offsetWidth, node.el.offsetHeight];
-      const [w, h] = node.size ?? [80, 20];
+      const w = (node.size?.[0] ?? 80) * u;
+      const h = (node.size?.[1] ?? 20) * u;
+      node.box = [w, h];
       shown.push({ node, i, x: at[0], y: at[1], far, w, h });
     });
 
@@ -972,14 +978,14 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     shown.sort((a, b) => a.far - b.far || a.i - b.i);
     const placed = [];
     const clash = (l, y) => placed.find((o) => Math.abs(o.x - l.x) < (o.w + l.w) / 2 && Math.abs(o.y - y) < l.h);
-    const top = view.rect ? view.rect.top + 24 : 0;
+    const top = view.rect ? view.rect.top + 24 * u : 0;
     for (const l of shown) {
       let hit = clash(l, l.y);
       if (hit) {
         const up = l.y <= hit.y + 1;
         let y = l.y;
         for (let k = 0; k < placed.length && hit; k++) {
-          y = up ? hit.y - l.h - 2 : hit.y + l.h + 2;
+          y = up ? hit.y - l.h - 2 * u : hit.y + l.h + 2 * u;
           hit = clash(l, y);
         }
         if (y < top) {
@@ -987,7 +993,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
           y = l.y;
           hit = clash(l, y);
           for (let k = 0; k < placed.length && hit; k++) {
-            y = hit.y + l.h + 2;
+            y = hit.y + l.h + 2 * u;
             hit = clash(l, y);
           }
         }
@@ -1003,7 +1009,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       node.el.style.opacity = covered ? '0' : far ? '0.6' : '1';
       node.el.classList.toggle('far', far);
       node.el.classList.toggle('pick', i === labelHover);
-      node.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+      node.el.style.transform = `translate(${Math.round(x) / u}px, ${Math.round(y) / u}px) translate(-50%, -100%)`;
       node.el.classList.toggle('hover', hover?.village === i);
     }
     // 每帧重算一次：星球在转，名牌会从不动的鼠标底下移开（或移过来）
@@ -1012,18 +1018,19 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     for (const pp of pops) {
       const plate = labelNodes[pp.village];
       pp.half ??= Math.max(58, pp.el.offsetWidth / 2 + 6); // 字有多宽：长名字（节日）也不伸到面板底下
-      const at = plate ? plate.at && abovePlate(plate, pp.t, pp.half) : project(pp.p, R + 9 + pp.t * 4);
-      if (!at || underPip(pipBox, at[0], at[1], 60, 26)) {
+      const at = plate ? plate.at && abovePlate(plate, pp.t, pp.half * u) : project(pp.p, R + 9 + pp.t * 4);
+      if (!at || underPip(pipBox, at[0], at[1], 60 * u, 26 * u)) {
         pp.el.style.opacity = '0';
         continue;
       }
       pp.wide ??= pp.el.offsetWidth / 2;
       let y = at[1];
-      for (const o of laid) if (Math.abs(o.x - at[0]) < o.wide + pp.wide && Math.abs(o.y - y) < POP_STEP) y = o.y - POP_STEP;
+      const step = POP_STEP * u;
+      for (const o of laid) if (Math.abs(o.x - at[0]) < (o.wide + pp.wide) * u && Math.abs(o.y - y) < step) y = o.y - step;
       laid.push({ x: at[0], y, wide: pp.wide });
       pp.el.style.opacity = String(Math.min(1, (1 - pp.t / pp.time) * 3));
       const k = 0.7 + Math.min(1, pp.t * 7) * 0.3;
-      pp.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
+      pp.el.style.transform = `translate(${Math.round(at[0]) / u}px, ${Math.round(y) / u}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
     }
   }
 

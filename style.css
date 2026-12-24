@@ -55,6 +55,22 @@ body {
   height: 100%;
 }
 
+/* ───── 界面大小：窗口大时这几块一起放大（倍数由 src/ui/uiscale.js 写进 --ui），星球画布不动。
+   主页面、开场故事、片尾的字本来就按窗口宽度算大小，不在这里面。
+   放大过的元素里，脚本写的像素要先除以倍数（见 uiscale.js 开头） ───── */
+.topbar,
+.grid,
+.tip,
+.vlabel,
+.vpop,
+.drag-ghost,
+.review-desk,
+.signal-card,
+.downfall > div,
+.settings-card {
+  zoom: var(--ui, 1);
+}
+
 /* ───── 星空（2D）和星球（WebGL）两层画布：铺满窗口，在界面下面 ───── */
 .sky-canvas,
 .planet-canvas {
@@ -88,8 +104,8 @@ body {
   height: 100%;
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: 10px;
-  padding: 12px 14px 14px;
+  gap: calc(10px * var(--ui, 1));
+  padding: calc(12px * var(--ui, 1)) calc(14px * var(--ui, 1)) calc(14px * var(--ui, 1));
   min-width: 980px;
   pointer-events: none; /* 空白处的鼠标事件交给星球画布 */
 }
@@ -1684,10 +1700,13 @@ body.dragging-item * {
   color: var(--ink);
   pointer-events: none;
 }
+/* 贴着格子底边写：英文名字常占两行（Alphabet Tablet），再高一点就压在第二行上 */
 .tile.icon-tile.cooling::after {
   left: 0;
   right: 0;
-  bottom: 5px;
+  bottom: 2px;
+  font-size: 10.5px;
+  line-height: 12px;
   text-align: center;
 }
 .tile.mini.cooling::after {
@@ -4704,10 +4723,9 @@ body,
 .review-card.fail .ending-text {
   margin-bottom: 10px;
 }
-@media (max-height: 800px) {
-  .review-card.told .strangest {
-    display: none;
-  }
+/* 窗口矮（按放大前算，不到 800 像素高；uiscale.js 判断） */
+:root.short .review-card.told .strangest {
+  display: none;
 }
 .review-card .btn[data-action='close-review'] {
   background: transparent;

@@ -5,6 +5,7 @@ import { t, tx } from '../i18n.js';
 import { esc } from './dom.js';
 import { storyHtml, mountStory } from './story.js';
 import { creditsHtml } from './credits.js';
+import { UI_SIZES } from './uiscale.js';
 
 const LANGS = [
   ['en', 'English'],
@@ -45,6 +46,9 @@ function settingsHtml(m) {
         `<button class="seg-btn${m.muted === off ? ' on' : ''}" data-action="set-sound" data-on="${off ? 0 : 1}">${esc(t(off ? 'menu.off' : 'menu.on'))}</button>`
     )
     .join('');
+  const sizes = UI_SIZES.map(
+    (id) => `<button class="seg-btn${m.uiSize === id ? ' on' : ''}" data-action="set-size" data-size="${id}">${esc(t(`menu.uiSize.${id}`))}</button>`
+  ).join('');
   const sliders = VOLUMES.map(
     (k) => `
       <label class="set-row">
@@ -60,6 +64,10 @@ function settingsHtml(m) {
         <span class="set-name">${esc(t('menu.language'))}</span>
         <div class="seg">${langs}</div>
       </div>
+      ${m.uiSize ? `<div class="set-row">
+        <span class="set-name">${esc(t('menu.uiSize'))}</span>
+        <div class="seg">${sizes}</div>
+      </div>` : ''}
       <div class="set-row">
         <span class="set-name">${esc(t('menu.sound'))}</span>
         <div class="seg">${sound}</div>
@@ -90,7 +98,7 @@ function confirmHtml(m) {
 
 /**
  * m.screen：null（关着）/ 'title' / 'settings' / 'confirm' / 'story'（开场故事，播到哪儿由 app.js 每帧告诉 story.js）/ 'credits'（制作名单，同样由 app.js 每帧推进）；m.from：设置是从哪儿打开的（'title' / 'game'）；
- * m.running：有一局正在进行；m.lang、m.muted、m.volumes：当前的设置
+ * m.running：有一局正在进行；m.lang、m.muted、m.volumes、m.uiSize：当前的设置（窗口小、三档没区别时 uiSize 是 null，那一行不列出来）
  */
 export function renderMenu(el, m) {
   if (!m.screen) {

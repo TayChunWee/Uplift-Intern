@@ -20,6 +20,7 @@ import { ERAS, MAX_ERA } from '../data/eras.js';
 import { INTERP_IDS, INTERPS, GAP_WEIGHTS, OBSOLETE, STAT_WEIGHT_MODS } from '../data/interpretations.js';
 import { EPILOGUES } from '../data/epilogues.js';
 import { envyAfter } from '../src/ui/lines.js';
+import { scaleFor, UI_SIZES } from '../src/ui/uiscale.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
 import { BODY_TYPES, BODY_IDS, EXPRESSION, VILLAGE_COUNT, VILLAGE_FOUNDED, MAX_SCANS } from '../data/villages.js';
@@ -985,6 +986,37 @@ test('裁剪：画面里看得见的点，所在的那一块一定会画；背�
     }
   }
   assert.ok(drawn / 60 < 0.55, `平均还画了 ${Math.round((drawn / 60) * 100)}% 的块`);
+});
+
+test('界面大小：小窗口一点不放大；放大之后留给排版的地方不小于 1280×720；窗口越大越大', () => {
+  const at = (w, h) => UI_SIZES.map((m) => scaleFor(m, w, h));
+  for (const [w, h] of [[800, 600], [1000, 640], [1280, 720], [1920, 720], [1280, 1440]]) assert.deepEqual(at(w, h), [1, 1, 1], `${w}×${h}`);
+  assert.deepEqual(at(1920, 1080), [1, 1.25, 1.5]);
+  assert.deepEqual(at(2560, 1440), [1, 1.6, 2]);
+  for (let w = 700; w <= 5200; w += 90) {
+    for (let h = 500; h <= 2900; h += 70) {
+      const [small, auto, large] = at(w, h);
+      assert.equal(small, 1);
+      assert.ok(auto <= large, `${w}×${h}：自动 ${auto} 比大 ${large} 还大`);
+      for (const s of [auto, large]) {
+        assert.ok(Math.abs(s * 20 - Math.round(s * 20)) < 1e-9, `${w}×${h}：${s} 不是 5% 一格`);
+        if (s > 1) assert.ok(w / s >= 1280 - 1e-6 && h / s >= 720 - 1e-6, `${w}×${h} 放大 ${s} 倍后只剩 ${w / s}×${h / s}`);
+      }
+      for (const m of UI_SIZES) assert.ok(scaleFor(m, w + 90, h) >= scaleFor(m, w, h) && scaleFor(m, w, h + 70) >= scaleFor(m, w, h), `${w}×${h} ${m}：窗口变大，界面反而变小`);
+    }
+  }
+});
+
+test('界面大小：跟着鼠标或村子摆的东西，写进样式的像素都除过放大倍数', () => {
+  const moved = [];
+  for (const f of ['src/ui/app.js', 'src/ui/planet/index.js']) {
+    for (const [i, line] of read(f).split('\n').entries()) if (/style\.transform = /.test(line)) moved.push([`${f}:${i + 1}`, line.trim()]);
+  }
+  assert.ok(moved.length >= 5, '没找到摆位置的代码，这条测试该改了');
+  for (const [where, line] of moved) assert.ok(/\/ u\}px.*\/ u\}px|atMouse\(/.test(line), `${where} 没有除以 uiScale()：${line}`);
+  // 每一样会跟着放大的东西，样式里都要写着 zoom
+  const zoomed = /([^{}]*)\{\s*zoom: var\(--ui, 1\);/.exec(read('style.css'))[1];
+  for (const c of ['.topbar', '.grid', '.tip', '.vlabel', '.vpop', '.drag-ghost', '.review-desk', '.settings-card']) assert.ok(zoomed.includes(c), `${c} 没有跟着放大`);
 });
 
 test('平衡（快）：乱按 25 局全败；会看数值的 25 局里有输有赢', () => {

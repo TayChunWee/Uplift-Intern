@@ -38,6 +38,7 @@ import { newBoss, bossNote } from './boss.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from './lull.js';
 import { createPlanet } from './planet/index.js';
 import { createAudio } from './audio.js';
+import { applyUiScale, setUiSize, uiScale, uiSize, uiSizeMatters } from './uiscale.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
 const STORY_KEY = 'upliftIntern.storySeen'; // 开场故事看过了（第一次点"开始任务"时自动播一遍）
@@ -103,7 +104,11 @@ const LAYOUT = `
     <div class="tip" id="tip"></div>
   </div>`;
 
+/** 跟着鼠标走的小牌子放在 (x, y) 上头。鼠标坐标是屏幕像素，牌子放大过，写进去之前要除回来 */
+const atMouse = (x, y) => `translate(${x / uiScale()}px, ${y / uiScale()}px) translate(-50%, -160%)`;
+
 export function mountUI(root, { seed, debug }) {
+  applyUiScale();
   root.innerHTML = LAYOUT;
   const $ = (id) => root.querySelector('#' + id);
   const els = {
@@ -499,7 +504,7 @@ export function mountUI(root, { seed, debug }) {
     const name = label || (warn ? t('drop.envy', { name: ITEM_BY_ID[a.id].name }) : tx(ITEM_BY_ID[a.id].name));
     const text = odds ? `${name}\n${odds}` : name;
     if (armTip.textContent !== text) armTip.textContent = text;
-    armTip.style.transform = `translate(${x}px, ${y}px) translate(-50%, -160%)`;
+    armTip.style.transform = atMouse(x, y);
   }
 
   const IDLE_WAIT = 2500; // 没东西可投持续这么久才开口（毫秒），免得一闪一闪
@@ -599,6 +604,7 @@ export function mountUI(root, { seed, debug }) {
       lang: getLang(),
       muted: audio.isMuted(),
       volumes: audio.volumes(),
+      uiSize: uiSizeMatters() ? uiSize() : null,
     });
     planet.setAttract(inTitle());
     syncPlanetSpeed();
@@ -1090,16 +1096,17 @@ export function mountUI(root, { seed, debug }) {
     if (!tipTile?.isConnected) tipTile = root.querySelector(`.tile[data-kind="${ui.detail.kind}"][data-id="${ui.detail.id}"]`);
     if (!tipTile) return;
     const r = tipTile.getBoundingClientRect();
-    const w = els.tip.offsetWidth;
-    const h = els.tip.offsetHeight;
+    const u = uiScale(); // 下面都按屏幕像素算，最后写进样式时再除回去
+    const w = els.tip.offsetWidth * u;
+    const h = els.tip.offsetHeight * u;
     // 投放仓在右边：说明放到整块面板的左边，不盖住旁边的格子（窄窗口里以前会盖住半边神迹）
-    let x = (tipTile.closest('.card') ?? tipTile).getBoundingClientRect().left - w - 10;
+    let x = (tipTile.closest('.card') ?? tipTile).getBoundingClientRect().left - w - 10 * u;
     if (x < 8) x = Math.min(window.innerWidth - w - 8, r.right + 10);
     // 停在神迹上时数值条正在预告会推到哪里：说明让到数值条上面，不能盖住它
     const bars = els.stats.getBoundingClientRect();
     const floor = x < bars.right ? bars.top : window.innerHeight;
     const y = Math.max(8, Math.min(floor - h - 8, r.top - 4));
-    els.tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    els.tip.style.transform = `translate(${Math.round(x) / u}px, ${Math.round(y) / u}px)`;
   }
 
   function hideTip() {
@@ -1332,6 +1339,12 @@ export function mountUI(root, { seed, debug }) {
       renderFeed(els.chronicle, state);
       render();
       drawMenu();
+    },
+    'set-size': (el) => {
+      setUiSize(el.dataset.size);
+      renderDossier(els.dossier, state, ui.lastSeen); // 左栏能放下几个村变了，重排一次
+      drawMenu();
+      audio.play('tick');
     },
     'set-sound': (el) => {
       audio.setMuted(el.dataset.on !== '1');
@@ -1717,7 +1730,7 @@ export function mountUI(root, { seed, debug }) {
     drag.x = x;
     drag.y = y;
     if (!drag.started) return;
-    drag.ghost.style.transform = `translate(${x}px, ${y}px) translate(-50%, -160%)`;
+    drag.ghost.style.transform = atMouse(x, y);
     const under = document.elementFromPoint(x, y);
     const over = under === els.canvas;
     const heading = turnTarget(under, over, x, y);
@@ -1843,6 +1856,14 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('blur', () => setAway(true));
   window.addEventListener('focus', () => setAway(false));
   document.addEventListener('visibilitychange', () => setAway(document.hidden || !document.hasFocus()));
+
+  // 窗口变大小（也包括进出全屏）：界面重新算该放大几倍
+  window.addEventListener('resize', () => {
+    applyUiScale();
+    if (ui.menu === 'settings') drawMenu(); // “界面大小”这一行只在大窗口里列出来
+    renderDossier(els.dossier, state, ui.lastSeen); // 左栏能放下几个村变了，重排一次
+    updateTip();
+  });
 
   root.addEventListener('submit', (ev) => {
     const form = ev.target.closest('[data-form="debug"]');
