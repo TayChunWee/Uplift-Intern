@@ -666,6 +666,70 @@ body {
   background: var(--red);
 }
 
+/* 高过这条线，礼物更容易被当成某一种（好斗 → 武器、信仰 → 神物、满足 → 玩具）。它比黄区早，所以单独画一道刻度；
+   过了线，名字旁边亮起那一种的颜色 */
+.tilt-mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: rgba(255, 244, 220, 0.5);
+}
+.stat-tilt {
+  display: none;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 14px;
+  color: var(--space-1);
+  background: var(--tilt);
+}
+.stat-tilt.weapon,
+.tilt-mark.weapon,
+.st-tilt.weapon {
+  --tilt: var(--weapon);
+}
+.stat-tilt.relic,
+.tilt-mark.relic,
+.st-tilt.relic {
+  --tilt: var(--relic);
+}
+.stat-tilt.toy,
+.tilt-mark.toy,
+.st-tilt.toy {
+  --tilt: var(--toy);
+}
+.stat.tilted .stat-tilt {
+  display: inline-block;
+  animation: tilt-in 0.5s cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+.stat.tilted .tilt-mark {
+  background: var(--tilt);
+}
+.stat.tilted .st-tilt {
+  color: var(--tilt);
+  font-weight: 700;
+}
+/* 危机时那一格要让给倒计时 */
+.stat.crisis .stat-tilt {
+  display: none;
+}
+@keyframes tilt-in {
+  from {
+    transform: scale(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat.tilted .stat-tilt {
+    animation: none;
+  }
+}
+
 .stat-marker {
   position: absolute;
   top: 50%;
@@ -4735,6 +4799,29 @@ body,
 }
 .groundcam[hidden] {
   display: none;
+}
+/* 中等宽度：左图收窄、文字放宽，卡片矮下来，别把整颗星球挡住（860 以下是上图下文，另有一套） */
+@media (min-width: 861px) and (max-width: 1140px) {
+  .quote-pop {
+    gap: 11px;
+  }
+  .quote-pop .groundcam {
+    width: 29%;
+  }
+  .quote-body {
+    padding: 3px 8px 5px 0;
+  }
+  .quote-head {
+    padding-right: 24px; /* 只有第一行要给关闭按钮让位 */
+  }
+  .quote-body p {
+    margin-top: 5px;
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .quote-foot {
+    margin-top: 6px;
+  }
 }
 .groundcam-view {
   position: absolute;

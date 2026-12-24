@@ -147,7 +147,9 @@ test('文字：代码里用到的键都存在（包括按编号拼出来的）',
   for (const s of STAT_IDS) for (const kind of ['what', 'drift']) need.add(`stat.${kind}.${s}`);
   for (const e of FINAL_ENDINGS) need.add(`review.vrell.${e.id}`);
   for (const e of FAIL_ENDINGS) need.add(`phone.after.${e.id}`);
-  need.add('phone.after.done');
+  for (const k of ['done', 'same']) need.add(`phone.after.${k}`);
+  need.add('phone.heed');
+  need.add('phone.help');
   for (const s2 of SAMPLE_IDS) need.add(`review.rescue.${s2}`);
   for (const w of ['ahead', 'looks', 'aggression', 'faith', 'contentment', 'harvest', 'eclipse', 'village', 'unsure', 'ready', 'old', 'luck', 'chance']) need.add(`why.${w}`);
   for (const w of ['farther', 'earlier', 'longer', 'shorter', 'same']) need.add(`review.versus.${w}`);

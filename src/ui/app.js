@@ -299,7 +299,7 @@ export function mountUI(root, { seed, debug }) {
     const nth = e.kind === 'warn' || e.kind === 'crisis' ? (phone.told[e.kind + e.key] = (phone.told[e.kind + e.key] ?? -1) + 1) : 0;
     const help = e.kind === 'crisis' && ui.firstGame && !phone.told.help;
     if (help) phone.told.help = true;
-    const parts = partsOf(e, { nth, help, again: !ui.firstGame, seed: state.seed, after: ui.last?.seed === state.seed ? null : ui.last?.ending });
+    const parts = partsOf(e, { nth, help, again: !ui.firstGame, seed: state.seed, after: ui.last?.seed === state.seed ? 'same' : ui.last?.ending });
     const heed = phone.told.heed ? [] : heedParts(e, ui.heed);
     if (heed.length) phone.told.heed = true; // 一局只提一次
     return [...parts, ...heed, ...(note ? [{ gen: e.gen, cls: 'vrell', ...note, wait: 2.6, ping: true }] : [])];

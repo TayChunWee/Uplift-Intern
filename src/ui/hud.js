@@ -9,6 +9,7 @@ import { crisisLeft, computeDrift } from '../resolve.js';
 import { FAIL_ENDINGS } from '../../data/endings.js';
 import { MIRACLES } from '../../data/miracles.js';
 import { SAMPLES } from '../../data/samples.js';
+import { INTERPS, STAT_WEIGHT_MODS } from '../../data/interpretations.js';
 import { t, tx, listSep } from '../i18n.js';
 import { recentPushes } from '../incident.js';
 import { esc, fmtDelta, deltaClass } from './dom.js';
@@ -86,6 +87,9 @@ export function refreshTopbar(el, s, ui) {
   }
 }
 
+/** 这条数值高到多少以后，礼物会更容易被当成哪一种（规则见 interpret.js）。这条线比黄区早，不画出来玩家看不见 */
+const TILT = Object.fromEntries(STAT_WEIGHT_MODS.map((m) => [m.stat, m]));
+
 /** 哪些事能把这条数值往一个方向推，从最有力的排起。都是效果确定的事：神迹和在村边采集 */
 function helpers(stat, sign) {
   return [
@@ -109,6 +113,7 @@ export function renderStats(el, s) {
           <b>${esc(tx(def.name))}</b>
           <p>${esc(t(`stat.what.${def.id}`))}</p>
           <p>${esc(t(`stat.drift.${def.id}`, { era: ERAS[def.drift?.minEra ?? 0].name }))} <span class="st-now"></span></p>
+          ${TILT[def.id] ? `<p class="st-tilt ${TILT[def.id].interp}">${esc(t('stat.tilt', { n: TILT[def.id].min - 1, as: INTERPS[TILT[def.id].interp].name }))}</p>` : ''}
           <ul class="st-recent"></ul>
           <p class="st-help"></p>
           <p class="st-ends">${esc(t('stat.ends', { low: endName(def.id, 'low'), high: endName(def.id, 'high') }))}</p>
@@ -117,13 +122,14 @@ export function renderStats(el, s) {
   const bars = STATS.map(
     (def) => `
       <div class="stat" data-stat="${def.id}" tabindex="0" role="meter" aria-label="${esc(tx(def.name))}" aria-valuemin="0" aria-valuemax="100">
-        <div class="stat-head"><span class="stat-name">${esc(tx(def.name))}</span><span class="stat-alarm"></span><span class="stat-val"></span></div>
+        <div class="stat-head"><span class="stat-name">${esc(tx(def.name))}${TILT[def.id] ? `<i class="stat-tilt ${TILT[def.id].interp}" aria-hidden="true">↑</i>` : ''}</span><span class="stat-alarm"></span><span class="stat-val"></span></div>
         <div class="stat-track">
           <span class="zone crisis" style="left:0;width:${ZONES.crisisLow}%"></span>
           <span class="zone warn" style="left:${ZONES.crisisLow}%;width:${ZONES.safeMin - ZONES.crisisLow}%"></span>
           <span class="zone safe" style="left:${ZONES.safeMin}%;width:${ZONES.safeMax - ZONES.safeMin}%"></span>
           <span class="zone warn" style="left:${ZONES.safeMax}%;width:${ZONES.crisisHigh - ZONES.safeMax}%"></span>
           <span class="zone crisis" style="left:${ZONES.crisisHigh}%;width:${100 - ZONES.crisisHigh}%"></span>
+          ${TILT[def.id] ? `<span class="tilt-mark ${TILT[def.id].interp}" style="left:${TILT[def.id].min - 1}%"></span>` : ''}
           <span class="stat-ghost"></span>
           <span class="stat-trend"><i></i><i></i></span>
           <span class="stat-marker"></span>
@@ -220,6 +226,11 @@ export function refreshStats(el, s, preview = null) {
       r.trend._k = trendKey;
       r.trend.className = `stat-trend${dir > 0 ? ' up' : dir < 0 ? ' down' : ''}${fast ? ' fast' : ''}${outward ? ' out' : ''}`;
       setText(r.now, t(dir > 0 ? 'stat.now.up' : dir < 0 ? 'stat.now.down' : 'stat.now.steady'));
+    }
+    const tilted = !!TILT[def.id] && v >= TILT[def.id].min;
+    if (r.node._tilted !== tilted) {
+      r.node._tilted = tilted;
+      r.node.classList.toggle('tilted', tilted);
     }
     const side = v >= 50 ? 'down' : 'up';
     if (r.help && r.help._k !== side) {
