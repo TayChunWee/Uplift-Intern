@@ -47,5 +47,18 @@ export function focusKey() {
   return own.length ? `#${box.id} ${own.map((k) => `[data-${k}="${CSS.escape(el.dataset[k])}"]`).join('')}` : '';
 }
 
+/**
+ * 日志和线索板里的按钮会越来越多，Tab 在日志只停一次、在每个村名停一次；走进去之后用方向键一个一个挪（礼物也只能这样到）。
+ * 焦点不在这两块里返回 false，方向键照旧转星球
+ */
+export function rove(code) {
+  const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[code];
+  const box = step && document.activeElement?.closest?.('#chronicle, #dossier');
+  if (!box) return false;
+  const all = [...box.querySelectorAll('button')].filter((b) => b.offsetParent);
+  all[all.indexOf(document.activeElement) + step]?.focus();
+  return true;
+}
+
 /** 焦点放回记下的那个按钮。按钮已经没了就算了 */
 export const refocus = (key) => key && document.querySelector(key)?.focus({ preventScroll: true });

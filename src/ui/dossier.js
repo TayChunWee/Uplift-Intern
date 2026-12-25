@@ -27,7 +27,7 @@ export function giftChip(a, index, still = false) {
   const cls = `vgift ${a.interp}${a.rediscovered ? ' late' : ''}`;
   const pic = icon('item', a.itemId);
   if (still) return `<span class="${cls}" title="${tip}">${pic}</span>`;
-  return `<button class="${cls}" data-action="gift-watch" data-index="${index}" title="${tip}" aria-label="${tip}">${pic}</button>`;
+  return `<button class="${cls}" tabindex="-1" data-action="gift-watch" data-index="${index}" title="${tip}" aria-label="${tip}">${pic}</button>`;
 }
 
 /** 收起来时的一排小圆点：颜色是被认成了什么，空心的是建得晚、先算上的那几件 */

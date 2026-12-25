@@ -2,7 +2,7 @@
 // 实时玩法：每一帧把真实时间换成引擎的步数（stepGame），再照着 state.log 里新出现的条目更新日志和星球。
 import { icon } from './icons.js';
 import {
-  createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, canObserve, isVillageFounded, rollback,
+  createGame, dropItem, canDropItem, castMiracle, canCastMiracle, observeVillage, isVillageFounded, rollback,
   gather, canGather, unlockItem, canUnlock, isUnlocked, missingFor, suggestUnlock, cooldownLeft, zoneOf, envyOf, wasLeftOut, envyCost,
   foundedVillages, isVillageRevealed, generationOf,
 } from '../state.js';
@@ -20,12 +20,13 @@ import { ITEM_BY_ID } from '../../data/items.js';
 import { MIRACLES, MIRACLE_BY_ID } from '../../data/miracles.js';
 import { INTERPS, INTERP_IDS } from '../../data/interpretations.js';
 import { COMBO_BY_ID } from '../../data/combos.js';
+import { MAX_SCANS } from '../../data/villages.js';
 import { SAMPLE_BY_ID, GATHER, STARTING_ITEMS } from '../../data/samples.js';
 import { getLang, setLang, listSep, t, tx } from '../i18n.js';
 import { applyStaticI18n, statLabel, deltaText, deltaChips, sentences } from './dom.js';
 import { renderTopbar, refreshTopbar, renderStats, refreshStats, popStats } from './hud.js';
 import { renderFeed, appendFeed, followFeed } from './chronicle.js';
-import { renderCargo, refreshCargo, renderTip } from './cargo.js';
+import { renderCargo, refreshCargo, renderTip, waitText } from './cargo.js';
 import { renderDossier, villageTag } from './dossier.js';
 import { renderReview, renderSignal, renderDownfall } from './review.js';
 import { EXCUSES } from '../../data/excuses.js';
@@ -42,7 +43,7 @@ import { isPinch, wheelZoom } from './planet/scale.js';
 import { createAudio } from './audio.js';
 import { applyMotion, calm, calmBySystem, setMotion } from './motion.js';
 import { makePace, slowDown } from './pace.js';
-import { focusKey, isGoOn, makeGuard, refocus, wantedName } from './input.js';
+import { focusKey, isGoOn, makeGuard, refocus, rove, wantedName } from './input.js';
 import { applyUiScale, setUiSize, uiScale, uiSize, uiSizeMatters } from './uiscale.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
@@ -634,6 +635,7 @@ export function mountUI(root, { seed, debug }) {
   }
 
   function toast(text, secs = toastSecs(text)) {
+    if (!text) return;
     clearTimeout(toastTimer);
     els.toast.textContent = text;
     els.toast.classList.add('on');
@@ -1319,9 +1321,13 @@ export function mountUI(root, { seed, debug }) {
         toast(t('toast.observe', { village: v.name, text: villageNote(state, v, res.revealed ? 'reveal' : 'clue') }), 9); // 花了能量换来的，多留一会儿
         redrawDossier();
         planet.setLabels(state.villages.map((x, i) => (isVillageFounded(state, i) ? { text: tx(x.name), tag: villageTag(x) } : null)));
-      } else if (!canObserve(state, village)) {
-        toast(t('toast.observeNo'));
+      } else {
+        // 说清楚是哪一种：已经摸清了（顺便把知道的再说一遍，工具留在手里好点别的村），还是能量不够、要等几秒
+        const v = state.villages[village];
+        const known = v.scans >= MAX_SCANS;
+        toast(known ? t('toast.observeKnown', { village: v.name, text: villageNote(state, v, 'reveal') }) : waitText(state, 'observe', 'observe'));
         audio.play('refuse');
+        if (known) return refresh();
       }
     }
     ui.armed = null;
@@ -1339,7 +1345,7 @@ export function mountUI(root, { seed, debug }) {
       if (card && (crampedCard() || card.age > 2.5)) closeCard(); // 别让上一件礼物的卡片和神迹抢着说话，分不清数值是谁动的
       coachDone('stats');
     } else {
-      toast(whyNot('miracle', id));
+      toast(waitText(state, 'miracle', id));
       audio.play('refuse');
     }
     ui.armed = null;
@@ -1351,7 +1357,7 @@ export function mountUI(root, { seed, debug }) {
   function gatherAt(p, onClick = false) {
     if (state.phase !== 'play') return;
     if (!canGather(state)) {
-      toast(t('toast.gatherNoBeam'));
+      toast(waitText(state, 'gather'));
       audio.play('refuse');
       return;
     }
@@ -1384,13 +1390,6 @@ export function mountUI(root, { seed, debug }) {
       .map(([k, n]) => `${tx(SAMPLE_BY_ID[k].short)} ×${n}`)
       .join(listSep());
     return t('toast.unlockNo', { need });
-  }
-
-  /** 这个格子现在为什么用不了 */
-  function whyNot(kind, id) {
-    const left = cooldownLeft(state, `${kind}:${id}`);
-    if (left > 0) return t('toast.cooldown', { s: Math.ceil(left) });
-    return t('toast.noEnergy');
   }
 
   const actions = {
@@ -1504,7 +1503,7 @@ export function mountUI(root, { seed, debug }) {
         ui.armed = { kind: 'item', id };
         audio.play('tick');
       } else if (state.phase === 'play') {
-        toast(whyNot('item', id));
+        toast(waitText(state, 'item', id));
         audio.play('refuse');
       }
       refresh();
@@ -1657,9 +1656,11 @@ export function mountUI(root, { seed, debug }) {
     if (!ui.menu && !reviewOpen) planet.zoomBy(k);
   };
   window.addEventListener('wheel', (ev) => {
-    if (ev.defaultPrevented || !isPinch(ev)) return; // 指针在星球上时，画布自己已经处理了
+    if (ev.defaultPrevented) return; // 指针在星球上时，画布自己已经处理了
+    const pinch = isPinch(ev);
+    if (!pinch && !ev.target.closest?.('#stage')) return; // 普通的滚轮：卡片、按钮浮在星球上面，停在那儿也照样缩放；侧栏是滚自己的
     ev.preventDefault();
-    pinchBy(wheelZoom(ev.deltaY, true));
+    pinchBy(wheelZoom(ev.deltaY, pinch));
   }, { passive: false });
   // Safari 的捏合不走滚轮，另有一套事件：scale 是从手指放上去起一共张开了几倍。触摸屏上这套事件也会来，但那边画布已经按两根手指算过了
   let spread = 1;
@@ -1697,6 +1698,7 @@ export function mountUI(root, { seed, debug }) {
   // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速
   window.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (tabbing && rove(ev.code)) return ev.preventDefault();
     if (ev.repeat) {
       // 按住不放时浏览器会连着发重复的按键。这些也要拦，不然星球在转，投放仓和日志也跟着一路滚到底。
       // 按住的回车会被当成一下接一下的点击：按钮上按久一点，确认框刚弹出来就被点掉，格子一秒里收放十几次
@@ -1785,6 +1787,7 @@ export function mountUI(root, { seed, debug }) {
       // 头一下选正对着镜头的那个村（多半就是刚才投过的），接着按才换下一个
       const next = at < 0 ? vs.find((v) => v.id === planet.inFront()[0]) ?? vs[0] : vs[(at + (ev.shiftKey ? -1 : 1) + vs.length) % vs.length];
       kbdVillage = next.id;
+      hideTip(); // 开始选村了，说明卡别挡着星球
       planet.focus?.(next.id);
       toast(t('toast.kbdPick', { village: next.name }));
       return true;
@@ -1829,6 +1832,21 @@ export function mountUI(root, { seed, debug }) {
     hideTip();
   });
 
+  // 用 Tab 选到投放仓的格子：和鼠标停在上面一样出说明卡，神迹也照样在数值条上预告（以前只有鼠标看得到）
+  let tabbing = false; // 最近一次是按的 Tab 还是鼠标
+  window.addEventListener('keydown', (ev) => ev.code === 'Tab' && (tabbing = true), true);
+  window.addEventListener('pointerdown', () => (tabbing = false), true);
+  root.addEventListener('focusin', (ev) => {
+    const tile = ev.target.closest('.tile[data-kind]');
+    if (!tile || !tabbing || drag?.started) return;
+    tipTile = tile;
+    ui.detail = { kind: tile.dataset.kind, id: tile.dataset.id };
+    updateTip();
+  });
+  root.addEventListener('focusout', (ev) => {
+    if (tabbing && ev.target === tipTile) hideTip();
+  });
+
   // ───── 拖拽：把物品、神迹、"观察"或"采集"从投放仓拖到星球上，松手即生效 ─────
   const dragName = (d) =>
     d.kind === 'item'
@@ -1845,8 +1863,7 @@ export function mountUI(root, { seed, debug }) {
     refused.told = true;
     let text;
     if (kind === 'item' && !isUnlocked(state, id)) text = canUnlock(state, id) ? t('detail.unlockReady') : needText(id);
-    else if (kind === 'gather') text = t('toast.gatherNoBeam');
-    else text = whyNot(kind, id);
+    else text = waitText(state, kind, id);
     toast(text);
     audio.play('refuse');
     const poor = kind !== 'gather' && isUnlocked(state, id) !== false && cooldownLeft(state, `${kind}:${id}`) <= 0;
@@ -1997,9 +2014,25 @@ export function mountUI(root, { seed, debug }) {
     } else if (apply && d.far) {
       if (d.kind === 'item') refuseDrop(d.why);
       else toast(t(d.kind === 'gather' ? 'toast.gatherNone' : 'toast.tooFar'));
-    }
+    } else if (apply && d.turnTo >= 0 && !d.turned) dropOnName(d);
     planet.setHover(null);
     planet.setZones(ui.armed?.kind === 'item');
+  }
+
+  /**
+   * 没等星球转过去，直接在村名上松了手：以前什么都不发生，也不说为什么。意思很清楚，就是给那个村。
+   * 观察直接观察；物品和采集还得挑个地方，所以把那个村转过来，东西留在手里，再点一下地面
+   */
+  function dropOnName(d) {
+    const village = d.turnTo;
+    planet.focus(village);
+    ui.lastSeen = village;
+    if (d.kind === 'observe') return useOn({ kind: 'observe', id: 'observe' }, village, null, true);
+    kbdVillage = null;
+    ui.armed = { kind: d.kind, id: d.id };
+    if (d.kind === 'item') toast(t('toast.turned', { village: state.villages[village].name, name: ITEM_BY_ID[d.id].name }));
+    audio.play('tick');
+    refresh();
   }
 
   root.addEventListener('pointerdown', (ev) => {

@@ -130,6 +130,16 @@ function setTile(node, { off, armed = false, cd = 0, can = false, left = 0, poor
   node.querySelector('.cd')?.style.setProperty('--cd', cd.toFixed(2));
 }
 
+/** 现在用不了的话：是还在冷却还是能量不够，还要等几秒。两样都差时说等得更久的那个（以前只说冷却，等完了还是用不了）。能用返回空串 */
+export function waitText(s, kind, id) {
+  if (kind === 'gather') return s.beam < 1 ? t('toast.gatherNoBeam', { s: Math.ceil((1 - s.beam) * CONFIG.beamSeconds) }) : '';
+  const cost = kind === 'item' ? ITEM_BY_ID[id].cost : kind === 'miracle' ? MIRACLE_BY_ID[id].cost : OBSERVE_COST;
+  const cool = cooldownLeft(s, `${kind}:${id}`);
+  const charge = Math.max(0, cost - s.energy) * CONFIG.energySeconds;
+  const wait = Math.ceil(Math.max(cool, charge));
+  return wait > 0 ? t(charge > cool ? 'toast.noEnergy' : 'toast.cooldown', { s: wait }) : '';
+}
+
 /** 倒计时里，会动到那条数值的按钮都描边、挂一个小标：绿的往回拉，红的帮倒忙（bad）。例如"好斗 −8"。都是提示里本来就写着的数字，危急的时候不用一个个去翻 */
 function setAid(node, text, bad = false) {
   if ((node._aid ?? '') === text) return;
@@ -198,10 +208,11 @@ export function refreshCargo(el, s, ui) {
 export function renderTip(el, s, focus) {
   if (!el) return false;
   let html = '';
+  const waiting = focus && s.phase === 'play' ? waitText(s, focus.kind, focus.id) : '';
+  const wait = waiting && `<p class="tip-note">${esc(waiting)}</p>`;
   if (focus?.kind === 'item' && ITEM_BY_ID[focus.id]) {
     const item = ITEM_BY_ID[focus.id];
     const locked = !isUnlocked(s, item.id);
-    const cd = Math.ceil(cooldownLeft(s, `item:${item.id}`));
     const needs = locked
       ? `<p class="recipe">${esc(t('detail.recipe'))} ${Object.entries(recipeOf(item.id))
           .map(
@@ -222,27 +233,26 @@ export function renderTip(el, s, focus) {
       ${probBars(s, item)}
       ${item.tier - s.era >= REDISCOVERY.minGap ? `<p class="tip-note">${esc(t('detail.future'))}</p>` : ''}
       ${obsoleteMult(s, item) < 1 ? `<p class="tip-note warn">${esc(t('detail.obsolete', { pct: Math.round(obsoleteMult(s, item) * 100) }))}</p>` : ''}
-      ${!locked && cd > 0 ? `<p class="tip-note">${esc(t('toast.cooldown', { s: cd }))}</p>` : ''}`;
+      ${locked ? '' : wait}`;
   } else if (focus?.kind === 'miracle' && MIRACLE_BY_ID[focus.id]) {
     const m = MIRACLE_BY_ID[focus.id];
-    const cd = Math.ceil(cooldownLeft(s, `miracle:${m.id}`));
     html = `
       <div class="tip-head"><span class="tip-ico">${icon('miracle', m.id)}</span><b>${esc(tx(m.name))}</b>${costPips(m.cost)}</div>
       <p>${esc(tx(m.desc))}</p>
       <div>${deltaChips(m.effects)}</div>
       ${CONFIG.moods[m.id] ? `<p class="tip-note">${esc(t(`miracle.mood.${m.id}`, { s: CONFIG.moodSeconds }))}</p>` : ''}
-      ${cd > 0 ? `<p class="tip-note">${esc(t('toast.cooldown', { s: cd }))}</p>` : ''}`;
+      ${wait}`;
   } else if (focus?.kind === 'observe') {
     html = `
       <div class="tip-head"><span class="tip-ico">${icon('observe', 'observe')}</span><b>${esc(t('observe.name'))}</b>${costPips(OBSERVE_COST)}</div>
-      <p>${esc(t('observe.desc'))}</p>`;
+      <p>${esc(t('observe.desc'))}</p>${wait}`;
   } else if (focus?.kind === 'gather') {
     html = `
       <div class="tip-head"><span class="tip-ico">${icon('gather', 'gather')}</span><b>${esc(t('gather.name'))}</b></div>
       <p>${esc(t('gather.tip'))}</p>
       <div class="gather-table">${SAMPLES.map(
         (k) => `<div><span class="sample ${k.id}"><i></i>${esc(tx(k.short))}</span><b>${esc(deltaText(k.local))}</b></div>`
-      ).join('')}</div>`;
+      ).join('')}</div>${wait}`;
   }
   if (!html) return false;
   if (el._html !== html) {

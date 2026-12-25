@@ -90,7 +90,7 @@ function fill(node, v, gen, fresh) {
   node.className = `entry shown done ${v.cls}${v.row ? ' compact' : ''}${fresh ? ' fresh' : ''}${open ? ' open' : ''}`;
   const genTag = `<span class="entry-gen">${esc(t('feed.gen', { n: gen }))}</span>`;
   node.innerHTML = v.row
-    ? `<button class="entry-row" data-action="feed-toggle" aria-expanded="${open}" title="${esc(t('feed.expand'))}">
+    ? `<button class="entry-row" tabindex="-1" data-action="feed-toggle" aria-expanded="${open}" title="${esc(t('feed.expand'))}">
          <span class="entry-ico">${v.ico}</span><span class="entry-line">${v.row}</span>
        </button>
        <div class="entry-meta">${v.meta ?? ''}${genTag}</div>
@@ -144,11 +144,18 @@ function tuckGen(nodes) {
   list.forEach((n, i) => n.classList.toggle('tucked', saved[i]));
 }
 
+/** 用 Tab 走到日志只停在最新一条，再用上下键一条条往回看（input.js 的 rove）。以前每条都停，五分钟后要按五十多下 Tab 才到得了投放仓 */
+function tabStop(el) {
+  el.querySelector('.entry-row[tabindex="0"]')?.setAttribute('tabindex', '-1');
+  [...el.querySelectorAll('.entry-row')].at(-1)?.setAttribute('tabindex', '0');
+}
+
 /** 整个重画（开局、换语言、回退之后） */
 export function renderFeed(el, s) {
   el.textContent = '';
   for (const e of s.log) add(el, s, e, false);
   tuckGen([...el.children]);
+  tabStop(el);
   el.scrollTop = el.scrollHeight;
   el._follow = true;
 }
@@ -176,6 +183,7 @@ export function followFeed(el) {
 /** 追加一条。玩家没有往上翻的时候，自动滚到最新 */
 export function appendFeed(el, s, e) {
   add(el, s, e, true);
+  tabStop(el);
   tuckGen([...el.children].slice(-3)); // 别的村不高兴是补写在前一两条礼物下面的，一起重量
   if (el._follow) el.scrollTop = el.scrollHeight;
 }
