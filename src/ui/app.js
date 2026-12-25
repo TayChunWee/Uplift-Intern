@@ -178,7 +178,6 @@ export function mountUI(root, { seed, debug }) {
   let drag = null; // 正在进行的拖拽
   let suppressClick = false;
   let kbdVillage = null; // 键盘操作时现在指着哪个村
-  let steeredAt = -1e9; // 上一次用键盘转星球是什么时候
   let mutedTile = null; // 刚点过的神迹格子：鼠标不移开就不再弹提示挡着画面
   let tickErrors = 0;
   let toastTimer = null;
@@ -1104,6 +1103,7 @@ export function mountUI(root, { seed, debug }) {
     stopEnding();
     hideTip();
     endDrag(false);
+    steerStop(); // 正按着方向键的话先松开：镜头要转去看出事的那个村。想自己看，再按一下就行
     if (kind === 'fail') {
       excuse = EXCUSES[fails++ % EXCUSES.length];
       const line = excuse.en;
@@ -1216,11 +1216,9 @@ export function mountUI(root, { seed, debug }) {
     }
     stageTick(dt);
     if (ui.menu || reviewOpen) steerStop();
-    if (steering.size) steeredAt = now;
-    // 星球在鼠标底下转（刚跳到别的村，或者正用键盘转）：鼠标没动，指着的地方也变了，每帧重新看
-    const turning = now - steeredAt < 600;
-    if (drag?.started && (turning || performance.now() < drag.follow)) moveDrag(drag.x, drag.y);
-    else if (turning && ui.armed) armedHover(aim.x, aim.y);
+    // 鼠标没动，指着的地方也会变：滚轮缩放、松手后的惯性、转去别的村、新房子盖在了那儿。所以手里有东西时每帧重新看
+    if (drag?.started) moveDrag(drag.x, drag.y, false);
+    else if (ui.armed) armedHover(aim.x, aim.y);
     if (downfallAt && (planet.showDone() || now - downfallAt > 25000)) endDownfall();
     refresh();
     // 配乐：有数值进了危机倒计时就换危机的曲子（phone.alert 是 refresh 刚算出来的）
@@ -1350,9 +1348,6 @@ export function mountUI(root, { seed, debug }) {
       // 先停一会儿再预告下一下。那棵树一没，旁边正好有只狼的话，马上改写成"动物样本 +2"，看着就像点树点出了动物
       got = { x: aim.x, y: aim.y, until: performance.now() + GOT_TIME, text };
       armedHover(aim.x, aim.y);
-      setTimeout(() => {
-        if (ui.armed?.kind === 'gather') armedHover(aim.x, aim.y); // 鼠标一直没动：现在再看一眼底下是什么
-      }, GOT_TIME + 20);
     } else toast(text);
     flushLog();
     refresh();
@@ -1853,12 +1848,16 @@ export function mountUI(root, { seed, debug }) {
 
   /**
    * 拖着东西时鼠标占着，没法转星球。在村名上停一下（左栏的村落，或者星球边上远处的名牌），就转到那个村，接着往下投。
-   * 返回正停在哪个村名上；没有、或者已经转过去了就是 -1
+   * moved：是不是鼠标自己挪的。返回正停在哪个村名上；没有、或者已经转过去了就是 -1
    */
-  function turnTarget(under, over, x, y) {
+  function turnTarget(under, over, x, y, moved) {
     if (drag.kind === 'miracle') return -1; // 神迹对整个星球生效，不用找村子
     const row = under?.closest?.('.dossier li')?.querySelector('[data-village]');
-    const at = row ? Number(row.dataset.village) : over ? planet.farLabelAt(x, y) : -1;
+    const seen = row ? Number(row.dataset.village) : over ? planet.farLabelAt(x, y) : -1;
+    // 鼠标停着没动，是星球转着转着把别的村名送到了鼠标底下：不算想去那儿，不然会一个村接一个村自己转下去。挪开再回来才算
+    if (!moved && seen !== drag.turnTo) drag.passing = seen;
+    else if (seen !== drag.passing) drag.passing = -1;
+    const at = seen === drag.passing ? -1 : seen;
     if (at !== drag.turnTo) {
       clearTimeout(drag.turning);
       drag.turnTo = at;
@@ -1867,23 +1866,22 @@ export function mountUI(root, { seed, debug }) {
       if (at >= 0) d.turning = setTimeout(() => {
         if (drag !== d || !planet.focus(at)) return;
         d.turned = true;
-        d.follow = performance.now() + 1200; // 星球在鼠标底下转：转的这一会儿每帧重新看指着哪儿
         ui.lastSeen = at;
         audio.play('tick');
-        moveDrag(d.x, d.y);
       }, TURN_HOLD);
     }
     return drag.turned ? -1 : at;
   }
 
-  function moveDrag(x, y) {
+  /** 手里的东西现在悬在哪、能不能投。moved = false：鼠标没动，只是重新看一眼 */
+  function moveDrag(x, y, moved = true) {
     drag.x = x;
     drag.y = y;
     if (!drag.started) return;
     drag.ghost.style.transform = atMouse(x, y);
     const under = document.elementFromPoint(x, y);
     const over = under === els.canvas;
-    const heading = turnTarget(under, over, x, y);
+    const heading = turnTarget(under, over, x, y, moved);
     const hit = over && heading < 0 ? planet.pick(x, y) : null;
     let label = heading < 0 ? dragName(drag) : t('drop.turn', { village: state.villages[heading].name });
     if (drag.kind === 'miracle') {
@@ -1934,6 +1932,7 @@ export function mountUI(root, { seed, debug }) {
   /** upOn：松手时鼠标底下的元素。还在原来那个格子上，就当成一次普通点击 */
   function endDrag(apply, upOn = null) {
     if (!drag) return;
+    if (apply && drag.started) moveDrag(drag.x, drag.y, false); // 松手这一刻底下是什么，就按什么算
     clearTimeout(drag.timer);
     clearTimeout(drag.turning);
     const d = drag;
@@ -1972,12 +1971,20 @@ export function mountUI(root, { seed, debug }) {
       refused = { tile, kind, id, x: ev.clientX, y: ev.clientY }; // 只是点一下的话，由 click 那边回答
       return;
     }
-    drag = { kind, id, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, started: false, ghost: null, hit: null, far: false, turnTo: -1, follow: 0 };
+    drag = { kind, id, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, started: false, ghost: null, hit: null, far: false, turnTo: -1, passing: -1 };
     drag.timer = setTimeout(startDrag, 180); // 按住不动一小会儿也算开始拖
   });
   window.addEventListener('pointermove', (ev) => {
     root.classList.remove('settling');
     armedHover(ev.clientX, ev.clientY);
+    if (!(ev.buttons & 1)) refused = null;
+    // 拖着的时候按下了右键 = 反悔；左键其实早就松开了（松手那一下被浏览器的菜单或对话框吃掉）也一样：不投，放回去。
+    // 以前先松左键再松右键，东西照样投下去；丢了松手的话，东西一直粘在鼠标上，下一次点击就投出去了
+    if (drag && (ev.buttons & 2 || !(ev.buttons & 1))) {
+      chorded = !!(ev.buttons & 2);
+      if (letGo()) audio.play('tick');
+      return;
+    }
     if (refused && !refused.told && Math.hypot(ev.clientX - refused.x, ev.clientY - refused.y) > 6) refuseDrag();
     if (!drag) return;
     if (!drag.started && Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 6) startDrag();
@@ -1999,6 +2006,13 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('blur', () => {
     refused = null;
     endDrag(false);
+  });
+
+  // 用右键反悔的时候，鼠标不一定在星球上：在侧栏上也不要弹出浏览器的菜单
+  let chorded = false;
+  window.addEventListener('contextmenu', (ev) => {
+    if (chorded) ev.preventDefault();
+    chorded = false;
   });
 
   /** 放下手里的东西：正在拖的不投了，点选着的收起来。返回手里本来有没有东西 */

@@ -794,6 +794,10 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     zoomAnchor = null;
     focus = null;
     spinVel = [0, 0];
+    // 出事的那一刻玩家可能正拖着星球：这一把不再算数，不然两边抢镜头，看不到是哪个村
+    pointers.clear();
+    press = null;
+    canvas.classList.remove('dragging');
     if (show.omen) world.omen = show.omen;
     artDirty = true;
     if (show.cut.length) decoDirty = true;
@@ -1831,7 +1835,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     focus = null;
     zoomAnchor = null;
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, t: performance.now() });
-    press = { x: ev.clientX, y: ev.clientY, t: performance.now(), moved: false };
+    press = { x: ev.clientX, y: ev.clientY, moved: false };
     canvas.setPointerCapture(ev.pointerId);
     canvas.classList.add('dragging');
     spinVel = [0, 0];
@@ -1845,6 +1849,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   canvas.addEventListener('pointermove', (ev) => {
     const p = pointers.get(ev.pointerId);
     if (!p) return;
+    if (ev.buttons & 2) press = null; // 又按下了右键：这一下是反悔，不算点星球
+    if (!(ev.buttons & 1)) return endPointer(ev); // 左键早就松开了，只是没收到通知：别让星球粘在鼠标上
     const dx = ev.clientX - p.x;
     const dy = ev.clientY - p.y;
     const from = rayHit(p.x, p.y);
@@ -1893,8 +1899,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     pinch = 0;
   };
   canvas.addEventListener('pointerup', (ev) => {
-    // 没拖动就松手 = 点了一下星球
-    if (press && !press.moved && performance.now() - press.t < 500) {
+    // 没拖动就松手 = 点了一下星球。按多久都算：以前按过半秒就没反应，也不说为什么
+    if (press && !press.moved) {
       // 点在村名牌上 = 沿最短的路把那个村转到面前（作者 2026-12-15 要求），已经在面前就推近；手里拿着工具或物品时照旧算点在星球上
       const li = labelAt(ev.clientX, ev.clientY);
       if (li >= 0 && labelActive(li)) {
