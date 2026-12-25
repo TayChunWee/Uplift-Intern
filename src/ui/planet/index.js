@@ -156,6 +156,8 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   let regrowClock = 0;
   let yearShown = '';
   let focus = null; // 投放时镜头要对准的方向（世界坐标）
+  let steerBy = [0, 0, 0]; // 键盘按着哪边：[往右看, 往上看, 拉近]，各是 -1、0、1
+  let steerVel = [0, 0, 0]; // 实际转得多快：跟着 steerBy 变，起步和停下带一点缓冲
   let zoomAnchor = null; // 滚轮缩放时鼠标指着的那一点 { p, x, y }：缩放过程中让它一直留在鼠标底下
   let falling = [];
   let puffs = [];
@@ -373,6 +375,30 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     releaseShow();
     zoom = clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX);
     idleFor = 0;
+  }
+
+  /** 键盘按着方向键（往哪边看）、加减号（拉近拉远）。v = [往右, 往上, 拉近]，松开就传 0 */
+  function steer(v) {
+    if (v.some(Boolean)) {
+      releaseShow();
+      focus = null;
+      zoomAnchor = null;
+      spinVel = [0, 0];
+    }
+    steerBy = v;
+  }
+
+  const STEER_PX = 560; // 按住方向键时，画面正中的地面每秒走多少像素。按屏幕算，拉近了也一样顺手
+  function stepSteer(dt) {
+    const k = 1 - Math.exp(-dt * 10);
+    steerVel = steerVel.map((v, i) => v + (steerBy[i] - v) * k);
+    const [x, y, near] = steerVel;
+    if (Math.abs(x) + Math.abs(y) + Math.abs(near) < 0.01) return;
+    idleFor = 0;
+    const turn = STEER_PX * radPerPx() * dt;
+    // 往右看 = 星球往左转。镜头斜着看地面时，竖着要多转一些，看起来才和横着一样快
+    Q = qMul(qAxisAngle([1, 0, 0], (y * turn) / Math.cos(cam.tilt)), qMul(qAxisAngle([0, 1, 0], -x * turn), Q));
+    if (near) zoom = clamp(zoom * Math.exp(near * 1.7 * dt), ZOOM_MIN, ZOOM_MAX);
   }
 
   // ───── 选落点：屏幕坐标 ↔ 星球表面 ─────
@@ -1608,6 +1634,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
 
     ship.alt += (shipAlt() - ship.alt) * (1 - Math.exp(-dt * 1.8));
 
+    stepSteer(dt);
     // 世界朝向：镜头对准落点 / 松手后的惯性 / 闲置时慢慢自转
     if (focus) {
       const cur = mat3Apply(qToMat3(Q, m3), focus);
@@ -1934,7 +1961,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
 
   requestAnimationFrame(frame);
   return {
-    setGame, sync, setSpeed, setAttract, setCovered: (on) => (covered = on), arrive, eraUp, zoomBy, focusOn, farLabelAt, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
+    setGame, sync, setSpeed, setAttract, setCovered: (on) => (covered = on), arrive, eraUp, zoomBy, steer, focusOn, farLabelAt, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
     castMiracle, scan, envy, ourTurn, relief, festival, inFront, feasting: () => (fest ? { village: fest.v.index, kind: fest.kind, itemId: fest.itemId } : null), probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
     /** 提前失败的演出：要演多久（秒），别的情况是 0；演完了没有（按画面自己的时间算，机器慢时也演得完） */
     showTime: () => show?.def?.time ?? 0,

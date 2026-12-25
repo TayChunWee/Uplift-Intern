@@ -78,6 +78,8 @@ Ranked from 5 ratings. Sources: the [results page](https://itch.io/jam/honest-ai
 | Drag an item from the cargo bay, release over the planet | Drop it |
 | Drag the planet | Spin it in any direction |
 | Mouse wheel | Zoom in on wherever the mouse is pointing |
+| Arrow keys or `W` `A` `S` `D` | Turn the planet, also while you are holding something |
+| `+` / `-` | Zoom in / out |
 | `Space` | Pause or resume |
 | `1` / `2` | Normal speed / double speed |
 | Hover over anything in the cargo bay | Details |

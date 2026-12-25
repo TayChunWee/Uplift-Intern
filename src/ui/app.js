@@ -177,6 +177,7 @@ export function mountUI(root, { seed, debug }) {
   let drag = null; // 正在进行的拖拽
   let suppressClick = false;
   let kbdVillage = null; // 键盘操作时现在指着哪个村
+  let steeredAt = -1e9; // 上一次用键盘转星球是什么时候
   let mutedTile = null; // 刚点过的神迹格子：鼠标不移开就不再弹提示挡着画面
   let tickErrors = 0;
   let toastTimer = null;
@@ -1195,7 +1196,12 @@ export function mountUI(root, { seed, debug }) {
       advance(n);
     }
     stageTick(dt);
-    if (drag?.started && performance.now() < drag.follow) moveDrag(drag.x, drag.y);
+    if (ui.menu || reviewOpen) steerStop();
+    if (steering.size) steeredAt = now;
+    // 星球在鼠标底下转（刚跳到别的村，或者正用键盘转）：鼠标没动，指着的地方也变了，每帧重新看
+    const turning = now - steeredAt < 600;
+    if (drag?.started && (turning || performance.now() < drag.follow)) moveDrag(drag.x, drag.y);
+    else if (turning && ui.armed) armedHover(aim.x, aim.y);
     if (downfallAt && (planet.showDone() || now - downfallAt > 25000)) endDownfall();
     refresh();
     // 配乐：有数值进了危机倒计时就换危机的曲子（phone.alert 是 refresh 刚算出来的）
@@ -1611,6 +1617,26 @@ export function mountUI(root, { seed, debug }) {
     spread = ev.scale || spread;
   });
 
+  // 方向键或 WASD：想看哪边就按着哪边，星球转过去；加减号：拉近拉远。
+  // 鼠标拖着东西时腾不出手转星球，这时最用得上：左手转，右手接着往下投
+  const STEER = {
+    ArrowRight: [1, 0, 0], KeyD: [1, 0, 0], ArrowLeft: [-1, 0, 0], KeyA: [-1, 0, 0],
+    ArrowUp: [0, 1, 0], KeyW: [0, 1, 0], ArrowDown: [0, -1, 0], KeyS: [0, -1, 0],
+    Equal: [0, 0, 1], NumpadAdd: [0, 0, 1], Minus: [0, 0, -1], NumpadSubtract: [0, 0, -1],
+  };
+  const steering = new Set(); // 正按着的键
+  const steer = () => planet.steer([0, 1, 2].map((k) => Math.sign([...steering].reduce((n, code) => n + STEER[code][k], 0))));
+  function steerStop() {
+    if (!steering.size) return;
+    steering.clear();
+    steer();
+  }
+  window.addEventListener('keyup', (ev) => {
+    if (ev.key === 'Meta') steerStop(); // 苹果电脑上按着 Command 时，别的键松开没有通知
+    else if (steering.delete(ev.code)) steer();
+  });
+  window.addEventListener('blur', steerStop);
+
   // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速
   window.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
@@ -1653,6 +1679,12 @@ export function mountUI(root, { seed, debug }) {
     }
     if (ui.menu) return;
     if (ev.target.closest?.('input, select, textarea')) return;
+    if (STEER[ev.code] && !reviewOpen) {
+      ev.preventDefault(); // 方向键不要顺便去滚日志和投放仓
+      steering.add(ev.code);
+      steer();
+      return;
+    }
     if (ui.armed && state.phase === 'play' && keyboardUse(ev)) return;
     // M：打开或收起手机
     if (ev.code === 'KeyM') {
