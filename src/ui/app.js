@@ -607,6 +607,14 @@ export function mountUI(root, { seed, debug }) {
     if (els.hint.textContent !== text) els.hint.textContent = text;
     els.hint.classList.toggle('armed', !!a || carrying);
     els.hint.classList.toggle('idle', !!idle);
+    els.quote.classList.toggle('through', !!card && overCard(drag?.started ? drag : a && aim));
+  }
+
+  /** 手里拿着东西、鼠标挪到了卡片那一块：卡片变淡，看得见底下的地面，挪开又变回来 */
+  function overCard(at) {
+    if (!at) return false;
+    const box = els.quote.getBoundingClientRect();
+    return at.x > box.left - 12 && at.x < box.right + 12 && at.y > box.top - 12 && at.y < box.bottom + 12;
   }
 
   function toast(text, ms = 9000) {

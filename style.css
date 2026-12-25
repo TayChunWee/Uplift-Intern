@@ -2307,6 +2307,10 @@ body.dragging-item * {
   transform: translate(-50%, 0);
   transition: opacity 0.2s, transform 0.32s cubic-bezier(0.2, 1.5, 0.45, 1), visibility 0s;
 }
+/* 手里拿着东西、正指着卡片底下的地面：让开，看清要投在哪 */
+.quote-pop.on.through {
+  opacity: 0.16;
+}
 .quote-pop.combo {
   box-shadow: 0 0 0 4px var(--sun), 0 10px 0 rgba(0, 0, 0, 0.18);
 }
