@@ -78,6 +78,7 @@ Ranked from 5 ratings. Sources: the [results page](https://itch.io/jam/honest-ai
 | Drag an item from the cargo bay, release over the planet | Drop it |
 | Drag the planet | Spin it in any direction |
 | Mouse wheel | Zoom in on wherever the mouse is pointing |
+| Click a village name | Turn the planet to it |
 | Arrow keys or `W` `A` `S` `D` | Turn the planet, also while you are holding something |
 | `+` / `-` | Zoom in / out |
 | Right click or `Esc` | Put down what you are holding |
@@ -86,7 +87,7 @@ Ranked from 5 ratings. Sources: the [results page](https://itch.io/jam/honest-ai
 | Hover over anything in the cargo bay | Details |
 | Tab to the cargo bay, arrow keys to a gift or a tool, Enter to pick it up. Then Tab to choose where (a village, or for Collect a plant, an animal or a rock) and Enter | Play a whole run without the mouse |
 
-Desktop browsers with a mouse. English, 简体中文 and 日本語; language and volume are under Settings.
+Desktop browsers, with a mouse or just a keyboard. English, 简体中文 and 日本語; language and volume are under Settings.
 
 ## Run it locally
 

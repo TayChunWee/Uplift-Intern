@@ -196,11 +196,11 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
 >
-> **2026-12-25 夜：封面、横幅、嵌入背景也换成新画面了**（作者说“也重做”）。文字和构图没变，换的是底下的真实画面；公开页面上的图和本地文件逐字节一致，其余主题设置没动。**itch 页面上现在没有旧画面了**，只有页面说明的操作一栏还没提键盘和右键，等作者决定。重做办法：`cover_anim.py` 的 `cover` 和 `banner`（底图是 `src/base-cover.png`、`src/base-banner.png`），再跑 `stills.py` 把 `src/` 下三个网页截下来。操作经验：横幅和嵌入背景在游戏页面的 Edit theme 里，要先点 Remove image 才出现 Upload，点 Save 之前公开页面不受影响。
+> **2026-12-25 夜：封面、横幅、嵌入背景也换成新画面了**（作者说“也重做”）。文字和构图没变，换的是底下的真实画面；公开页面上的图和本地文件逐字节一致，其余主题设置没动。**itch 页面上现在没有旧画面了。** 页面说明的操作一栏随后也补上了键盘、右键和点村名（英中日各四条，“需要鼠标”改成鼠标或键盘都行；文字先给作者看过，作者说“放上去”）。**itch 上现在不欠东西。**重做办法：`cover_anim.py` 的 `cover` 和 `banner`（底图是 `src/base-cover.png`、`src/base-banner.png`），再跑 `stills.py` 把 `src/` 下三个网页截下来。操作经验：横幅和嵌入背景在游戏页面的 Edit theme 里，要先点 Remove image 才出现 Upload，点 Save 之前公开页面不受影响。
 >
 > **2026-12-25 晚：截图和动图换成新画面了。** AI 在作者的 Chrome 里换了四张截图（城镇、误解、简报、评估表；开场故事那张没变）和正文动图；公开页面上的图和本地文件逐字节一致，正文文字没有变。封面、横幅、嵌入背景随后也换了（见上一条）。重拍命令：`SEED=MOON-23 WANT=relic ITEMS=compass python screens.py 输出目录 play`；动图先 `record.py compass` 再用 ffmpeg 去噪、降到每秒 10 帧、160 色（直接用 `encode.py` 会有 3.9 MB，超过上限）。`screens.py` 的 `halted` 这次没有跑过。
 >
-> **2026-12-25 19:20：新包作者已传到 itch**（upload id 21906704，AI 核对：116 个文件里 115 个逐字节一致，`index.html` 只多了 itch 自己插的一行脚本）。离开页面的提醒在 itch 真实页面上试过，会弹。devlog 已发（`devlog-rounds-3-7.md`）。**上传包现在不欠东西**；截图和动图当晚已换（见上一条），页面说明的操作一栏没有提键盘和右键，等作者决定。操作经验：传配图时网页会打开系统的选文件窗口，先在页面里拦住 file 输入框的 `click`，再把它挪进表单里交文件。
+> **2026-12-25 19:20：新包作者已传到 itch**（upload id 21906704，AI 核对：116 个文件里 115 个逐字节一致，`index.html` 只多了 itch 自己插的一行脚本）。离开页面的提醒在 itch 真实页面上试过，会弹。devlog 已发（`devlog-rounds-3-7.md`）。**上传包现在不欠东西**；截图和动图当晚已换（见上一条），页面说明的操作一栏当晚也已补上。操作经验：传配图时网页会打开系统的选文件窗口，先在页面里拦住 file 输入框的 `click`，再把它挪进表单里交文件。
 >
 > **2026-12-25 晚：itch 上现在欠一次上传。**（已传，见上一条。） 作者说“更新并打包”后，网页版已更新到第七轮和复核更正之后的版本（`1798193449-4c22`，对应提交 `09d73ce` 的游戏文件，116 个文件逐个核对一致），`uplift-intern-web.zip` 已重新生成（116 个文件，约 19 MB，和提交逐字节一致）。下面几条里“只在本地”“没有重新生成”的说法到此为止。**作者要做的**：在 itch 的 Edit game 页传上新的 `uplift-intern-web.zip`，勾上 "This file will be played in the browser"，保存；旧文件先别删，新版在页面上能玩了再删。传完告诉 AI 核对。
 >
