@@ -118,3 +118,33 @@ def to_era(c, era):
     time.sleep(2.5)
     print('era', st(c)['era'], st(c)['phase'])
     c.ev("window.planet.setSpeed(1); 1")
+
+# Takes the clock away from the page: performance.now, requestAnimationFrame, setTimeout and every CSS animation and
+# transition only move when step() says so. A frame can then take as long as it likes to capture and the motion is still
+# even; a real-time screencast on a busy computer gives uneven steps, which look like shaking in a GIF.
+CLOCK = """(() => { const w = window; if (w.__clock) return;
+  const k = w.__clock = { t: performance.now(), raf: new Map(), timers: new Map(), id: 1e9, seen: new WeakMap() };
+  performance.now = () => k.t;
+  w.requestAnimationFrame = (f) => (k.raf.set(++k.id, f), k.id);
+  const cancelRaf = w.cancelAnimationFrame.bind(w), clear = w.clearTimeout.bind(w);
+  w.cancelAnimationFrame = (i) => k.raf.delete(i) || cancelRaf(i);
+  w.setTimeout = (f, ms = 0, ...a) => (k.timers.set(++k.id, { at: k.t + ms, f: () => f(...a) }), k.id);
+  w.clearTimeout = (i) => k.timers.delete(i) || clear(i);
+  k.anims = (ms) => { for (const a of document.getAnimations()) {
+    if (!k.seen.has(a)) { a.pause(); k.seen.set(a, a.currentTime || 0); a.currentTime = k.seen.get(a); if (ms) continue; }
+    const at = k.seen.get(a) + ms, end = a.effect.getComputedTiming().endTime; k.seen.set(a, at);
+    if (at >= end) a.finish(); else a.currentTime = at; } };
+  k.step = (ms) => { k.t += ms;
+    for (const [i, e] of [...k.timers].sort((a, b) => a[1].at - b[1].at)) if (e.at <= k.t && k.timers.delete(i)) e.f();
+    const run = [...k.raf.values()]; k.raf.clear(); for (const f of run) f(k.t);
+    k.anims(ms); return run.length; };
+  k.anims(0);
+})()"""
+
+def hold_clock(c):
+    c.ev(CLOCK)
+    time.sleep(0.3)  # the callbacks already handed to the browser run once more and queue up with us
+    assert step(c, 0.02) >= 2, 'the game and the planet should both be waiting for us'
+
+def step(c, sec):
+    return c.ev('window.__clock.step(%f)' % (sec * 1000))

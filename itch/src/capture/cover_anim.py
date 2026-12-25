@@ -36,11 +36,17 @@ c.ev("(() => { const d = window.planet.debug(); window.planet.focusOn(d.world.vi
 set_zoom(c, float(os.environ.get('ZOOM') or 0.92))
 time.sleep(3.0)
 freeze(c)
+# focusOn never lets go by itself: left on, it pulls the planet back towards the village after every step, so the turn
+# speeds up, slows down and wobbles. A touch of the steering keys releases it.
+c.ev("window.planet.steer([1e-6, 0, 0]); window.planet.steer([0, 0, 0]); 1")
 c.ev("window.__q0 = Array.from(window.planet.debug().Q); 1")
 TURN = """(() => { const d = window.planet.debug(), a = %f, s = Math.sin(a / 2), w = Math.cos(a / 2), [x, y, z, q] = window.__q0;
-  const r = [w * x + s * z, w * y + s * q, w * z - s * x, w * q - s * y]; for (let i = 0; i < 4; i++) d.Q[i] = r[i]; d.advance(0.08); return 1; })()"""
+  window.planet.zoomBy(1);  // counts as a touch, so the planet's own slow idle turn never starts half way through
+  const r = [w * x + s * z, w * y + s * q, w * z - s * x, w * q - s * y]; for (let i = 0; i < 4; i++) d.Q[i] = r[i]; d.advance(0.08);
+  const n = window.planet.debug().Q; return 2 * Math.acos(Math.min(1, Math.abs(r.reduce((t, v, i) => t + v * n[i], 0)))); })()"""
 def frame(k):
-    c.ev(TURN % (k * 2 * 3.141592653589793 / N))
+    off = c.ev(TURN % (k * 2 * 3.141592653589793 / N))
+    assert off < 0.006, 'something else is turning the planet: frame %d is off by %.4f rad' % (k, off)  # one step is 0.095 rad
     return c.grab((0, 0, W, H))
 
 if MODE == 'test':

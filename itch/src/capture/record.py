@@ -42,35 +42,31 @@ print('after cancel', tile(c, ITEM), 'tech', c.ev('window.ui.state().tech'), 'pe
 print('spots', [(round(x), round(y)) for x, y in spots])
 time.sleep(5.5)
 before = st(c)['energy']
-# Recorded in real time and then sampled every DT ms, so the motion keeps its true speed.
-DT = 80
-c.call('Page.enable')
-c.call('Page.startScreencast', format='jpeg', quality=95, maxWidth=1320, maxHeight=760, everyNthFrame=1)
-c.pump(0.7)
+# Stepped frame by frame on a clock of our own (see hold_clock), so every frame is exactly DT ms after the one before.
+DT, SUB = 80, 4
+hold_clock(c)
+n = 0
+def shoot(sec, path=None):
+    """Films `sec` seconds; path(0..1) says where the pointer is."""
+    global n
+    k = round(sec * 1000 / DT)
+    for i in range(k * SUB):
+        if path:
+            u = (i + 1) / (k * SUB)
+            c.mouse('mouseMoved', *path(u * u * (3 - 2 * u)), 'left', 1)
+        step(c, DT / SUB / 1000)
+        if i % SUB == SUB - 1:
+            open('gif/f%03d.png' % n, 'wb').write(base64.b64decode(c.grab(CLIP))); n += 1
+shoot(0.4)
 tx, ty = spots[0]
 c.mouse('mouseMoved', t[0], t[1]); c.mouse('mousePressed', t[0], t[1], 'left', 1, 1)
-N = 22
-for i in range(1, N + 1):
-    u = i / N; u = u * u * (3 - 2 * u)
-    c.mouse('mouseMoved', t[0] + (tx - t[0]) * u, t[1] + (ty - t[1]) * u, 'left', 1)
-    c.pump(0.04)
-c.pump(0.6)
-for sx, sy in spots:
-    c.mouse('mouseMoved', sx, sy, 'left', 1)
-    c.pump(0.08)
-    if not blocked(c):
-        tx, ty = sx, sy; break
-c.mouse('mouseReleased', tx, ty, 'left', 0, 1)
+shoot(0.96, lambda u: (t[0] + (tx - t[0]) * u, t[1] + (ty - t[1]) * u))
+shoot(0.32)
+for sx, sy in spots:  # the picture is stepped, so looking for a free spot costs no frames
+    c.mouse('mouseMoved', sx, sy, 'left', 1); step(c, 0.001)
+    if not blocked(c): break
+c.mouse('mouseReleased', sx, sy, 'left', 0, 1)
 c.mouse('mouseMoved', 660, 740)
-c.pump(float(os.environ.get('AFTER') or 7))
-c.call('Page.stopScreencast')
-cast = c.cast
-t0, t1 = cast[0][0], cast[-1][0]
-n, k = int((t1 - t0) * 1000 / DT), 0
-print('recorded', len(cast), 'frames in', round(t1 - t0, 1), 's;', n, 'kept; energy', before, '->', st(c)['energy'])
-for i in range(n):
-    while k + 1 < len(cast) and cast[k + 1][0] <= t0 + i * DT / 1000: k += 1
-    open('gif/full%03d.jpg' % i, 'wb').write(base64.b64decode(cast[k][1]))
-import subprocess
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-start_number', '0', '-i', 'gif/full%03d.jpg', '-vf', 'crop=%d:%d:%d:%d' % (CLIP[2], CLIP[3], CLIP[0], CLIP[1]), '-start_number', '0', 'gif/f%03d.png'], check=True)
+shoot(float(os.environ.get('AFTER') or 4.4))
+print('kept', n, 'frames; energy', before, '->', st(c)['energy'])
 json.dump({'dt': DT, 'n': n}, open('gif/times.json', 'w'))

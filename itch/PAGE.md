@@ -10,14 +10,14 @@
 |---|---|
 | `uplift-intern-web.zip` | 上传的游戏本体。用 `python tools/make_itch_zip.py` 生成（不进 Git，改了游戏要重新生成） |
 | `cover.png`（630×500） | Cover image，列表和 jam 作品墙上显示的封面 |
-| `cover-anim.gif`（472×375，66 帧，2.8 MB） | 动图封面，itch 上用的就是它（2026-12-25 按新星球重录，正好转一圈，首尾相接）。`cover-anim-630.gif` 是 630×500、33 帧的另一版 |
+| `cover-anim.gif`（472×375，66 帧，2.9 MB） | 动图封面，itch 上用的就是它（2026-12-26 重录，修掉了转速忽快忽慢；正好转一圈，首尾相接）。`cover-anim-630.gif` 是 630×500、33 帧的另一版 |
 | `banner.png`（1920×600） | Edit theme 里的 Banner，页面最上面代替标题文字。如果 itch 显示得太大，换 `banner-960.png` |
 | `background.png`（1920×1080） | Edit theme 里的 Background，星空底图，设成平铺 |
 | `embed-bg.png`（1280×720） | Edit theme 里的 Embed BG：点 Run game 之前游戏框里显示的画面（开局画面压暗） |
 | `screenshot-1-misread.png` … `screenshot-5-review.png`、`screenshot-7-story.png` | Screenshots（2026-12-25 晚除开场故事外全部按第七轮之后的画面重拍，脚本是 `src/capture/screens.py`；itch 上放五张，顺序是 3、7、1、4、5） |
 | `screenshot-6-halted.png`、`screenshot-8-title.png` | 备用：任务中止（F 级）、主页面（还是 2026-12-24 的旧画面，要用先重拍） |
 | `update.html` | **更新 itch 页面和参赛作品时照着做的那一页**：每一步做什么、贴什么，文字带"复制"按钮和中文对照。由 `python itch/src/build_update.py` 从 `description.html` 和 `SUBMISSION_LOGBOOK.md` 生成，同时生成 `preview.html` |
-| `drop.gif`（640×500，约 1.9 MB，2026-12-25 重录，带解读卡片；itch 正文图片上限 3 MB） | 动图：把指南针投到村子旁边，被当成圣物。放在正文最上面（怎么放见第 2 节） |
+| `drop.gif`（640×500，76 帧，约 1 MB，2026-12-26 逐格重录，带解读卡片；itch 正文图片上限 3 MB） | 动图：把指南针投到村子旁边，被当成圣物。放在正文最上面（怎么放见第 2 节） |
 | `description.html` | 页面正文。在 Description 编辑框里点 `<>`（HTML 模式）整段粘贴 |
 | `preview.html` | 本地预览：双击打开，看横幅、配色、正文、截图放在一起的样子。**它是仿的，不是 itch 本身** |
 | `src/` | 封面、横幅、背景的源文件（HTML），想改字或构图改这里再重新截图。`src/gif-encoder.html` 是 AI 写的动图编码器，`src/capture/` 是截图和录动图用的脚本（要先开本地服务器和一个不显示窗口的 Chrome，路径按自己的机器改） |
@@ -195,6 +195,8 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 ## 7. itch 上还欠的更新（最后一次性做，作者 2026-12-12 决定）
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
+>
+> **2026-12-26：封面动图和正文动图重录并换上了**（作者说“新的动图在颤抖”）。封面是录制脚本没有放开镜头对准，星球每转一格就被拉回去；正文动图是实时录屏取帧不匀。重录办法：`cover_anim.py 输出目录 cover`（脚本里会自己核对每帧的角度）；`SEED=MOON-23 WANT=relic record.py compass`，再用 ffmpeg 按每秒 12.5 帧、200 色压，最后一帧停 3.5 秒（`-final_delay 350`），不用再去噪。**换动图之后要逐帧量位移，不能只抽帧看。itch 上现在不欠东西。**
 >
 > **2026-12-25 夜：封面、横幅、嵌入背景也换成新画面了**（作者说“也重做”）。文字和构图没变，换的是底下的真实画面；公开页面上的图和本地文件逐字节一致，其余主题设置没动。**itch 页面上现在没有旧画面了。** 页面说明的操作一栏随后也补上了键盘、右键和点村名（英中日各四条，“需要鼠标”改成鼠标或键盘都行；文字先给作者看过，作者说“放上去”）。**itch 上现在不欠东西。**重做办法：`cover_anim.py` 的 `cover` 和 `banner`（底图是 `src/base-cover.png`、`src/base-banner.png`），再跑 `stills.py` 把 `src/` 下三个网页截下来。操作经验：横幅和嵌入背景在游戏页面的 Edit theme 里，要先点 Remove image 才出现 Upload，点 Save 之前公开页面不受影响。
 >
