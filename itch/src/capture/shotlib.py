@@ -99,3 +99,22 @@ def pick_reading(c, items, want=WANT, max_steps=8):
             print('  reading', r, 'era', st(c)['era'], 'energy', round(st(c)['energy'], 1))
             return r[0], r[1]
     raise SystemExit('no such reading for this seed')
+
+def only_planet(c, box):
+    """Hides the interface and centres the planet in `box` (left, top, width, height)."""
+    css(c, 'hideui', '#app > *:not(canvas), #app > *:not(canvas) * { visibility: hidden !important; opacity: 0 !important; }'
+        ' .stage { position: fixed !important; left: %dpx !important; top: %dpx !important; width: %dpx !important; height: %dpx !important; }' % tuple(box))
+
+def freeze(c):
+    """Stops the page's own animation loop: from here on only planet.debug().advance(seconds) moves and draws the planet."""
+    c.ev("window.requestAnimationFrame = () => 0; 1")
+    time.sleep(0.3)
+
+def to_era(c, era):
+    for _ in range(24):
+        s = st(c)
+        if s['era'] >= era or s['phase'] != 'play': break
+        autostep(c, 1)
+    time.sleep(2.5)
+    print('era', st(c)['era'], st(c)['phase'])
+    c.ev("window.planet.setSpeed(1); 1")

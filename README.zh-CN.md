@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="itch/banner-960.png" alt="Uplift Intern：从轨道上看到的一颗绿色小星球" width="960">
+  <img src="itch/banner-960.png" alt="Uplift Intern：绿色小星球上一座热闹的工业时代城镇" width="960">
 </p>
 
 <h1 align="center">银河援助局实习生 / Uplift Intern</h1>

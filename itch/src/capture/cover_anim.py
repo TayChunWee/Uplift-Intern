@@ -1,60 +1,59 @@
-# Records the animated cover: the real planet turning once (attract spin), composed into itch/src/cover.html.
-# Needs the local server on 8123 and a headless Chrome on 9333 (see cdp.py). Writes c000.png ... into <out dir>.
-# usage: python cover_anim.py <out dir> rec 7 1.54      then (in <out dir>):
+# The two pictures with a title on them: the animated cover (the real planet turning once) and the base picture of the banner.
+# Needs the local server and a headless Chrome (see cdp.py). Writes into <out dir>.
+# usage: python cover_anim.py <out dir> [test | cover | banner] [era]
+#   test    a few single frames, to check the framing
+#   cover   c000.png ... : one exact turn, composed into itch/src/cover.html; the last frames fade into the first ones
+#   banner  base-banner.png : a town at eye level; itch/src/banner.html puts the title over it
+# then, for the cover (in <out dir>; itch takes at most 3 MB):
 #   ffmpeg -framerate 12.5 -i c%03d.png -vf "scale=472:375:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" -loop 0 cover-anim.gif
-# The game opens paused under window.ui.start(), so new buildings never finish popping up: the script sets the planet's own
-# speed to 1 and advances it before recording (first try had no buildings at all).
-import sys, time, json, base64
+import os, sys, time, json, base64
 from shotlib import *
-OUT = sys.argv[1]; MODE = sys.argv[2]
-ERA = int(sys.argv[3]) if len(sys.argv) > 3 else 5
-c = start('PZSG-3RB4', 800, 800, 1)
-for i in range(24):
-    s = st(c)
-    if s['era'] >= ERA or s['phase'] != 'play': break
-    autostep(c, 1)
-print('state', st(c)['era'], st(c)['phase'])
-time.sleep(2.5)
-key(c, 'Space', ' ', 32)
-css(c, 'hideui', '#app > *:not(canvas), #app > *:not(canvas) * { visibility: hidden !important; opacity: 0 !important; }')
-ZOOM = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
-set_zoom(c, ZOOM)
-time.sleep(1.5)
-d = json.loads(c.ev("JSON.stringify((d => ({zoom: d.zoom, cam: d.cam, view: d.view, cv: [...document.querySelectorAll('canvas')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), ctr: d.project([0,0,0], 0)}))(window.planet.debug()))"))
-print(d)
-c.ev("window.planet.setSpeed(1); 1")
-time.sleep(2.0)
-print('verts', c.ev('JSON.stringify(window.planet.debug().verts)'))
-c.ev("window.planet.setAttract(true); 1")
-c.vt_pause()
-c.ev("window.planet.setSpeed(1); window.planet.debug().advance(4); 1")
-print('verts', c.ev('JSON.stringify(window.planet.debug().verts)'))
+OUT = sys.argv[1]; MODE = sys.argv[2] if len(sys.argv) > 2 else 'cover'
+ERA = int(sys.argv[3]) if len(sys.argv) > 3 else 7
+SEED = os.environ.get('SEED') or 'PZSG-3RB4'
+os.makedirs(OUT, exist_ok=True)
+
+def save(name, b64):
+    open(os.path.join(OUT, name), 'wb').write(base64.b64decode(b64))
+
+if MODE == 'banner':
+    c = start(SEED, 1920, 600, 1)
+    to_era(c, ERA)
+    only_planet(c, (900, 0, 1000, 600))
+    for vi, zoom in ((0, 7), (0, 9), (1, 8), (2, 8)):
+        c.ev("(() => { const d = window.planet.debug(); window.planet.focusOn(d.world.villages[%d].c); })()" % vi)
+        set_zoom(c, zoom)
+        time.sleep(3.0)
+        save('banner-%d-%d.png' % (vi, zoom), c.grab((0, 0, 1920, 600)))
+    sys.exit()
+
+W, H = 630, 500
+N, FADE = 66, 6
+c = start(SEED, W, H, 1)
+to_era(c, ERA)
+only_planet(c, (75, 108, 480, 480))  # centre (315, 348): the title sits on the sky above the planet
+c.ev("(() => { const d = window.planet.debug(); window.planet.focusOn(d.world.villages[0].c); })()")
+set_zoom(c, float(os.environ.get('ZOOM') or 0.92))
+time.sleep(3.0)
+freeze(c)
+c.ev("window.__q0 = Array.from(window.planet.debug().Q); 1")
+TURN = """(() => { const d = window.planet.debug(), a = %f, s = Math.sin(a / 2), w = Math.cos(a / 2), [x, y, z, q] = window.__q0;
+  const r = [w * x + s * z, w * y + s * q, w * z - s * x, w * q - s * y]; for (let i = 0; i < 4; i++) d.Q[i] = r[i]; d.advance(0.08); return 1; })()"""
+def frame(k):
+    c.ev(TURN % (k * 2 * 3.141592653589793 / N))
+    return c.grab((0, 0, W, H))
+
 if MODE == 'test':
-    for k in range(3):
-        c.ev("window.planet.debug().advance(3.68); 1")
-        open(OUT + '/t%d.png' % k, 'wb').write(base64.b64decode(c.grab((0, 0, 800, 800))))
-        print('q', c.ev("JSON.stringify(Array.from(window.planet.debug().Q))"))
-else:
-    N = 72
-    qs = []
-    v = json.loads(c.ev("JSON.stringify((d => [d.view.cx, d.view.cy, d.view.pxPerUnit, d.zoom])(window.planet.debug()))")); print('view', v)
-    q0 = c.ev("JSON.stringify(Array.from(window.planet.debug().Q))")
-    frames = []
-    for k in range(N):
-        frames.append(c.grab((0, 0, 800, 800)))
-        qs.append(json.loads(c.ev("JSON.stringify(Array.from(window.planet.debug().Q))")))
-        c.ev("window.planet.debug().advance(1.83); 1")
-    print('q0', q0); print('qN', c.ev("JSON.stringify(Array.from(window.planet.debug().Q))"))
-    c.vt_off()
-    dots = [abs(sum(a * b for a, b in zip(qs[0], q))) for q in qs]
-    best = max(range(55, N), key=lambda j: dots[j])
-    print('loop at', best, [round(d, 4) for d in dots[best - 2:best + 3]], 'step1', round(dots[1], 5))
-    frames = frames[:best]; N = best
-    open(OUT + '/raw000.png', 'wb').write(base64.b64decode(frames[0]))
-    c.size(630, 500, 1)
-    c.nav(WEB + '/itch/src/cover.html', 2)
-    css(c, 'anim', '.planet { background-size: 800px 800px !important; background-position: %dpx %dpx !important; background-repeat: no-repeat !important; }' % (round(400 - v[0]), round(400 - v[1])))
-    for k, b64 in enumerate(frames):
-        c.ev("(async () => { const u = 'data:image/png;base64,%s'; const im = new Image(); im.src = u; await im.decode(); document.querySelector('.planet').style.backgroundImage = 'url(' + u + ')'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return 1; })()" % b64)
-        open(OUT + '/c%03d.png' % k, 'wb').write(base64.b64decode(c.grab((0, 0, 630, 500))))
-    print('done', N)
+    for i in range(4): save('t%d.png' % i, frame(i * N // 4))
+    sys.exit()
+
+frames = [frame(k) for k in range(N + FADE)]
+c.nav(WEB + '/itch/src/cover.html', 2)
+for k in range(N):
+    over = [frames[k], frames[N + k] if k < FADE else None]
+    c.ev("""(async () => { const url = (b) => 'data:image/png;base64,' + b, el = document.querySelectorAll('.game');
+      for (const [i, b] of %s.entries()) { if (b) { const im = new Image(); im.src = url(b); await im.decode(); el[i].style.backgroundImage = 'url(' + im.src + ')'; } el[i].style.opacity = i ? %f : 1; if (i && !b) el[i].style.opacity = 0; }
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return 1; })()""" % (json.dumps(over), 1 - (k + 1) / (FADE + 1)))
+    save('c%03d.png' % k, c.grab((0, 0, W, H)))
+save('base-cover.png', frames[0])
+print('done', N)

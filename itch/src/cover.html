@@ -7,10 +7,9 @@
   html, body { margin: 0; }
   body { width: 630px; height: 500px; overflow: hidden; position: relative; background: #12102b;
     font-family: 'Segoe UI', system-ui, sans-serif; }
-  .sky { position: absolute; inset: 0; background: url(../background.png) -300px -200px; }
-  /* planet: 1400px source, disc is about 780px wide and centred */
-  .planet { position: absolute; left: 50%; top: 338px; width: 800px; height: 800px; transform: translate(-50%, -50%);
-    background: url(base-planet.png) center / 800px 800px; -webkit-mask: radial-gradient(circle, #000 33%, transparent 41%); mask: radial-gradient(circle, #000 33%, transparent 41%); }
+  /* full-bleed capture of the game's own planet and sky; the second layer is only used to fade the loop of the animated cover */
+  .game { position: absolute; inset: 0; background: url(base-cover.png) center / 630px 500px; }
+  .game + .game { opacity: 0; }
   .shade { position: absolute; inset: 0; background: linear-gradient(rgba(18,16,43,.9) 0, rgba(18,16,43,.5) 20%, rgba(18,16,43,0) 34%); }
   h1 { position: absolute; left: 0; right: 0; top: 18px; margin: 0; text-align: center; font-size: 72px; line-height: 1; font-weight: 900;
     letter-spacing: .01em; color: #fff4dc; text-shadow: 0 5px 0 #ff8a5c, 0 9px 18px rgba(0,0,0,.45); }
@@ -24,8 +23,8 @@
 </style>
 </head>
 <body>
-  <div class="sky"></div>
-  <div class="planet"></div>
+  <div class="game"></div>
+  <div class="game"></div>
   <div class="shade"></div>
   <h1>Uplift Intern</h1>
   <p>Every gift will be misunderstood.</p>

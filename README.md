@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="itch/banner-960.png" alt="Uplift Intern: a small green planet seen from orbit, with the line 'They will get it wrong. That is normal. Probably.'" width="960">
+  <img src="itch/banner-960.png" alt="Uplift Intern: a busy industrial town on a small green planet, with the line 'They will get it wrong. That is normal. Probably.'" width="960">
 </p>
 
 <h1 align="center">Uplift Intern / 银河援助局实习生</h1>
