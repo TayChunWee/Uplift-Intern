@@ -141,6 +141,7 @@ export function mountUI(root, { seed, debug }) {
   let state;
   let strategyRng;
   let reviewOpen = false;
+  let poppedAt = -1e9; // 结局的字条（回应、通知、评估表）是什么时候换上来的
   let debugCollapsed = true; // 默认收起，免得挡住界面
   // armed：点选后等着点星球的东西；detail：说明卡正在讲的东西；speed：0 = 暂停，1、2 = 倍速
   const audio = createAudio();
@@ -757,8 +758,7 @@ export function mountUI(root, { seed, debug }) {
     }
     ui.menu = null;
     drawMenu();
-    reviewOpen = true;
-    renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
+    showReview();
   }
 
   // ───── 配乐：哪个场景放哪一首（作者 2026-12-13 选定，曲子见 data/credits.js） ─────
@@ -812,7 +812,7 @@ export function mountUI(root, { seed, debug }) {
     crisisHold = 0;
     audio.rewindMusic();
     acc = 0;
-    els.toast.classList.remove('on');
+    toastOff();
     stageClear();
     ui.lastSeen = -1;
     lastVillage = -1;
@@ -1117,6 +1117,7 @@ export function mountUI(root, { seed, debug }) {
           signalStage = n;
           renderSignal(els.overlay, state, { stage: n });
           if (n === 3) audio.play('sparkle');
+          if (n === 4) poppedAt = performance.now();
         }, ms)
       );
     step(1, 300);
@@ -1130,7 +1131,15 @@ export function mountUI(root, { seed, debug }) {
     if (!downfallAt) return;
     downfallAt = 0;
     reviewOpen = true;
+    poppedAt = performance.now();
     render();
+  }
+
+  /** 摆出任务中止通知或评估表 */
+  function showReview() {
+    reviewOpen = true;
+    poppedAt = performance.now();
+    renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
   }
 
   /** 等回应的那几秒不想等：直接跳到回应 */
@@ -1139,6 +1148,7 @@ export function mountUI(root, { seed, debug }) {
     endTimers.forEach(clearTimeout);
     endTimers = [];
     signalStage = 4;
+    poppedAt = performance.now();
     renderSignal(els.overlay, state, { stage: 4 });
     audio.play('sparkle');
   }
@@ -1542,8 +1552,7 @@ export function mountUI(root, { seed, debug }) {
         startCredits('review');
         return;
       }
-      reviewOpen = true;
-      renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
+      showReview();
     },
     rollback: () => {
       const heed = lessonLearned(0); // 倒回去之前先记下是怎么出的事
@@ -1558,8 +1567,7 @@ export function mountUI(root, { seed, debug }) {
     },
     'open-result': () => {
       if (state.phase === 'play' || signalStage >= 0 || downfallAt) return; // 还没演完
-      reviewOpen = true;
-      renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
+      showReview();
     },
     'new-run': () => {
       newGame(randomSeedString());
@@ -1601,6 +1609,9 @@ export function mountUI(root, { seed, debug }) {
     if (suppressClick) return; // 刚结束一次拖拽，这次点击不算
     const el = ev.target.closest('[data-action]');
     if (!el || !root.contains(el) || el.disabled) return;
+    // 连点两下跳过演出：第二下会正好落在刚弹出来的通知上，点中"再来一局"的话，一眼都没看到是怎么失败的。
+    // 用点击本身的时间，不用现在的时间：通知搭出来要一会儿，机器慢的时候第二下排着队，轮到它已经过了半秒
+    if (ev.timeStamp - poppedAt < 450 && els.overlay.contains(el)) return;
     actions[el.dataset.action]?.(el, ev);
   });
 
@@ -1648,7 +1659,12 @@ export function mountUI(root, { seed, debug }) {
 
   // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速
   window.addEventListener('keydown', (ev) => {
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.repeat) {
+      // 按住不放时浏览器会连着发重复的按键。这些也要拦，不然星球在转，投放仓和日志也跟着一路滚到底
+      if (steering.has(ev.code) || (ev.code === 'Space' && !ui.menu && state.phase === 'play')) ev.preventDefault();
+      return;
+    }
     // 结局的演出：空格、回车、Esc 直接跳到下一步。刚开演的那一下不算，免得把"正想暂停"的空格当成跳过
     const goOn = ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Escape';
     if (goOn && !ui.menu && (downfallAt || (signalStage >= 0 && signalStage < 4 && !reviewOpen))) {
