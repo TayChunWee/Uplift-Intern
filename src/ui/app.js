@@ -1839,7 +1839,9 @@ export function mountUI(root, { seed, debug }) {
    * 以前采集也停在“能投放的空地”上，那种地方本来就没有树和石头：十次有九次回答“没什么可采的”，只用键盘的人什么都解锁不了
    */
   function kbdStops() {
-    kbdOrder ??= planet.inFront(); // 正对着镜头的村排在前头。选的时候星球会跟着转，所以先后只在刚开始选时排一次
+    // 正对着镜头的村排在前头。选的时候星球会跟着转，所以先后只在刚开始选、或者又多了一个村的时候排
+    const front = planet.inFront();
+    if (kbdOrder?.length !== front.length) kbdOrder = front;
     if (ui.armed.kind !== 'gather') return kbdOrder.map((village) => ({ village, p: planet.spotNear(village) }));
     return kbdOrder.flatMap((v, i) => [...planet.samplesAt(v), ...(i ? [] : planet.samplesAt(-1, v))]);
   }

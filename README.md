@@ -84,7 +84,7 @@ Ranked from 5 ratings. Sources: the [results page](https://itch.io/jam/honest-ai
 | `Space` | Pause or resume |
 | `1` / `2` | Normal speed / double speed |
 | Hover over anything in the cargo bay | Details |
-| Pick a gift (or a tool), press Tab to choose a village, then Enter | Use it without the mouse |
+| Tab to the cargo bay, arrow keys to a gift or a tool, Enter to pick it up. Then Tab to choose where (a village, or for Collect a plant, an animal or a rock) and Enter | Play a whole run without the mouse |
 
 Desktop browsers with a mouse. English, 简体中文 and 日本語; language and volume are under Settings.
 
