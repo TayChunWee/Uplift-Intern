@@ -196,7 +196,9 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
 >
-> **2026-12-25 晚：itch 上现在欠一次上传。** 作者说“更新并打包”后，网页版已更新到第七轮和复核更正之后的版本（`1798193449-4c22`，对应提交 `09d73ce` 的游戏文件，116 个文件逐个核对一致），`uplift-intern-web.zip` 已重新生成（116 个文件，约 19 MB，和提交逐字节一致）。下面几条里“只在本地”“没有重新生成”的说法到此为止。**作者要做的**：在 itch 的 Edit game 页传上新的 `uplift-intern-web.zip`，勾上 "This file will be played in the browser"，保存；旧文件先别删，新版在页面上能玩了再删。传完告诉 AI 核对。
+> **2026-12-25 19:20：新包作者已传到 itch**（upload id 21906704，AI 核对：116 个文件里 115 个逐字节一致，`index.html` 只多了 itch 自己插的一行脚本）。离开页面的提醒在 itch 真实页面上试过，会弹。devlog 已发（`devlog-rounds-3-7.md`）。**上传包现在不欠东西**；截图、动图、封面还是旧画面，页面说明的操作一栏没有提键盘和右键，等作者决定。操作经验：传配图时网页会打开系统的选文件窗口，先在页面里拦住 file 输入框的 `click`，再把它挪进表单里交文件。
+>
+> **2026-12-25 晚：itch 上现在欠一次上传。**（已传，见上一条。） 作者说“更新并打包”后，网页版已更新到第七轮和复核更正之后的版本（`1798193449-4c22`，对应提交 `09d73ce` 的游戏文件，116 个文件逐个核对一致），`uplift-intern-web.zip` 已重新生成（116 个文件，约 19 MB，和提交逐字节一致）。下面几条里“只在本地”“没有重新生成”的说法到此为止。**作者要做的**：在 itch 的 Edit game 页传上新的 `uplift-intern-web.zip`，勾上 "This file will be played in the browser"，保存；旧文件先别删，新版在页面上能玩了再删。传完告诉 AI 核对。
 >
 > **2026-12-25 傍晚：第五、六、七轮已经在 GitHub 上了**（18:19 从作者的电脑推送，不是 AI 推的）；网页版和 `uplift-intern-web.zip` 仍是第四轮那一版。复核后的更正（离开页面的提醒、性能数字）随后也推送了，作者决定。
 >
