@@ -8,6 +8,9 @@ const lengthOf = (text, cjk) => {
   return n;
 };
 
+/** 舞台顶上的提示条留多久。以前"为什么不能投在这里"只亮 2.6 秒，读一半就没了，新手偏偏最需要看懂这一句 */
+export const toastSecs = (text) => Math.min(9, Math.max(2.4, 1 + lengthOf(text, 3) * 0.05));
+
 /** 上司的一句话在通知条上留多久。句子短，看完还能打开手机重看，所以算得紧一点 */
 export const readSecs = (text) => Math.min(5.5, Math.max(2.4, 1.4 + lengthOf(text, 2) * 0.04));
 

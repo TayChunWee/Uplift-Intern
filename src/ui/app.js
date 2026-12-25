@@ -34,7 +34,7 @@ import { renderMenu, showVolume } from './menu.js';
 import { storyPlan, updateStory, holdStory, storyReady } from './story.js';
 import { CREDITS_SECONDS, updateCredits } from './credits.js';
 import { isPhoneEntry, partsOf, partText, heedParts, warnByKey, renderPhoneBar, renderPhone } from './phone.js';
-import { cardSecs, readSecs } from './reading.js';
+import { cardSecs, readSecs, toastSecs } from './reading.js';
 import { newBoss, bossNote } from './boss.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from './lull.js';
 import { createPlanet } from './planet/index.js';
@@ -202,7 +202,7 @@ export function mountUI(root, { seed, debug }) {
         if (ui.menu || !ui.armed || !hit || state.phase !== 'play') return;
         if (ui.armed.kind === 'gather') gatherAt(hit.p, true);
         else if (ui.armed.kind === 'item' && !hit.ok) refuseDrop(hit.why);
-        else if (hit.village < 0) toast(t('toast.tooFar'), 2600);
+        else if (hit.village < 0) toast(t('toast.tooFar'));
         else useOn(ui.armed, hit.village, hit.p, false);
       },
     }
@@ -618,11 +618,17 @@ export function mountUI(root, { seed, debug }) {
     return at.x > box.left - 12 && at.x < box.right + 12 && at.y > box.top - 12 && at.y < box.bottom + 12;
   }
 
-  function toast(text, ms = 9000) {
+  function toast(text, secs = toastSecs(text)) {
     clearTimeout(toastTimer);
     els.toast.textContent = text;
     els.toast.classList.add('on');
-    toastTimer = setTimeout(() => els.toast.classList.remove('on'), ms);
+    toastTimer = setTimeout(toastOff, secs * 1000);
+  }
+
+  /** 收起提示条。投成了、采到了、换了一局：上一条"这里不能投"已经过时，不要接着挂在那儿 */
+  function toastOff() {
+    clearTimeout(toastTimer);
+    els.toast.classList.remove('on');
   }
 
   function setSpeed(v) {
@@ -1225,7 +1231,7 @@ export function mountUI(root, { seed, debug }) {
       tick(now);
     } catch (err) {
       console.error(err);
-      if (tickErrors++ === 0) toast(t('toast.error'), 9000);
+      if (tickErrors++ === 0) toast(t('toast.error'), 9);
     }
   }
 
@@ -1260,6 +1266,7 @@ export function mountUI(root, { seed, debug }) {
       const dropId = dropItem(state, tool.id, village);
       if (dropId) {
         wake();
+        toastOff();
         planet.dropItem(dropId, tool.id, village, p, quick);
         audio.play('drop');
         coachDone('drop');
@@ -1273,11 +1280,11 @@ export function mountUI(root, { seed, debug }) {
         ui.lastSeen = village;
         planet.scan(village);
         audio.play('observe');
-        toast(t('toast.observe', { village: v.name, text: villageNote(state, v, res.revealed ? 'reveal' : 'clue') }));
+        toast(t('toast.observe', { village: v.name, text: villageNote(state, v, res.revealed ? 'reveal' : 'clue') }), 9); // 花了能量换来的，多留一会儿
         renderDossier(els.dossier, state, ui.lastSeen);
         planet.setLabels(state.villages.map((x, i) => (isVillageFounded(state, i) ? { text: tx(x.name), tag: villageTag(x) } : null)));
       } else if (!canObserve(state, village)) {
-        toast(t('toast.observeNo'), 3500);
+        toast(t('toast.observeNo'));
         audio.play('refuse');
       }
     }
@@ -1290,12 +1297,13 @@ export function mountUI(root, { seed, debug }) {
     if (state.phase !== 'play') return;
     if (castMiracle(state, id)) {
       wake();
+      toastOff();
       planet.castMiracle(id, t('stage.miracle', { name: MIRACLE_BY_ID[id].name }), p);
       audio.play('miracle');
       if (card && (crampedCard() || card.age > 2.5)) closeCard(); // 别让上一件礼物的卡片和神迹抢着说话，分不清数值是谁动的
       coachDone('stats');
     } else {
-      toast(whyNot('miracle', id), 2600);
+      toast(whyNot('miracle', id));
       audio.play('refuse');
     }
     ui.armed = null;
@@ -1307,19 +1315,20 @@ export function mountUI(root, { seed, debug }) {
   function gatherAt(p, onClick = false) {
     if (state.phase !== 'play') return;
     if (!canGather(state)) {
-      toast(t('toast.gatherNoBeam'), 2600);
+      toast(t('toast.gatherNoBeam'));
       audio.play('refuse');
       return;
     }
     const probe = planet.probe(p);
     if (!probe) {
-      toast(t('toast.gatherNone'), 3200);
+      toast(t('toast.gatherNone'));
       audio.play('refuse');
       return;
     }
     const res = gather(state, probe.kind, probe.village);
     if (!res) return;
     wake();
+    toastOff();
     planet.gather(probe);
     audio.play('gather', res.kind);
     coachDone('gather');
@@ -1331,7 +1340,7 @@ export function mountUI(root, { seed, debug }) {
       setTimeout(() => {
         if (ui.armed?.kind === 'gather') armedHover(aim.x, aim.y); // 鼠标一直没动：现在再看一眼底下是什么
       }, GOT_TIME + 20);
-    } else toast(text, 2200);
+    } else toast(text);
     flushLog();
     refresh();
   }
@@ -1442,13 +1451,13 @@ export function mountUI(root, { seed, debug }) {
       if (!isUnlocked(state, id)) {
         if (canUnlock(state, id)) {
           unlockItem(state, id);
-          toast(t('toast.unlock', { name: ITEM_BY_ID[id].name }), 3200);
+          toast(t('toast.unlock', { name: ITEM_BY_ID[id].name }));
           audio.play('unlock');
           coachDone('unlock');
           ui.detail = { kind: 'item', id };
           render();
         } else {
-          toast(needText(id), 3200);
+          toast(needText(id));
           audio.play('refuse');
         }
         return;
@@ -1458,7 +1467,7 @@ export function mountUI(root, { seed, debug }) {
         ui.armed = { kind: 'item', id };
         audio.play('tick');
       } else if (state.phase === 'play') {
-        toast(whyNot('item', id), 2600);
+        toast(whyNot('item', id));
         audio.play('refuse');
       }
       refresh();
@@ -1506,7 +1515,7 @@ export function mountUI(root, { seed, debug }) {
         if (e) showQuote(e); // 当时他们是怎么说的
       } else {
         planet.focus(a.village);
-        toast(t('dossier.giftGone', { item: tx(ITEM_BY_ID[a.itemId].name) }), 2200);
+        toast(t('dossier.giftGone', { item: tx(ITEM_BY_ID[a.itemId].name) }));
       }
       audio.play('tick');
     },
@@ -1713,14 +1722,14 @@ export function mountUI(root, { seed, debug }) {
       const next = vs[(at + (ev.shiftKey ? -1 : 1) + vs.length) % vs.length] ?? vs[0];
       kbdVillage = next.id;
       planet.focus?.(next.id);
-      toast(t('toast.kbdPick', { village: next.name }), 4000);
+      toast(t('toast.kbdPick', { village: next.name }));
       return true;
     }
     if ((ev.code !== 'Enter' && ev.code !== 'NumpadEnter') || kbdVillage == null) return false;
     ev.preventDefault(); // 焦点还在格子上时，回车不要顺便把格子再点一次
     const spot = planet.spotNear?.(kbdVillage);
     if (ui.armed.kind === 'observe') useOn(ui.armed, kbdVillage, spot, false);
-    else if (!spot) toast(t('toast.blocked'), 2600);
+    else if (!spot) toast(t('toast.blocked'));
     else if (ui.armed.kind === 'gather') gatherAt(spot);
     else useOn(ui.armed, kbdVillage, spot, false);
     return true;
@@ -1774,7 +1783,7 @@ export function mountUI(root, { seed, debug }) {
     if (kind === 'item' && !isUnlocked(state, id)) text = canUnlock(state, id) ? t('detail.unlockReady') : needText(id);
     else if (kind === 'gather') text = t('toast.gatherNoBeam');
     else text = whyNot(kind, id);
-    toast(text, 2600);
+    toast(text);
     audio.play('refuse');
     const poor = kind !== 'gather' && isUnlocked(state, id) !== false && cooldownLeft(state, `${kind}:${id}`) <= 0;
     for (const el of [tile, poor && els.topbar.querySelector('.tb-energy')]) {
@@ -1802,7 +1811,7 @@ export function mountUI(root, { seed, debug }) {
 
   /** 这里不能投：提示原因，响一声 */
   function refuseDrop(why) {
-    toast(t(why === 'blocked' ? 'toast.blocked' : 'toast.tooFar'), 2600);
+    toast(t(why === 'blocked' ? 'toast.blocked' : 'toast.tooFar'));
     audio.play('refuse');
   }
 
@@ -1922,7 +1931,7 @@ export function mountUI(root, { seed, debug }) {
       else useOn({ kind: d.kind, id: d.id }, d.hit.village, d.hit.p, true);
     } else if (apply && d.far) {
       if (d.kind === 'item') refuseDrop(d.why);
-      else toast(t(d.kind === 'gather' ? 'toast.gatherNone' : 'toast.tooFar'), 2600);
+      else toast(t(d.kind === 'gather' ? 'toast.gatherNone' : 'toast.tooFar'));
     }
     planet.setHover(null);
     planet.setZones(ui.armed?.kind === 'item');
@@ -2011,9 +2020,9 @@ export function mountUI(root, { seed, debug }) {
   // 显卡重置、电脑睡眠唤醒时星球画面会暂时没有：先把时间停住
   els.canvas.addEventListener('planet-context-lost', () => {
     setSpeed(0);
-    toast(t('toast.contextLost'), 9000);
+    toast(t('toast.contextLost'), 9);
   });
-  els.canvas.addEventListener('planet-context-restored', () => toast(t('toast.contextBack'), 4000));
+  els.canvas.addEventListener('planet-context-restored', () => toast(t('toast.contextBack')));
 
   newGame(seed);
   planet.sync(showcaseOf(state), true);

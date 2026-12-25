@@ -22,7 +22,7 @@ import { EPILOGUES } from '../data/epilogues.js';
 import { envyAfter } from '../src/ui/lines.js';
 import { scaleFor, UI_SIZES } from '../src/ui/uiscale.js';
 import { makePace, slowDown } from '../src/ui/pace.js';
-import { cardSecs, readSecs } from '../src/ui/reading.js';
+import { cardSecs, readSecs, toastSecs } from '../src/ui/reading.js';
 import { dragTurn, isPinch, wheelZoom } from '../src/ui/planet/scale.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
@@ -1133,13 +1133,21 @@ test('手机通知条：每句话都留够读完的时间，短的不拖、长�
   assert.ok(readSecs('大概吧。') < readSecs('仓里缺的东西，就从星球上采点样本来造，尽量别让他们看见。'));
 });
 
-test('揭晓的卡片：每一句台词按平常的默读速度都读得完才收走，也才轮到排在后面的', () => {
+test('揭晓的卡片和提示条：每一句按平常的默读速度都读得完才收走，也才轮到排在后面的', () => {
   // 默读速度：英文每分钟 240 词，中文 420 字，日文 550 字
   const pace = {
     en: (s) => s.split(/\s+/).length / 4,
     zh: (s) => s.replace(/[\s，。、：！？“”]/g, '').length / 7,
     ja: (s) => s.replace(/[\s、。：！？「」]/g, '').length / 9.2,
   };
+  // 舞台顶上的提示条也按同一把尺子
+  for (const lang of ['en', 'zh', 'ja']) {
+    for (const [k, text] of Object.entries(JSON.parse(read(`locales/${lang}.json`)))) {
+      if (!/^(toast\.(?!observe$)|detail\.unlockReady|dossier\.giftGone)/.test(k)) continue;
+      const s = text.replace(/\{\w+\}/g, lang === 'en' ? 'Kelmo' : '种子袋');
+      assert.ok(toastSecs(s) >= pace[lang](s) + 0.8, `${lang} ${k}：要读 ${pace[lang](s).toFixed(1)} 秒，只留 ${toastSecs(s).toFixed(1)} 秒`);
+    }
+  }
   const texts = [];
   const walk = (v) => {
     if (!v || typeof v !== 'object') return;

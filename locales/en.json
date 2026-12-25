@@ -163,7 +163,7 @@
   "review.rollbackUsed": "Special rollback used: grade capped at A.",
   "detail.obsolete": "They already have things like this: only {pct}% effect.",
   "toast.tooFar": "Too far from any village: nobody would find it. Drop it inside one of the lit circles.",
-  "toast.blocked": "No room here: a building, a tree or something else is in the way. Drop it on open ground inside the circle, clear of the red marks.",
+  "toast.blocked": "Something is in the way here. Use open ground inside the circle, away from the red marks.",
   "drop.no": "Can't drop here",
   "drop.turn": "Hold here to turn to {village}",
   "hud.gen": "Generation {n} / {max}",
