@@ -11,6 +11,7 @@ export const isGoOn = (ev) => ['Space', 'Enter', 'NumpadEnter', 'Escape'].includ
  * steady：连着按的键全都不算，停一停再按才算（按多快都漏不过去）。用在按错了会有后果的地方；
  * 故事、名单这种能跳过的画面不用它，不然一直按着想跳过的人反而跳不掉。
  * extra：按键再多挡这么久。steady 和 extra 都只管按键：鼠标要瞄准了按钮才点得中，过了 wait 就是认真的。
+ * 整个画面都能点的“跳过”除外：点哪儿都中，谈不上瞄准，也当成按键算（byKey = true）。
  */
 export function makeGuard(wait = 450) {
   let until = -Infinity; // 鼠标挡到什么时候

@@ -1164,6 +1164,7 @@ export function mountUI(root, { seed, debug }) {
     hideTip();
     endDrag(false);
     steerStop(); // 正按着方向键的话先松开：镜头要转去看出事的那个村。想自己看，再按一下就行
+    fresh.arm(true, 550); // 结束总在忙着的时候来：正连着点树采集、正想暂停的人，手上这几下不要把结局的演出跳过去
     if (kind === 'fail') {
       excuse = EXCUSES[fails++ % EXCUSES.length];
       const line = excuse.en;
@@ -1288,6 +1289,7 @@ export function mountUI(root, { seed, debug }) {
     if (detailClock > 0.5) {
       detailClock = 0;
       if (kbdAt) kbdFollow();
+      keepFocus();
       coachCheck(0.5);
       feast();
       updateTip(); // 概率、样本数量和冷却会随时间变
@@ -1509,11 +1511,8 @@ export function mountUI(root, { seed, debug }) {
     },
     'coach-skip': () => coachSet(COACH.length),
     'card-close': () => closeCard(),
-    // 铺满全屏的一层：正在连点星球的人，头一下多半不是想跳过（键盘那条路也留了同样的 0.8 秒）
-    'skip-downfall': () => {
-      if (performance.now() - downfallAt > 800) endDownfall();
-    },
-    'skip-signal': () => skipSignal(),
+    'skip-downfall': endDownfall,
+    'skip-signal': skipSignal,
     // 点物品：没解锁的，样本够就解锁；解锁了的，点选它，再点星球就投下去
     'tile-item': (el) => {
       const id = el.dataset.id;
@@ -1677,7 +1676,7 @@ export function mountUI(root, { seed, debug }) {
     const el = ev.target.closest('[data-action]');
     if (!el || !root.contains(el) || el.disabled) return;
     // 连点两下跳过演出：第二下会正好落在刚弹出来的通知上，点中"再来一局"的话，一眼都没看到是怎么失败的
-    if (els.overlay.contains(el) && fresh.blocks(ev.timeStamp)) return;
+    if (els.overlay.contains(el) && fresh.blocks(ev.timeStamp, el.dataset.action.startsWith('skip-'))) return;
     // 格子长得像桌面图标，很多人习惯双击。第二下不算，不然刚选上又马上收起来，看着像点了没反应；神迹放完还会紧跟一句"还没好"。
     // 菜单里也一样；画面已经换过了的话哪儿都不算：故事的“跳过”和游戏里的齿轮在同一个角上，双击跳过会把设置点开
     if (ev.detail > 1 && (/^(tile-|feed-toggle)/.test(el.dataset.action) || els.menu.contains(el) || fresh.blocks(ev.timeStamp))) return;
@@ -1750,13 +1749,11 @@ export function mountUI(root, { seed, debug }) {
       ev.preventDefault();
       return;
     }
-    // 结局的演出：空格、回车、Esc 直接跳到下一步。刚开演的那一下不算，免得把"正想暂停"的空格当成跳过。
-    // 回应出来之后空格、回车接着往下走，不用再去找鼠标
+    // 结局的演出：空格、回车、Esc 直接跳到下一步。回应出来之后空格、回车接着往下走，不用再去找鼠标
     if (goOn && !ui.menu && (downfallAt || (signalStage >= 0 && !reviewOpen && (signalStage < 4 || ev.code !== 'Escape')))) {
       ev.preventDefault();
-      if (downfallAt) {
-        if (performance.now() - downfallAt > 800) endDownfall();
-      } else if (signalStage < 4) skipSignal();
+      if (downfallAt) endDownfall();
+      else if (signalStage < 4) skipSignal();
       else actions['open-review']();
       return;
     }
@@ -1819,6 +1816,12 @@ export function mountUI(root, { seed, debug }) {
   let spaceUsed = false;
   window.addEventListener('keydown', (ev) => ev.code === 'Space' && !ev.repeat && (spaceUsed = ev.defaultPrevented));
   window.addEventListener('keyup', (ev) => ev.code === 'Space' && spaceUsed && ev.preventDefault());
+
+  /** 用键盘玩的人焦点落空时（开局、回退、按钮跟着卡片一起收走了）放回投放仓，不用从顶栏再一路按过来 */
+  function keepFocus() {
+    if (!tabbing || ui.menu || reviewOpen || state.phase !== 'play' || arriving > 0 || document.activeElement !== document.body || !document.hasFocus()) return;
+    els.cargo.querySelector(COACH[coach] === 'drop' ? '.tile[data-id="ember"]' : '.tile[tabindex="0"]')?.focus({ preventScroll: true });
+  }
 
   /** 键盘选中的地方：在星球上画出圈来，物品悬在上头，和拖着的时候一样。at = null 收起 */
   function kbdPick(at) {
