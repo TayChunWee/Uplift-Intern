@@ -201,8 +201,9 @@ export function mountUI(root, { seed, debug }) {
       },
       onPick: (hit) => {
         if (ui.menu || !ui.armed || !hit || state.phase !== 'play') return;
-        if (ui.armed.kind === 'gather') gatherAt(hit.p, true);
-        else if (ui.armed.kind === 'item' && !hit.ok) refuseDrop(hit.why);
+        if (ui.armed.kind === 'gather') {
+          if (!gotTwice(hit.p)) gatherAt(hit.p, true);
+        } else if (ui.armed.kind === 'item' && !hit.ok) refuseDrop(hit.why);
         else if (hit.village < 0) toast(t('toast.tooFar'));
         else useOn(ui.armed, hit.village, hit.p, false);
       },
@@ -508,6 +509,8 @@ export function mountUI(root, { seed, debug }) {
   let got = null; // 刚点到的样本 { x, y, until, text }
   /** 刚采到东西、鼠标还没挪开：这一会儿气泡里写的是采到了什么，不是下一下会采到什么 */
   const justGot = (x, y) => ui.armed?.kind === 'gather' && !!got && performance.now() < got.until && Math.hypot(x - got.x, y - got.y) < 14;
+  /** 双击一棵树：第二下不算，免得一下用掉两次。慢一点也一样：树已经采走了，再点一下只会冒一句"这里没有可采的" */
+  const gotTwice = (p) => justGot(aim.x, aim.y) && (performance.now() < got.until - GOT_TIME + 450 || !planet.probe(p));
 
   function armedHover(x, y) {
     const a = ui.armed;
@@ -1612,6 +1615,8 @@ export function mountUI(root, { seed, debug }) {
     // 连点两下跳过演出：第二下会正好落在刚弹出来的通知上，点中"再来一局"的话，一眼都没看到是怎么失败的。
     // 用点击本身的时间，不用现在的时间：通知搭出来要一会儿，机器慢的时候第二下排着队，轮到它已经过了半秒
     if (ev.timeStamp - poppedAt < 450 && els.overlay.contains(el)) return;
+    // 格子长得像桌面图标，很多人习惯双击。第二下不算，不然刚选上又马上收起来，看着像点了没反应；神迹放完还会紧跟一句"还没好"
+    if (ev.detail > 1 && /^(tile-|feed-toggle)/.test(el.dataset.action)) return;
     actions[el.dataset.action]?.(el, ev);
   });
 
