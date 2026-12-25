@@ -17,9 +17,12 @@ const VOLUMES = ['master', 'sfx', 'music', 'voice'];
 const pct = (v) => Math.round(v * 100) + '%';
 
 function titleHtml(m) {
+  // 有一局在进行时是五个按钮，一行放不下：在这里断开，不然最后一个会孤零零地掉到第二行
   const main = m.running
     ? `<button class="btn primary big" data-action="menu-continue">${esc(t('menu.continue'))}</button>
-       <button class="btn big" data-action="menu-new">${esc(t('menu.newRun'))}</button>`
+       <button class="btn big" data-action="menu-new">${esc(t('menu.newRun'))}</button>
+      </div>
+      <div class="title-actions">`
     : `<button class="btn primary big" data-action="menu-start">${esc(t('menu.start'))}</button>`;
   return `
     <div class="title-block">

@@ -1642,10 +1642,11 @@ export function mountUI(root, { seed, debug }) {
   const STEER = {
     ArrowRight: [1, 0, 0], KeyD: [1, 0, 0], ArrowLeft: [-1, 0, 0], KeyA: [-1, 0, 0],
     ArrowUp: [0, 1, 0], KeyW: [0, 1, 0], ArrowDown: [0, -1, 0], KeyS: [0, -1, 0],
-    Equal: [0, 0, 1], NumpadAdd: [0, 0, 1], Minus: [0, 0, -1], NumpadSubtract: [0, 0, -1],
   };
-  const steering = new Set(); // 正按着的键
-  const steer = () => planet.steer([0, 1, 2].map((k) => Math.sign([...steering].reduce((n, code) => n + STEER[code][k], 0))));
+  // 加减号认打出来的字，不认键的位置：日文键盘的加号是 Shift 加分号，德文键盘的加号、减号也在别处
+  const STEER_ZOOM = { '+': [0, 0, 1], '=': [0, 0, 1], '-': [0, 0, -1], _: [0, 0, -1] };
+  const steering = new Map(); // 正按着的键 → 往哪边
+  const steer = () => planet.steer([0, 1, 2].map((k) => Math.sign([...steering.values()].reduce((n, way) => n + way[k], 0))));
   function steerStop() {
     if (!steering.size) return;
     steering.clear();
@@ -1704,9 +1705,10 @@ export function mountUI(root, { seed, debug }) {
     }
     if (ui.menu) return;
     if (ev.target.closest?.('input, select, textarea')) return;
-    if (STEER[ev.code] && !reviewOpen) {
+    const way = STEER[ev.code] ?? STEER_ZOOM[ev.key];
+    if (way && !reviewOpen) {
       ev.preventDefault(); // 方向键不要顺便去滚日志和投放仓
-      steering.add(ev.code);
+      steering.set(ev.code, way);
       steer();
       return;
     }
