@@ -196,7 +196,7 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
 >
-> **2026-12-25 傍晚：第五、六、七轮已经在 GitHub 上了**（18:19 从作者的电脑推送，不是 AI 推的）；网页版和 `uplift-intern-web.zip` 仍是第四轮那一版。复核后的更正（离开页面的提醒、性能数字）只在本地。
+> **2026-12-25 傍晚：第五、六、七轮已经在 GitHub 上了**（18:19 从作者的电脑推送，不是 AI 推的）；网页版和 `uplift-intern-web.zip` 仍是第四轮那一版。复核后的更正（离开页面的提醒、性能数字）随后也推送了，作者决定。
 >
 > **2026-12-25 下午：第七轮（不误触、键盘焦点、只按键盘玩完一局、离开页面前先问）也只在本地。** 作者要求不推送、不发布。`uplift-intern-web.zip` 没有重新生成。以后换包时，页面说明的操作一栏如果要提键盘，写法照两份 README 的最后一行。
 >
