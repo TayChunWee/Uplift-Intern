@@ -1,11 +1,11 @@
 import time, json, sys
-from cdp import CDP
+from cdp import CDP, WEB
 from shotlib import key, set_zoom
 tag = sys.argv[1] if len(sys.argv) > 1 else 'a'
 c = CDP(match='')
 c.size(1600, 900, 1.2)
 c.ev("localStorage.setItem('upliftIntern.lang','en'); localStorage.setItem('upliftIntern.coachDone','1'); 1")
-c.nav('http://127.0.0.1:8123/?debug=1&seed=PZSG-3RB4', 4)
+c.nav(WEB + '/?debug=1&seed=PZSG-3RB4', 4)
 c.ev("window.ui.start(); 1")
 time.sleep(0.5)
 key(c, 'Space', ' ', 32)

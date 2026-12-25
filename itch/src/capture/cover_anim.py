@@ -52,7 +52,7 @@ else:
     frames = frames[:best]; N = best
     open(OUT + '/raw000.png', 'wb').write(base64.b64decode(frames[0]))
     c.size(630, 500, 1)
-    c.nav('http://127.0.0.1:8123/itch/src/cover.html', 2)
+    c.nav(WEB + '/itch/src/cover.html', 2)
     css(c, 'anim', '.planet { background-size: 800px 800px !important; background-position: %dpx %dpx !important; background-repeat: no-repeat !important; }' % (round(400 - v[0]), round(400 - v[1])))
     for k, b64 in enumerate(frames):
         c.ev("(async () => { const u = 'data:image/png;base64,%s'; const im = new Image(); im.src = u; await im.decode(); document.querySelector('.planet').style.backgroundImage = 'url(' + u + ')'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return 1; })()" % b64)

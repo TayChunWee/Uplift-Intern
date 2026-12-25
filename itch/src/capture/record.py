@@ -1,10 +1,10 @@
-import time, json, math, base64, sys
+import os, time, json, math, base64, sys
 from shotlib import *
 
 # usage: python record.py [item ...]   (writes gif/f000.png ... ; the first item that will be misread is dropped)
-CLIP = (335, 56, 640, 500)  # tall enough for the ground camera, bottom right
-CAM = (700, 360)              # right of and below this is where the ground camera opens: do not drop there
-c = start('PZSG-3RB4', 1320, 760, 1)
+CLIP = (335, 122, 640, 500)  # the village above, the whole reading card below
+CAM = (700, 400)              # do not drop right of and below this: the card opens there
+c = start(os.environ.get('SEED') or 'PZSG-3RB4', 1320, 760, 1)
 VI, ITEM = pick_reading(c, sys.argv[1:] or ['compass', 'telescope', 'clock', 'flute', 'duck'])
 s = st(c); print('era', s['era'], 'sec', s['sec'], 'energy', round(s['energy'], 2))
 time.sleep(2.5)
@@ -42,34 +42,35 @@ print('after cancel', tile(c, ITEM), 'tech', c.ev('window.ui.state().tech'), 'pe
 print('spots', [(round(x), round(y)) for x, y in spots])
 time.sleep(5.5)
 before = st(c)['energy']
+# Recorded in real time and then sampled every DT ms, so the motion keeps its true speed.
 DT = 80
-frames = []
-c.vt_pause()
-def step(n=1):
-    for _ in range(n):
-        c.vt_step(DT)
-        frames.append(c.grab(CLIP))
-t1 = time.time()
-step(8)
-print('per frame', round((time.time() - t1) / 8, 2), 's')
+c.call('Page.enable')
+c.call('Page.startScreencast', format='jpeg', quality=95, maxWidth=1320, maxHeight=760, everyNthFrame=1)
+c.pump(0.7)
 tx, ty = spots[0]
 c.mouse('mouseMoved', t[0], t[1]); c.mouse('mousePressed', t[0], t[1], 'left', 1, 1)
-N = 11
+N = 22
 for i in range(1, N + 1):
     u = i / N; u = u * u * (3 - 2 * u)
     c.mouse('mouseMoved', t[0] + (tx - t[0]) * u, t[1] + (ty - t[1]) * u, 'left', 1)
-    step()
-step(7)
+    c.pump(0.04)
+c.pump(0.6)
 for sx, sy in spots:
     c.mouse('mouseMoved', sx, sy, 'left', 1)
-    step()
+    c.pump(0.08)
     if not blocked(c):
         tx, ty = sx, sy; break
 c.mouse('mouseReleased', tx, ty, 'left', 0, 1)
-drop = len(frames)
 c.mouse('mouseMoved', 660, 740)
-step(72)
-print('frames', len(frames), 'drop at frame', drop, 'energy', before, '->', st(c)['energy'], 'zoom', c.ev('window.planet.debug().zoom'))
-for i, b64 in enumerate(frames):
-    open('gif/f%03d.png' % i, 'wb').write(base64.b64decode(b64))
-json.dump({'dt': DT, 'n': len(frames), 'drop': drop}, open('gif/times.json', 'w'))
+c.pump(float(os.environ.get('AFTER') or 7))
+c.call('Page.stopScreencast')
+cast = c.cast
+t0, t1 = cast[0][0], cast[-1][0]
+n, k = int((t1 - t0) * 1000 / DT), 0
+print('recorded', len(cast), 'frames in', round(t1 - t0, 1), 's;', n, 'kept; energy', before, '->', st(c)['energy'])
+for i in range(n):
+    while k + 1 < len(cast) and cast[k + 1][0] <= t0 + i * DT / 1000: k += 1
+    open('gif/full%03d.jpg' % i, 'wb').write(base64.b64decode(cast[k][1]))
+import subprocess
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-start_number', '0', '-i', 'gif/full%03d.jpg', '-vf', 'crop=%d:%d:%d:%d' % (CLIP[2], CLIP[3], CLIP[0], CLIP[1]), '-start_number', '0', 'gif/f%03d.png'], check=True)
+json.dump({'dt': DT, 'n': n}, open('gif/times.json', 'w'))

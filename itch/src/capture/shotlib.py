@@ -1,7 +1,7 @@
-import time, json
-from cdp import CDP
+import os, time, json
+from cdp import CDP, WEB
 
-URL = 'http://127.0.0.1:8123/?debug=1&seed=%s'
+URL = WEB + '/?debug=1&seed=%s'
 HIDE = ".tb-debug, .debug, .debug-panel, [class^=debug] { display: none !important; }"
 
 def start(seed='PZSG-3RB4', w=1440, h=810, scale=4/3):
@@ -83,7 +83,10 @@ def readings(c):
           out.push([v.id, it.id, m && m[1], n[v.id]]);
         } return out; })(window.ui.state()))"""))
 
-def pick_reading(c, items, want=('relic', 'toy', 'weapon'), max_steps=8):
+# WANT=relic keeps only that reading, so the picture matches its caption
+WANT = tuple((os.environ.get('WANT') or 'relic,toy,weapon').split(','))
+
+def pick_reading(c, items, want=WANT, max_steps=8):
     """Steps the autoplayer until one of `items` would be read as one of `want` by a village that has not had many gifts."""
     for _ in range(max_steps):
         autostep(c, 1)

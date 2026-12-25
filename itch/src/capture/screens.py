@@ -40,8 +40,12 @@ def replay_to_end(strategy, want_failed):
         if (g.failed === %s && g.phase !== 'play') { window.__run = { seed, tick: g.tick, ending: g.ending }; return JSON.stringify(window.__run); } } return 'none'; })()"""
              % (json.dumps(seeds), strategy, 'true' if want_failed else 'false'))
     print('  run', r)
-    c.ev("""(() => { document.querySelector('input[name="seed"]').value = window.__run.seed; document.querySelector('[data-action="debug-restart"]').click();
-        window.__A.autoRun(window.game, window.__R.makeRng(window.__run.seed + ':shot'), (window.__run.tick - 1) / 10, '%s'); window.ui.run(1); return 1; })()""" % strategy)
+    c.ev("document.querySelector('input[name=\"seed\"]').value = window.__run.seed; document.querySelector('[data-action=\"debug-restart\"]').click(); 1")
+    if strategy == 'careful':
+        # let the interface play it (it records the little curves on the sheet; pushing the engine alone leaves them out)
+        c.ev("document.querySelector('[data-action=\"debug-auto-play\"]').click(); 1")
+    else:
+        c.ev("(() => { window.__A.autoRun(window.game, window.__R.makeRng(window.__run.seed + ':shot'), (window.__run.tick - 1) / 10, '%s'); window.ui.run(1); return 1; })()" % strategy)
     print('  ended', c.ev("JSON.stringify([window.game.phase, window.game.failed, window.game.ending])"))
 
 if 'title' in WHICH or 'story' in WHICH:
@@ -112,9 +116,8 @@ if 'town' in WHICH:
 if 'review' in WHICH:
     fresh(); into_game()
     replay_to_end('careful', False)
-    time.sleep(7.0)
-    click('[data-action="open-review"]')
-    time.sleep(2.0)
+    time.sleep(2.5)  # the debug run goes straight to the sheet
+    print('  sheet', c.ev("!!document.querySelector('#overlay .sheet, #overlay svg')"))
     shot('review')
 
 if 'halted' in WHICH:

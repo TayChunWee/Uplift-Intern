@@ -1,10 +1,10 @@
 import json, base64, sys, time
-from cdp import CDP
+from cdp import CDP, PORT, WEB
 OUT = sys.argv[1]
 skip = int(sys.argv[2]) if len(sys.argv) > 2 else 1
 meta = json.load(open('gif/times.json'))
 import urllib.request
-urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9333/json/new?http://127.0.0.1:8123/itch/src/gif-encoder.html', method='PUT')).read()
+urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/json/new?%s/itch/src/gif-encoder.html' % (PORT, WEB), method='PUT')).read()
 time.sleep(1.5)
 c = CDP(match='gif-encoder')
 c.size(980, 620, 1)

@@ -1,11 +1,12 @@
 # Minimal Chrome DevTools Protocol client (stdlib only).
 import base64, json, os, socket, struct, urllib.request, time
 
-PORT = 9333
+PORT = int(os.environ.get('CDP_PORT', '9333'))
+WEB = 'http://127.0.0.1:' + os.environ.get('WEB_PORT', '8123')
 
 
 class CDP:
-    def __init__(self, port=PORT, match='127.0.0.1:8123'):
+    def __init__(self, port=PORT, match=WEB):
         tabs = json.load(urllib.request.urlopen('http://127.0.0.1:%d/json' % port))
         pages = [t for t in tabs if t.get('type') == 'page']
         page = next((t for t in pages if match in t.get('url', '')), pages[0])
@@ -23,7 +24,10 @@ class CDP:
         assert b' 101 ' in head.split(b'\r\n')[0], head
         self.id = 0
         self.events = []
+        self.cast = []  # screencast frames: (seconds, base64 jpeg)
         self.s.settimeout(30)
+        # The developer's Windows has animations off; without this the captures show the 'reduced motion' look.
+        self.call('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-motion', 'value': 'no-preference'}])
 
     def _read(self, n):
         while len(self.buf) < n:
@@ -79,7 +83,11 @@ class CDP:
                 if 'error' in m:
                     raise RuntimeError(m['error'])
                 return m['result']
-            if 'method' in m:
+            if m.get('method') == 'Page.screencastFrame':
+                self.cast.append((m['params']['metadata']['timestamp'], m['params']['data']))
+                self.id += 1
+                self._send(json.dumps({'id': self.id, 'method': 'Page.screencastFrameAck', 'params': {'sessionId': m['params']['sessionId']}}))
+            elif 'method' in m:
                 self.events.append(m['method'])
 
     def wait_event(self, name):
@@ -88,6 +96,13 @@ class CDP:
             if 'method' in m:
                 self.events.append(m['method'])
         self.events.remove(name)
+
+    def pump(self, seconds):
+        """Let the page run in real time while collecting screencast frames."""
+        end = time.time() + seconds
+        while time.time() < end:
+            self.call('Runtime.evaluate', expression='1')
+            time.sleep(0.01)
 
     def vt_pause(self):
         self.call('Emulation.setVirtualTimePolicy', policy='pause')
