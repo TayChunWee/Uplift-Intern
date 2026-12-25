@@ -196,6 +196,8 @@ The itch page (cover, banner, screenshots and the description text) was also pre
 
 > **2026-12-15：GitHub 仓库公开了**（https://github.com/TayChunWee/Uplift-Intern ）。itch 页面上还没有放源码链接：要不要放、放在哪儿由作者定；改页面文字属于"更新页面"，投票期间先不动。
 >
+> **2026-12-25 上午：第六轮（操作、停留时间、每帧开销、形状标记）也只在本地。** 作者要求不推送、不发布。`uplift-intern-web.zip` 没有重新生成，仍然和网页版一致。以后换包时，页面说明里的操作一栏要不要补上“方向键 / WASD 转星球、+ - 缩放、右键放下”由作者定（两份 README 已经写了）。
+>
 > **2026-12-25 凌晨：第五轮（大窗口里界面放大、动态效果开关）只在本地。** 作者要求这一轮不发布、不推送。`uplift-intern-web.zip` 没有重新生成，还是和网页版一致的那一份，可以照下一条直接上传。
 >
 > **2026-12-24 夜：itch 上现在欠一次上传。** 作者说“推送并更新”后，网页版已更新到第三、四轮优化之后的版本（`1798123583-cc7e`，对应提交 `c03f2e8` 的游戏文件），`uplift-intern-web.zip` 已重新生成（111 个文件，和仓库里的游戏文件逐个一致）。**作者要做的**：在 itch 的 Edit game 页传上新的 `uplift-intern-web.zip`，勾上 "This file will be played in the browser"，保存；旧文件先别删，新版在页面上能玩了再删。传完告诉 AI 核对。截图、动图、封面里还是旧的星球，要不要按新画面重拍等作者定。

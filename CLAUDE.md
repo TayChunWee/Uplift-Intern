@@ -104,6 +104,18 @@
   - 按窗口高度切换的样式用 `:root.short`，不要写 `@media (max-height: 800px)`：放大之后剩下的高度要折算。
   - 扫版面除了 800 和 1280 宽，还要看 1920×1080 和 2560×1440。
   - 动态效果用 `src/ui/motion.js` 的 `calm()`，样式写 `:where(:root.calm)`，不要再写 `@media (prefers-reduced-motion)`。开发机的 Windows 动画效果是关的，无头 Chrome 也跟着报“减少”：测演出时先用 CDP 的 `Emulation.setEmulatedMedia` 固定成 `no-preference`，不然看不到失败演出。
+- 2026-12-25 第六轮写在 GDD 第 11.22 节（做法是 AI 定的，待作者确认）。要点：
+  - 每个 `requestAnimationFrame` 循环都要用 `src/ui/pace.js` 的 `makePace()` 问一声“这次画不画”，不要直接每次刷新都画。
+  - 任何自己会消失的字，停留时间都用 `src/ui/reading.js` 算（`readSecs` / `cardSecs` / `toastSecs`），不要再写死秒数；测试会拿三种语言的默读速度核对。
+  - 滚轮和捏合用 `scale.js` 的 `isPinch` / `wheelZoom`，拖动用 `dragTurn` 加 `index.js` 的 `unTilt`（镜头斜着时，竖着拖要多转）。
+  - 右键和 Esc 都走 `app.js` 的 `letGo()`；键盘转星球是 `STEER`（按键位）和 `STEER_ZOOM`（按打出来的字：日文、德文键盘的加号不在同一个键上）。按住不放的重复按键也要 `preventDefault`，不然投放仓会跟着滚。
+  - 结局的字条弹出来之后 0.45 秒内的点击不算（`poppedAt`）。以后加会自己弹出来、上面有按钮的东西，也要防第二下误点。格子和日志条目上，双击的第二下（`ev.detail > 1`）不算。
+  - 顶点格式是每个点 6 个 32 位数（`glkit.js` 的 `WORDS`、`packNormal`、`packPair`），改格式时着色器、`cells.js`、`shadows.js` 一起改。
+  - 失败演出挑村至少要有 `finale.js` 的 `CROWD`（14）人；派位置用 `fromMiddle` 或跳着派，人不够时两边也要一样多。
+  - 天空由 `refreshSky` 决定要不要重画；菜单完全盖住星球时调 `planet.setCovered(true)`。
+  - 加载画面的语言和“减少动态”在 `index.html` 的内联脚本里先判断一遍，要和 `i18n.js`、`motion.js` 保持一致。
+  - 礼物的解读除了颜色还有形状（`style.css` 的 `--shape`），加新的地方时两样都要有。
+  - 电脑很忙时量性能：看线程 CPU 时间，不看经过的时间；先让页面跑几秒热身，不然刚编译的代码会显得特别慢（云有一次被量成占三分之一，其实不到一成）；浏览器脚本一次只跑一个。
 - 作者 2026-12-11 决定：一局约十分钟不缩短，新手容易失败也不放宽。不要再提议改这两点，除非作者问起。
 - 滚轮缩放以鼠标为中心（GDD 第 11.9 节，作者 2026-12-12 要求）：鼠标指着的那一点在缩放过程中留在鼠标底下（`index.js` 的 `holdZoomAnchor`）。不要改回对着画面中心缩放。星球半径是 160（`sim.js` 的 `PLANET_R`），在控制台里用 `project(p, 高度)` 时别填错。
 - 时间流速只有暂停、1×、2× 三档（作者 2026-12-12 决定去掉 3×），快捷键是空格、1、2（作者要求"不要只依靠鼠标点击"）。不要加回 3×。
