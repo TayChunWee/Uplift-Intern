@@ -42,6 +42,7 @@ import { isPinch, wheelZoom } from './planet/scale.js';
 import { createAudio } from './audio.js';
 import { applyMotion, calm, calmBySystem, setMotion } from './motion.js';
 import { makePace, slowDown } from './pace.js';
+import { focusKey, isGoOn, makeGuard, refocus, wantedName } from './input.js';
 import { applyUiScale, setUiSize, uiScale, uiSize, uiSizeMatters } from './uiscale.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
@@ -141,7 +142,8 @@ export function mountUI(root, { seed, debug }) {
   let state;
   let strategyRng;
   let reviewOpen = false;
-  let poppedAt = -1e9; // 结局的字条（回应、通知、评估表）是什么时候换上来的
+  const fresh = makeGuard(); // 画面刚换过（故事、开局、回应、通知、评估表……）：紧跟着的几下点击和按键不算
+  const openers = []; // 设置和确认框各是从哪个按钮打开的（只记用键盘的）：关掉之后焦点放回去，不用从头按 Tab
   let debugCollapsed = true; // 默认收起，免得挡住界面
   // armed：点选后等着点星球的东西；detail：说明卡正在讲的东西；speed：0 = 暂停，1、2 = 倍速
   const audio = createAudio();
@@ -225,6 +227,7 @@ export function mountUI(root, { seed, debug }) {
 
   /** 搭结构。只在开局、换语言、换时代、解锁、结局这类时候调用；平时每帧走 refresh() */
   function render() {
+    const at = focusKey(); // 下面几块整个重搭，焦点会丢：用键盘解锁一件物品，再按一下回车想拿起来，以前什么都不会发生
     renderTopbar(els.topbar, state, { debug });
     renderDossier(els.dossier, state, ui.lastSeen);
     renderCargo(els.cargo, state, ui);
@@ -240,6 +243,14 @@ export function mountUI(root, { seed, debug }) {
     renderCoach();
     refresh();
     updateTip();
+    if (document.activeElement === document.body) refocus(at); // 通知弹出来时焦点已经归它了，不要抢
+  }
+
+  /** 左栏的线索板单独重画（揭晓、观察之后）：键盘焦点留在原来的村名上 */
+  function redrawDossier() {
+    const at = focusKey();
+    renderDossier(els.dossier, state, ui.lastSeen);
+    if (document.activeElement === document.body) refocus(at);
   }
 
   /** 每帧：只更新会变的数字、进度和格子状态 */
@@ -417,6 +428,7 @@ export function mountUI(root, { seed, debug }) {
 
   // ───── 开新局的入场动画：星球从远处飞近，界面从四边滑进来。只是演出，这期间游戏时间不走 ─────
   function beginArrival() {
+    fresh.arm(true); // 连按空格跳过故事的人：后面几下不要按在刚开始的游戏上
     if (calm()) return endArrival();
     arriving = ARRIVE_TIME;
     root.classList.add('arriving');
@@ -649,8 +661,11 @@ export function mountUI(root, { seed, debug }) {
     planet.setSpeed(state.phase !== 'play' ? 1 : ui.menu ? (inTitle() && !started ? 1 : 0) : ui.speed);
   }
 
+  let menuDrawn = null; // 上一次画的是哪一页
   /** 菜单开着的时候游戏的时间不走（见 tick） */
   function drawMenu() {
+    const at = menuDrawn === ui.menu ? focusKey() : '';
+    menuDrawn = ui.menu;
     root.classList.toggle('in-title', inTitle());
     root.classList.toggle('in-menu', !!ui.menu);
     renderMenu(els.menu, {
@@ -669,9 +684,13 @@ export function mountUI(root, { seed, debug }) {
     syncPlanetSpeed();
     drawPhone();
     syncModal();
-    // 设置和确认框：键盘焦点挪进弹层
-    if (ui.menu === 'settings' || ui.menu === 'confirm') els.menu.querySelector('.btn.primary')?.focus({ preventScroll: true });
+    // 设置和确认框：刚打开时键盘焦点挪进弹层；在同一页里换了个选项就留在那个选项上。
+    // 以前每选一项焦点都跳到“返回”，再按一下回车就把设置关了
+    if (at) refocus(at);
+    else if (ui.menu === 'settings' || ui.menu === 'confirm') els.menu.querySelector('.btn.primary')?.focus({ preventScroll: true });
   }
+
+  const noteOpener = () => openers.push(document.activeElement?.matches?.(':focus-visible') ? focusKey() : '');
 
   function openMenu(screen) {
     endDrag(false);
@@ -681,6 +700,7 @@ export function mountUI(root, { seed, debug }) {
     if (screen === 'settings') ui.menuFrom = ui.menu === 'title' ? 'title' : 'game';
     else ui.menuFrom = 'title';
     ui.menu = screen;
+    if (screen === 'title') openers.length = 0;
     drawMenu();
   }
 
@@ -691,6 +711,7 @@ export function mountUI(root, { seed, debug }) {
     else if (!started) planet.setGame(state); // 主页面上借来的时代和礼物（showcase.js）收掉，从头长起
     started = true;
     ui.menu = null;
+    openers.length = 0;
     drawMenu();
     audio.play('tick');
     if (isNew && !quick) beginArrival();
@@ -719,6 +740,7 @@ export function mountUI(root, { seed, debug }) {
     story.then = then;
     ui.menuFrom = 'title';
     ui.menu = 'story';
+    fresh.arm(); // 双击“开始任务”（或连按两下回车）：第二下不要把故事整段跳过
     drawMenu();
     audio.duck(true); // 旁白底下的配乐压低一点
     updateStory(els.menu, 0, audio);
@@ -746,6 +768,7 @@ export function mountUI(root, { seed, debug }) {
     credits.then = then;
     ui.menuFrom = then === 'title' ? 'title' : 'game';
     ui.menu = 'credits';
+    fresh.arm();
     drawMenu();
     updateCredits(els.menu, 0);
   }
@@ -777,6 +800,8 @@ export function mountUI(root, { seed, debug }) {
 
   /** 弹确认框：kind = 'toTitle' / 'newRun' */
   function askConfirm(kind) {
+    noteOpener();
+    fresh.arm();
     ui.confirm = kind;
     ui.menuFrom = ui.menu === 'title' ? 'title' : 'game';
     ui.menu = 'confirm';
@@ -945,7 +970,7 @@ export function mountUI(root, { seed, debug }) {
     }
     if (ended) endRun(ended);
     if (structural) render();
-    else if (dossier) renderDossier(els.dossier, state, ui.lastSeen);
+    else if (dossier) redrawDossier();
   }
 
   // ───── 舞台底部的卡片：左边是地面镜头（planet/pip.js 画在里面），右边是一句话 ─────
@@ -1120,7 +1145,7 @@ export function mountUI(root, { seed, debug }) {
           signalStage = n;
           renderSignal(els.overlay, state, { stage: n });
           if (n === 3) audio.play('sparkle');
-          if (n === 4) poppedAt = performance.now();
+          if (n === 4) fresh.arm(true, performance.now() + 450); // 这几句是一整局等来的，多护一会儿
         }, ms)
       );
     step(1, 300);
@@ -1134,14 +1159,14 @@ export function mountUI(root, { seed, debug }) {
     if (!downfallAt) return;
     downfallAt = 0;
     reviewOpen = true;
-    poppedAt = performance.now();
+    fresh.arm(true);
     render();
   }
 
   /** 摆出任务中止通知或评估表 */
   function showReview() {
     reviewOpen = true;
-    poppedAt = performance.now();
+    fresh.arm(true);
     renderReview(els.overlay, state, { open: true, excuse, uncovered: ui.uncovered, curve: ui.curve, brink: ui.brink, last: ui.last });
   }
 
@@ -1151,7 +1176,7 @@ export function mountUI(root, { seed, debug }) {
     endTimers.forEach(clearTimeout);
     endTimers = [];
     signalStage = 4;
-    poppedAt = performance.now();
+    fresh.arm(true, performance.now() + 450);
     renderSignal(els.overlay, state, { stage: 4 });
     audio.play('sparkle');
   }
@@ -1292,7 +1317,7 @@ export function mountUI(root, { seed, debug }) {
         planet.scan(village);
         audio.play('observe');
         toast(t('toast.observe', { village: v.name, text: villageNote(state, v, res.revealed ? 'reveal' : 'clue') }), 9); // 花了能量换来的，多留一会儿
-        renderDossier(els.dossier, state, ui.lastSeen);
+        redrawDossier();
         planet.setLabels(state.villages.map((x, i) => (isVillageFounded(state, i) ? { text: tx(x.name), tag: villageTag(x) } : null)));
       } else if (!canObserve(state, village)) {
         toast(t('toast.observeNo'));
@@ -1381,12 +1406,14 @@ export function mountUI(root, { seed, debug }) {
     'menu-continue': () => enterGame(false),
     'menu-new': () => askConfirm('newRun'), // 手上还有一局：先问一句
     'open-settings': () => {
+      noteOpener();
       openMenu('settings');
       audio.play('tick');
     },
     'close-settings': () => {
       ui.menu = ui.menuFrom === 'title' ? 'title' : null;
       drawMenu();
+      refocus(openers.pop());
       audio.play('tick');
     },
     // 游戏中回主页面：先说清楚这一局会不会保存
@@ -1405,6 +1432,7 @@ export function mountUI(root, { seed, debug }) {
       ui.confirm = null;
       ui.menu = back;
       drawMenu();
+      refocus(openers.pop());
       audio.play('tick');
     },
     // 地面日志里的一行：点一下展开或收起居民说的那句话
@@ -1472,6 +1500,7 @@ export function mountUI(root, { seed, debug }) {
       }
       if (ui.armed?.kind === 'item' && ui.armed.id === id) ui.armed = null;
       else if (canDropItem(state, id)) {
+        kbdVillage = null; // 要重新按 Tab 选村。以前还记着上次那个村，刚拿起来又按了一下回车，礼物直接就投过去了
         ui.armed = { kind: 'item', id };
         audio.play('tick');
       } else if (state.phase === 'play') {
@@ -1488,6 +1517,7 @@ export function mountUI(root, { seed, debug }) {
     },
     'tile-observe': (el) => {
       if (state.phase !== 'play') return;
+      kbdVillage = null;
       ui.armed = ui.armed?.kind === 'observe' ? null : { kind: 'observe', id: 'observe' };
       audio.play('tick');
       mutedTile = el; // 点过就不用再看说明：鼠标停在原处也别挡着画面
@@ -1496,6 +1526,7 @@ export function mountUI(root, { seed, debug }) {
     },
     'tile-gather': (el) => {
       if (state.phase !== 'play') return;
+      kbdVillage = null;
       ui.armed = ui.armed?.kind === 'gather' ? null : { kind: 'gather', id: 'gather' };
       audio.play('tick');
       mutedTile = el; // 点过就不用再看说明：鼠标停在原处也别挡着画面
@@ -1511,8 +1542,7 @@ export function mountUI(root, { seed, debug }) {
       ui.lastSeen = Number(el.dataset.village);
       planet.visit(ui.lastSeen);
       audio.play('tick');
-      renderDossier(els.dossier, state, ui.lastSeen);
-      els.dossier.querySelector(`[data-village="${ui.lastSeen}"]`)?.focus({ preventScroll: true }); // 重画后把键盘焦点放回原处
+      redrawDossier();
     },
     // 线索板里的一件礼物：用地面镜头去看它现在的样子；太早的已经不在地上了，就转到那个村
     'gift-watch': (el) => {
@@ -1597,21 +1627,27 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('pointerdown', audio.unlock, true);
   window.addEventListener('keydown', audio.unlock, true);
   // 入场动画放到一半时点一下或按任意键：直接跳过
-  const skipArrival = () => {
-    if (arriving > 0 && arriving < ARRIVE_TIME - 0.3) endArrival();
+  const skipArrival = (ev) => {
+    if (!(arriving > 0)) return;
+    if (arriving < ARRIVE_TIME - 0.3) endArrival();
+    // 空格、回车、Esc 到这里就用完了。以前跳过动画的那一下空格顺便把游戏暂停了，Esc 顺便弹出了设置（第一局是把刚打开的简报关掉）
+    if (ev.type !== 'keydown' || !isGoOn(ev)) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    fresh.arm(true);
   };
   window.addEventListener('pointerdown', skipArrival, true);
   window.addEventListener('keydown', skipArrival, true);
 
   root.addEventListener('click', (ev) => {
-    if (suppressClick) return; // 刚结束一次拖拽，这次点击不算
+    if (suppressClick || drag?.started) return; // 刚结束一次拖拽，或者正拖着东西时碰到了回车：这次点击不算
     const el = ev.target.closest('[data-action]');
     if (!el || !root.contains(el) || el.disabled) return;
-    // 连点两下跳过演出：第二下会正好落在刚弹出来的通知上，点中"再来一局"的话，一眼都没看到是怎么失败的。
-    // 用点击本身的时间，不用现在的时间：通知搭出来要一会儿，机器慢的时候第二下排着队，轮到它已经过了半秒
-    if (ev.timeStamp - poppedAt < 450 && els.overlay.contains(el)) return;
-    // 格子长得像桌面图标，很多人习惯双击。第二下不算，不然刚选上又马上收起来，看着像点了没反应；神迹放完还会紧跟一句"还没好"
-    if (ev.detail > 1 && /^(tile-|feed-toggle)/.test(el.dataset.action)) return;
+    // 连点两下跳过演出：第二下会正好落在刚弹出来的通知上，点中"再来一局"的话，一眼都没看到是怎么失败的
+    if (els.overlay.contains(el) && fresh.blocks(ev.timeStamp)) return;
+    // 格子长得像桌面图标，很多人习惯双击。第二下不算，不然刚选上又马上收起来，看着像点了没反应；神迹放完还会紧跟一句"还没好"。
+    // 菜单里也一样；画面已经换过了的话哪儿都不算：故事的“跳过”和游戏里的齿轮在同一个角上，双击跳过会把设置点开
+    if (ev.detail > 1 && (/^(tile-|feed-toggle)/.test(el.dataset.action) || els.menu.contains(el) || fresh.blocks(ev.timeStamp))) return;
     actions[el.dataset.action]?.(el, ev);
   });
 
@@ -1662,16 +1698,25 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.repeat) {
-      // 按住不放时浏览器会连着发重复的按键。这些也要拦，不然星球在转，投放仓和日志也跟着一路滚到底
-      if (steering.has(ev.code) || (ev.code === 'Space' && !ui.menu && state.phase === 'play')) ev.preventDefault();
+      // 按住不放时浏览器会连着发重复的按键。这些也要拦，不然星球在转，投放仓和日志也跟着一路滚到底。
+      // 按住的回车会被当成一下接一下的点击：按钮上按久一点，确认框刚弹出来就被点掉，格子一秒里收放十几次
+      if (steering.has(ev.code) || /Enter$/.test(ev.code) || (ev.code === 'Space' && !ui.menu && state.phase === 'play')) ev.preventDefault();
       return;
     }
-    // 结局的演出：空格、回车、Esc 直接跳到下一步。刚开演的那一下不算，免得把"正想暂停"的空格当成跳过
-    const goOn = ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Escape';
-    if (goOn && !ui.menu && (downfallAt || (signalStage >= 0 && signalStage < 4 && !reviewOpen))) {
+    const goOn = isGoOn(ev);
+    // 画面刚换过，这一下还是冲着上一个画面来的。设置开着时的 Esc 除外：那就是要关掉它
+    if (goOn && !(ev.code === 'Escape' && ui.menu === 'settings') && fresh.blocks(ev.timeStamp, true)) {
       ev.preventDefault();
-      if (!downfallAt) skipSignal();
-      else if (performance.now() - downfallAt > 800) endDownfall();
+      return;
+    }
+    // 结局的演出：空格、回车、Esc 直接跳到下一步。刚开演的那一下不算，免得把"正想暂停"的空格当成跳过。
+    // 回应出来之后空格、回车接着往下走，不用再去找鼠标
+    if (goOn && !ui.menu && (downfallAt || (signalStage >= 0 && !reviewOpen && (signalStage < 4 || ev.code !== 'Escape')))) {
+      ev.preventDefault();
+      if (downfallAt) {
+        if (performance.now() - downfallAt > 800) endDownfall();
+      } else if (signalStage < 4) skipSignal();
+      else actions['open-review']();
       return;
     }
     // Esc：游戏里打开设置；设置开着就关掉
@@ -1737,7 +1782,8 @@ export function mountUI(root, { seed, debug }) {
     if (ev.code === 'Tab') {
       ev.preventDefault();
       const at = vs.findIndex((v) => v.id === kbdVillage);
-      const next = vs[(at + (ev.shiftKey ? -1 : 1) + vs.length) % vs.length] ?? vs[0];
+      // 头一下选正对着镜头的那个村（多半就是刚才投过的），接着按才换下一个
+      const next = at < 0 ? vs.find((v) => v.id === planet.inFront()[0]) ?? vs[0] : vs[(at + (ev.shiftKey ? -1 : 1) + vs.length) % vs.length];
       kbdVillage = next.id;
       planet.focus?.(next.id);
       toast(t('toast.kbdPick', { village: next.name }));
@@ -1854,10 +1900,7 @@ export function mountUI(root, { seed, debug }) {
     if (drag.kind === 'miracle') return -1; // 神迹对整个星球生效，不用找村子
     const row = under?.closest?.('.dossier li')?.querySelector('[data-village]');
     const seen = row ? Number(row.dataset.village) : over ? planet.farLabelAt(x, y) : -1;
-    // 鼠标停着没动，是星球转着转着把别的村名送到了鼠标底下：不算想去那儿，不然会一个村接一个村自己转下去。挪开再回来才算
-    if (!moved && seen !== drag.turnTo) drag.passing = seen;
-    else if (seen !== drag.passing) drag.passing = -1;
-    const at = seen === drag.passing ? -1 : seen;
+    const at = wantedName(drag, seen, moved);
     if (at !== drag.turnTo) {
       clearTimeout(drag.turning);
       drag.turnTo = at;

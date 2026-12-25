@@ -23,6 +23,7 @@ import { envyAfter } from '../src/ui/lines.js';
 import { scaleFor, UI_SIZES } from '../src/ui/uiscale.js';
 import { makePace, slowDown } from '../src/ui/pace.js';
 import { cardSecs, readSecs, toastSecs } from '../src/ui/reading.js';
+import { makeGuard, wantedName } from '../src/ui/input.js';
 import { dragTurn, isPinch, wheelZoom } from '../src/ui/planet/scale.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
@@ -1182,4 +1183,38 @@ test('平衡（慢）：200 个种子对基准', { skip: !SLOW && '加 --slow �
   assert.ok(Math.abs(c.F - 74) <= 12, `careful 失败 ${c.F}，基准 74`);
   assert.ok(Math.abs(c.S - 48) <= 12, `careful 评 S ${c.S}，基准 48`);
   assert.equal(r.F, 200, '乱按也能通关了');
+});
+
+test('误触：画面刚换过时紧跟着的几下不算；连着按多少下都漏不过去，停一停再按才算', () => {
+  const g = makeGuard(450);
+  assert.equal(g.blocks(0, true), false, '还没换过画面，不该挡');
+  // 故事被跳过、游戏刚开始：还在一秒按四五下的人，哪一下都不能把时间按走
+  g.arm(true, 1000);
+  for (let at = 1100; at < 4000; at += 230) assert.equal(g.blocks(at, true), true, `${at} 毫秒那一下漏过去了`);
+  assert.equal(g.blocks(3860 + 460, true), false, '停过一会儿再按，应该算');
+  // 能跳过的画面（故事、名单）：不能让一直按着想跳过的人反而跳不掉
+  g.arm(false, 10000);
+  assert.equal(g.blocks(10200, true), true);
+  assert.equal(g.blocks(10440, true), true);
+  assert.equal(g.blocks(10460, true), false);
+  // 鼠标：瞄准了按钮连点，过了那一小会儿就该有反应
+  g.arm(true, 20000);
+  assert.equal(g.blocks(20300), true);
+  assert.equal(g.blocks(20460), false);
+  // 机器慢：事件是换画面之前就发生的，轮到处理时已经晚了，照样不算
+  assert.equal(g.blocks(19900, true), true);
+});
+
+test('拖着东西停在村名上：只有自己挪过去的才转，星球转动时滑到鼠标底下的不算', () => {
+  const d = { turnTo: -1, passing: -1 };
+  const see = (name, moved) => (d.turnTo = wantedName(d, name, moved));
+  assert.equal(see(2, true), 2, '挪到村名上');
+  assert.equal(see(2, false), 2, '停着不动，还是想去那儿');
+  assert.equal(see(-1, false), -1, '星球转过去了，村名离开鼠标');
+  assert.equal(see(4, false), -1, '另一个村名滑到鼠标底下');
+  assert.equal(see(4, true), -1, '手抖了一下，还在那块名牌上');
+  assert.equal(see(1, false), -1, '又滑过来一个');
+  assert.equal(see(-1, true), -1, '挪开');
+  assert.equal(see(1, true), 1, '自己挪回来，才算');
+  assert.equal(see(3, true), 3, '直接挪到另一块上');
 });
