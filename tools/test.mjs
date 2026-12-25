@@ -1189,18 +1189,19 @@ test('误触：画面刚换过时紧跟着的几下不算；连着按多少下�
   const g = makeGuard(450);
   assert.equal(g.blocks(0, true), false, '还没换过画面，不该挡');
   // 故事被跳过、游戏刚开始：还在一秒按四五下的人，哪一下都不能把时间按走
-  g.arm(true, 1000);
+  g.arm(true, 0, 1000);
   for (let at = 1100; at < 4000; at += 230) assert.equal(g.blocks(at, true), true, `${at} 毫秒那一下漏过去了`);
   assert.equal(g.blocks(3860 + 460, true), false, '停过一会儿再按，应该算');
   // 能跳过的画面（故事、名单）：不能让一直按着想跳过的人反而跳不掉
-  g.arm(false, 10000);
+  g.arm(false, 0, 10000);
   assert.equal(g.blocks(10200, true), true);
   assert.equal(g.blocks(10440, true), true);
   assert.equal(g.blocks(10460, true), false);
   // 鼠标：瞄准了按钮连点，过了那一小会儿就该有反应
-  g.arm(true, 20000);
+  g.arm(true, 450, 20000);
   assert.equal(g.blocks(20300), true);
   assert.equal(g.blocks(20460), false);
+  assert.equal(g.blocks(20460, true), true, '按键另外多挡一会儿');
   // 机器慢：事件是换画面之前就发生的，轮到处理时已经晚了，照样不算
   assert.equal(g.blocks(19900, true), true);
 });

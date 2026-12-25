@@ -377,8 +377,10 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     idleFor = 0;
   }
 
-  /** 键盘按着方向键（往哪边看）、加减号（拉近拉远）。v = [往右, 往上, 拉近]，松开就传 0 */
-  function steer(v) {
+  let steerAt = null;
+  /** 键盘按着方向键（往哪边看）、加减号（拉近拉远）。v = [往右, 往上, 拉近]，松开就传 0。at()：以屏幕上哪一点为中心缩放，返回空就是画面正中 */
+  function steer(v, at = null) {
+    steerAt = at;
     if (v.some(Boolean)) {
       releaseShow();
       focus = null;
@@ -398,7 +400,10 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     const turn = STEER_PX * radPerPx() * dt;
     // 往右看 = 星球往左转。镜头斜着看地面时，竖着要多转一些，看起来才和横着一样快
     Q = qMul(qAxisAngle([1, 0, 0], (y * turn) / Math.cos(cam.tilt)), qMul(qAxisAngle([0, 1, 0], -x * turn), Q));
-    if (near) zoom = clamp(zoom * Math.exp(near * 1.7 * dt), ZOOM_MIN, ZOOM_MAX);
+    if (!near) return;
+    const at = steerBy[0] || steerBy[1] ? null : steerAt?.();
+    if (at) anchorAt(at[0], at[1]);
+    zoom = clamp(zoom * Math.exp(near * 1.7 * dt), ZOOM_MIN, ZOOM_MAX);
   }
 
   // ───── 选落点：屏幕坐标 ↔ 星球表面 ─────
@@ -434,6 +439,13 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     const c = Math.cos(cam.tilt);
     const s = Math.sin(cam.tilt);
     return norm([h[0], h[1] * c - h[2] * s, h[1] * s + h[2] * c]);
+  }
+
+  /** 接下来的缩放以屏幕上的 (x, y) 为中心：记下它现在指着星球上的哪一点（连续缩放、鼠标没挪开时沿用上一次记下的） */
+  function anchorAt(x, y) {
+    if (zoomAnchor && Math.hypot(x - zoomAnchor.x, y - zoomAnchor.y) < 4) return;
+    const h = rayHit(x, y);
+    zoomAnchor = h ? { p: viewToLocal(h), x, y } : null;
   }
 
   /**
@@ -1918,12 +1930,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
     (ev) => {
       ev.preventDefault();
       releaseShow();
-      // 以鼠标为中心：记下鼠标现在指着星球上的哪一点（连续滚动、鼠标没挪开时沿用上一次记下的）
-      const same = zoomAnchor && Math.hypot(ev.clientX - zoomAnchor.x, ev.clientY - zoomAnchor.y) < 4;
-      if (!same) {
-        const h = rayHit(ev.clientX, ev.clientY);
-        zoomAnchor = h ? { p: viewToLocal(h), x: ev.clientX, y: ev.clientY } : null;
-      }
+      anchorAt(ev.clientX, ev.clientY);
       if (zoomAnchor) {
         focus = null;
         spinVel = [0, 0];

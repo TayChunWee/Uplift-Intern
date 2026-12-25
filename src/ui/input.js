@@ -9,19 +9,22 @@ export const isGoOn = (ev) => ['Space', 'Enter', 'NumpadEnter', 'Escape'].includ
  * 画面刚换过（arm）之后的一小会儿，blocks 返回 true：这一下还是冲着上一个画面来的，不算。
  * at 用事件自己的 timeStamp，不用现在的时间：机器慢的时候第二下排着队，轮到它已经过了半秒。
  * steady：连着按的键全都不算，停一停再按才算（按多快都漏不过去）。用在按错了会有后果的地方；
- * 故事、名单这种能跳过的画面不用它，不然一直按着想跳过的人反而跳不掉。鼠标点击也不算在内：瞄准了按钮才点，是认真的。
+ * 故事、名单这种能跳过的画面不用它，不然一直按着想跳过的人反而跳不掉。
+ * extra：按键再多挡这么久。steady 和 extra 都只管按键：鼠标要瞄准了按钮才点得中，过了 wait 就是认真的。
  */
 export function makeGuard(wait = 450) {
-  let until = -Infinity;
+  let until = -Infinity; // 鼠标挡到什么时候
+  let keysUntil = -Infinity; // 按键挡到什么时候
   let keep = false;
   return {
-    arm(steady = false, now = performance.now()) {
+    arm(steady = false, extra = 0, now = performance.now()) {
       until = now + wait;
+      keysUntil = until + extra;
       keep = steady;
     },
     blocks(at, byKey = false) {
-      if (at >= until) return false;
-      if (byKey && keep) until = Math.max(until, at + wait);
+      if (at >= (byKey ? keysUntil : until)) return false;
+      if (byKey && keep) keysUntil = Math.max(keysUntil, at + wait);
       return true;
     },
   };

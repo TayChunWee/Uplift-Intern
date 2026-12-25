@@ -507,6 +507,26 @@ export function mountUI(root, { seed, debug }) {
     return ui.detail?.kind === 'miracle' ? MIRACLE_BY_ID[ui.detail.id].effects : null;
   }
 
+  /** 这里不能投：写在鼠标旁边，下面一行是原因，不用松了手、点了一下才知道 */
+  const badSpot = (why) => `${t('drop.no')}\n${t(`drop.why.${why}`)}`;
+
+  /** 拿着“观察”停在一个村子上：哪个村、已经看出多少 */
+  function observeLabel(village) {
+    const v = state.villages[village];
+    const note = v.scans >= MAX_SCANS ? t('observe.known') : villageTag(v);
+    return tx(v.name) + (note ? `\n${note}` : '');
+  }
+
+  /** 鼠标旁边的小牌子写什么。no = true 时前面加禁止标志 */
+  function fillTag(g, label, no) {
+    const key = (no ? '!' : '') + label;
+    if (g._key === key) return;
+    g._key = key;
+    g.replaceChildren();
+    if (no) g.insertAdjacentHTML('afterbegin', icon('misc', 'forbid'));
+    g.append(label);
+  }
+
   /** 已经观察清楚的村子：这件东西在那里会被看成什么的概率。没摸清的村返回空串 */
   function villageOdds(itemId, village) {
     if (village < 0 || !isVillageRevealed(state, village)) return '';
@@ -528,24 +548,29 @@ export function mountUI(root, { seed, debug }) {
     const a = ui.armed;
     const done = justGot(x, y);
     let warn = false;
+    let no = false;
     let odds = '';
     let label = done ? got.text : '';
     aim = { x, y, local: null };
-    if (!done && a?.kind === 'gather' && !drag && !ui.menu && canGather(state) && document.elementFromPoint(x, y) === els.canvas) {
-      const hit = planet.pick(x, y);
-      const probe = hit && planet.probe(hit.p);
+    const hit = !done && a && !drag && !ui.menu && state.phase === 'play' && document.elementFromPoint(x, y) === els.canvas ? planet.pick(x, y) : null;
+    if (hit && a.kind === 'gather' && canGather(state)) {
+      const probe = planet.probe(hit.p);
       if (probe) {
         label = gatherLabel(probe);
         aim.local = probe.village >= 0 ? SAMPLE_BY_ID[probe.kind].local : null;
       }
-    }
-    if (a?.kind === 'item' && !drag && !ui.menu && state.phase === 'play' && document.elementFromPoint(x, y) === els.canvas) {
-      const hit = planet.pick(x, y);
-      const envy = hit?.ok ? envyOf(state, hit.village) : 0;
+    } else if (hit && a.kind === 'item') {
+      const envy = hit.ok ? envyOf(state, hit.village) : 0;
       warn = envy > 0;
+      no = !hit.ok;
       if (warn) aim.local = envyCost(envy);
-      if (hit?.ok) odds = villageOdds(a.id, hit.village);
+      if (no) label = badSpot(hit.why);
+      else odds = villageOdds(a.id, hit.village);
+    } else if (hit && a.kind === 'observe' && hit.village >= 0) {
+      label = observeLabel(hit.village);
+      warn = state.villages[hit.village].scans >= MAX_SCANS;
     }
+    document.body.classList.toggle('aim-no', no);
     if (!warn && !odds && !label) {
       armTip?.remove();
       armTip = null;
@@ -555,10 +580,9 @@ export function mountUI(root, { seed, debug }) {
       armTip = document.createElement('div');
       document.body.appendChild(armTip);
     }
-    armTip.className = `drag-ghost${warn ? ' warn' : done ? ' got' : ''}`;
+    armTip.className = `drag-ghost${no ? ' no' : warn ? ' warn' : done ? ' got' : ''}`;
     const name = label || (warn ? t('drop.envy', { name: ITEM_BY_ID[a.id].name }) : tx(ITEM_BY_ID[a.id].name));
-    const text = odds ? `${name}\n${odds}` : name;
-    if (armTip.textContent !== text) armTip.textContent = text;
+    fillTag(armTip, odds ? `${name}\n${odds}` : name, no);
     armTip.style.transform = atMouse(x, y);
   }
 
@@ -610,7 +634,7 @@ export function mountUI(root, { seed, debug }) {
     const a = ui.armed;
     const idle = idleTip() ?? festTip();
     nudge(idle?.tile ?? '');
-    if (armTip && a?.kind !== 'item' && (a?.kind !== 'gather' || !canGather(state)) && !justGot(aim.x, aim.y)) armedHover(-1, -1); // 已经不在点选状态了：收起提醒
+    if (armTip && !a && !justGot(aim.x, aim.y)) armedHover(-1, -1); // 已经不在点选状态了：收起提醒
     const carrying = !!drag?.started && drag.kind !== 'miracle';
     const text = carrying
       ? t('stage.dragTurn')
@@ -1147,7 +1171,7 @@ export function mountUI(root, { seed, debug }) {
           signalStage = n;
           renderSignal(els.overlay, state, { stage: n });
           if (n === 3) audio.play('sparkle');
-          if (n === 4) fresh.arm(true, performance.now() + 450); // 这几句是一整局等来的，多护一会儿
+          if (n === 4) fresh.arm(true, 450); // 这几句是一整局等来的，按键多护一会儿
         }, ms)
       );
     step(1, 300);
@@ -1178,7 +1202,7 @@ export function mountUI(root, { seed, debug }) {
     endTimers.forEach(clearTimeout);
     endTimers = [];
     signalStage = 4;
-    fresh.arm(true, performance.now() + 450);
+    fresh.arm(true, 450);
     renderSignal(els.overlay, state, { stage: 4 });
     audio.play('sparkle');
   }
@@ -1683,7 +1707,12 @@ export function mountUI(root, { seed, debug }) {
   // 加减号认打出来的字，不认键的位置：日文键盘的加号是 Shift 加分号，德文键盘的加号、减号也在别处
   const STEER_ZOOM = { '+': [0, 0, 1], '=': [0, 0, 1], '-': [0, 0, -1], _: [0, 0, -1] };
   const steering = new Map(); // 正按着的键 → 往哪边
-  const steer = () => planet.steer([0, 1, 2].map((k) => Math.sign([...steering.values()].reduce((n, way) => n + way[k], 0))));
+  /** 手里拿着东西、鼠标又在星球上：按加减号就以鼠标为中心缩放（和滚轮一样），瞄着的那块地不会跑掉 */
+  const heldAt = () => {
+    const at = drag?.started ? drag : ui.armed ? aim : null;
+    return at && document.elementFromPoint(at.x, at.y) === els.canvas ? [at.x, at.y] : null;
+  };
+  const steer = () => planet.steer([0, 1, 2].map((k) => Math.sign([...steering.values()].reduce((n, way) => n + way[k], 0))), heldAt);
   function steerStop() {
     if (!steering.size) return;
     steering.clear();
@@ -1896,17 +1925,6 @@ export function mountUI(root, { seed, debug }) {
     audio.play('refuse');
   }
 
-  /** 跟着鼠标走的小标签。no = true 时变红，前面加禁止标志 */
-  function setGhost(label, no) {
-    const g = drag.ghost;
-    const key = (no ? '!' : '') + label;
-    if (g._key === key) return;
-    g._key = key;
-    g.replaceChildren();
-    if (no) g.insertAdjacentHTML('afterbegin', icon('misc', 'forbid'));
-    g.append(label);
-  }
-
   const TURN_HOLD = 420; // 停多久算"想去那个村"（毫秒）。比路过久，又不用等
 
   /**
@@ -1967,7 +1985,7 @@ export function mountUI(root, { seed, debug }) {
       drag.far = !!hit && !hit.ok;
       drag.why = hit ? hit.why : null;
       planet.setHover(hit ? { village: hit.ok ? hit.village : -1, p: hit.p, itemId: drag.id, bad: !hit.ok } : null);
-      if (drag.far) label = t('drop.no');
+      if (drag.far) label = badSpot(drag.why);
       // 这个村已经比别人多收了好几件：照样能投，但提醒一句别的村会不满
       const envy = drag.hit ? envyOf(state, hit.village) : 0;
       drag.envy = envy > 0;
@@ -1978,10 +1996,11 @@ export function mountUI(root, { seed, debug }) {
     } else {
       drag.hit = hit && hit.village >= 0 ? hit : null;
       drag.far = !!hit && !drag.hit;
+      if (drag.hit) label = observeLabel(drag.hit.village);
       planet.setHover(drag.hit ? { village: drag.hit.village, p: null, itemId: null } : null);
     }
     const no = drag.kind === 'item' && drag.far;
-    setGhost(label, no);
+    fillTag(drag.ghost, label, no);
     drag.ghost.classList.toggle('ok', !!drag.hit);
     drag.ghost.classList.toggle('far', drag.far && !no);
     drag.ghost.classList.toggle('no', no);
@@ -2112,6 +2131,14 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('blur', () => setAway(true));
   window.addEventListener('focus', () => setAway(false));
   document.addEventListener('visibilitychange', () => setAway(document.hidden || !document.hasFocus()));
+
+  // 一局玩到一半，手滑关了页面、碰到鼠标侧键的“后退”、按着 W 转星球时带到了 Ctrl（Ctrl+W 是关标签页）：
+  // 这一局就没了，先让浏览器问一声。刚开局不问；调试模式不问，免得挡住自动化测试
+  if (!debug) window.addEventListener('beforeunload', (ev) => {
+    if (!started || state.phase !== 'play' || state.tick < 20 * CONFIG.tps) return;
+    ev.preventDefault();
+    ev.returnValue = true; // 老一点的浏览器认这个
+  });
 
   // 窗口变大小（也包括进出全屏）：界面重新算该放大几倍
   window.addEventListener('resize', () => {
