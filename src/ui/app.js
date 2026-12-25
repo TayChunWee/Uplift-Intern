@@ -1817,10 +1817,11 @@ export function mountUI(root, { seed, debug }) {
   window.addEventListener('keydown', (ev) => ev.code === 'Space' && !ev.repeat && (spaceUsed = ev.defaultPrevented));
   window.addEventListener('keyup', (ev) => ev.code === 'Space' && spaceUsed && ev.preventDefault());
 
-  /** 用键盘玩的人焦点落空时（开局、回退、按钮跟着卡片一起收走了）放回投放仓，不用从顶栏再一路按过来 */
+  /** 用键盘玩的人焦点落空时（开局、回退、按钮跟着卡片一起收走了）放回投放仓，不用从顶栏再一路按过来。收起评估表之后放在能再打开它的按钮上 */
   function keepFocus() {
-    if (!tabbing || ui.menu || reviewOpen || state.phase !== 'play' || arriving > 0 || document.activeElement !== document.body || !document.hasFocus()) return;
-    els.cargo.querySelector(COACH[coach] === 'drop' ? '.tile[data-id="ember"]' : '.tile[tabindex="0"]')?.focus({ preventScroll: true });
+    if (!tabbing || ui.menu || reviewOpen || downfallAt || signalStage >= 0 || arriving > 0 || document.activeElement !== document.body || !document.hasFocus()) return;
+    const home = state.phase !== 'play' ? '#topbar .tb-years' : COACH[coach] === 'drop' ? '#cargo .tile[data-id="ember"]' : '#cargo .tile[tabindex="0"]';
+    root.querySelector(home)?.focus({ preventScroll: true });
   }
 
   /** 键盘选中的地方：在星球上画出圈来，物品悬在上头，和拖着的时候一样。at = null 收起 */

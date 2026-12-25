@@ -5044,6 +5044,23 @@ body,
 }
 /* 再窄（800 宽左右）：以前页面被最小宽度撑到 844，右边一截够不着 */
 @media (max-width: 860px) {
+  /* 预告的数字要写得全，放不下时先收短名字：英文的 Contentment 太长，“50 → 46”以前只剩“50 …” */
+  .stat:not(.tech) .stat-head {
+    gap: 4px;
+  }
+  .stat:not(.tech) .stat-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat:not(.tech) .stat-val {
+    flex: none;
+    word-spacing: -1px;
+  }
+  .stat-alarm:empty {
+    display: none;
+  }
+
   .console {
     min-width: 740px;
   }
