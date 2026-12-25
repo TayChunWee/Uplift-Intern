@@ -23,7 +23,7 @@ import { envyAfter } from '../src/ui/lines.js';
 import { scaleFor, UI_SIZES } from '../src/ui/uiscale.js';
 import { makePace, slowDown } from '../src/ui/pace.js';
 import { cardSecs, readSecs, toastSecs } from '../src/ui/reading.js';
-import { makeGuard, wantedName } from '../src/ui/input.js';
+import { losesRun, makeGuard, wantedName } from '../src/ui/input.js';
 import { dragTurn, isPinch, wheelZoom } from '../src/ui/planet/scale.js';
 import { newLull, noteLull, festivalsDue, heldFestival } from '../src/ui/lull.js';
 import { SAMPLES, SAMPLE_IDS, RECIPES, STARTING_ITEMS } from '../data/samples.js';
@@ -1204,6 +1204,26 @@ test('误触：画面刚换过时紧跟着的几下不算；连着按多少下�
   assert.equal(g.blocks(20460, true), true, '按键另外多挡一会儿');
   // 机器慢：事件是换画面之前就发生的，轮到处理时已经晚了，照样不算
   assert.equal(g.blocks(19900, true), true);
+});
+
+test('误关页面：玩过一会儿、这一局还能接着玩才先问；失败了还能回退的也问，回到主页面就不问了', () => {
+  const s = S.createGame('leave');
+  s.tick = 20 * CONFIG.tps - 1;
+  assert.equal(losesRun(s, false), false, '刚开局，没什么可丢的');
+  s.tick++;
+  assert.equal(losesRun(s, false), true, '玩满 20 秒');
+  assert.equal(losesRun(s, true), true, '玩到一半回到主页面：还能点“继续”');
+  // 真的打到失败：通知上有“特批回退”，这时误关了一样丢一局
+  autoPlayToEnd(s, makeStrategyRng(s, 'random'), 'random');
+  assert.ok(s.failed && S.canRollback(s), '这一局应该是失败了、还能回退');
+  assert.equal(losesRun(s, false), true, '失败了，还能回退');
+  assert.equal(losesRun(s, true), false, '失败后回到主页面：只能开新的一局');
+  S.rollback(s);
+  assert.equal(losesRun(s, false), s.tick >= 20 * CONFIG.tps, '回退之后和平时一样');
+  autoPlayToEnd(s, makeStrategyRng(s, 'random'), 'random');
+  assert.ok(s.failed);
+  assert.equal(losesRun(s, false), false, '回退用过了，又失败了：这一局真的完了');
+  assert.equal(losesRun({ ...s, failed: false, ending: 'answered' }, false), false, '通关了');
 });
 
 test('拖着东西停在村名上：只有自己挪过去的才转，星球转动时滑到鼠标底下的不算', () => {

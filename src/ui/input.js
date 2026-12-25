@@ -1,6 +1,8 @@
-// 一次点击、一次按键算不算数，键盘焦点停在哪儿。
+// 一次点击、一次按键算不算数，误关页面要不要先问，键盘焦点停在哪儿。
 // 画面自己换掉的那一刻最容易误触：连按空格的人想跳过故事，第二下却按在了刚开始的游戏上，时间就走了起来。
-// 前三个不碰 DOM，tools/test.mjs 有测试。
+// 前四个不碰 DOM，tools/test.mjs 有测试。
+import { CONFIG } from '../../data/config.js';
+import { canRollback } from '../state.js';
 
 /** 空格、回车、Esc：各种演出里都当“跳过、下一步”用 */
 export const isGoOn = (ev) => ['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(ev.code);
@@ -40,6 +42,14 @@ export function wantedName(d, seen, moved) {
   else if (seen !== d.passing) d.passing = -1;
   return seen === d.passing ? -1 : seen;
 }
+
+/**
+ * 现在关掉页面，会不会丢掉一局（进度不存，关了就没了）：玩过一会儿，而且这一局还能接着玩。
+ * 失败了但还能特批回退的也算；已经回到主页面（atTitle）的不算，从那里只能开新的一局。
+ * 20 秒是游戏里的时间：2 倍速时真实只过 10 秒，暂停着的时间不算。
+ */
+export const losesRun = (state, atTitle) =>
+  state.tick >= 20 * CONFIG.tps && (state.phase === 'play' || (canRollback(state) && !atTitle));
 
 const MARKS = ['action', 'stat', 'kind', 'id', 'village', 'index', 'speed', 'lang', 'size', 'motion', 'on', 'vol'];
 

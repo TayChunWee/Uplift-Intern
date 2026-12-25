@@ -43,7 +43,7 @@ import { isPinch, wheelZoom } from './planet/scale.js';
 import { createAudio } from './audio.js';
 import { applyMotion, calm, calmBySystem, setMotion } from './motion.js';
 import { makePace, slowDown } from './pace.js';
-import { focusKey, isGoOn, makeGuard, refocus, rove, wantedName } from './input.js';
+import { focusKey, isGoOn, losesRun, makeGuard, refocus, rove, wantedName } from './input.js';
 import { applyUiScale, setUiSize, uiScale, uiSize, uiSizeMatters } from './uiscale.js';
 
 const COACH_KEY = 'upliftIntern.coachDone';
@@ -2201,9 +2201,10 @@ export function mountUI(root, { seed, debug }) {
   document.addEventListener('visibilitychange', () => setAway(document.hidden || !document.hasFocus()));
 
   // 一局玩到一半，手滑关了页面、碰到鼠标侧键的“后退”、按着 W 转星球时带到了 Ctrl（Ctrl+W 是关标签页）：
-  // 这一局就没了，先让浏览器问一声。刚开局不问；调试模式不问，免得挡住自动化测试
+  // 这一局就没了，先让浏览器问一声。什么时候算有一局可丢，见 losesRun；调试模式不问，免得挡住自动化测试
   if (!debug) window.addEventListener('beforeunload', (ev) => {
-    if (!started || state.phase !== 'play' || state.tick < 20 * CONFIG.tps) return;
+    if (!started || !losesRun(state, inTitle())) return;
+    steerStop(); // 按着 W 碰到 Ctrl+W：松开 W 时确认框正开着，这边收不到，选了“留下”星球会一直转下去
     ev.preventDefault();
     ev.returnValue = true; // 老一点的浏览器认这个
   });
