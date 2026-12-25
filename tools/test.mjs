@@ -1219,3 +1219,28 @@ test('拖着东西停在村名上：只有自己挪过去的才转，星球转�
   assert.equal(see(1, true), 1, '自己挪回来，才算');
   assert.equal(see(3, true), 3, '直接挪到另一块上');
 });
+
+test('键盘采集：按 Tab 停的每一处都真的采得到，采到的正是说好的那种', async () => {
+  const sim = await import('../src/ui/planet/sim.js');
+  const { createFauna } = await import('../src/ui/planet/fauna.js');
+  for (const seed of ['KG1', 'KG2']) {
+    const w = sim.createWorld(seed);
+    w.fauna = createFauna(w);
+    for (const era of [0, 5]) {
+      sim.setEra(w, era);
+      for (let i = 0; i < 5; i++) sim.stepWorld(w, 0.1);
+      const kinds = new Set();
+      const home = w.villages[0].c;
+      for (const [village, from] of [...sim.activeVillages(w).map((v) => [v.index, v.c]), [-1, home]]) {
+        const stops = sim.samplesNear(w, village, from);
+        assert.ok(stops.length >= 1, `${seed} 时代 ${era}：第 ${village} 个村附近什么都采不到`);
+        for (const s of stops) {
+          const got = sim.gatherProbe(w, s.p, 10);
+          assert.ok(got && got.kind === s.kind && got.village === village, `${seed} 时代 ${era}：说是 ${s.kind}（村 ${village}），采到的是 ${got?.kind}（村 ${got?.village}）`);
+          kinds.add(s.kind);
+        }
+      }
+      assert.equal(kinds.size, 3, `${seed} 时代 ${era}：三种样本要都到得了，只有 ${[...kinds]}`);
+    }
+  }
+});

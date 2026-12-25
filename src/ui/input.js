@@ -50,16 +50,32 @@ export function focusKey() {
   return own.length ? `#${box.id} ${own.map((k) => `[data-${k}="${CSS.escape(el.dataset[k])}"]`).join('')}` : '';
 }
 
+const shown = (box, sel) => [...box.querySelectorAll(sel)].filter((b) => b.offsetParent);
+
+/** 投放仓里从格子 el 往一个方向挪：左右换格，上下换行；一块（物品、神迹、工具）到头了就进上一块或下一块 */
+function nextTile(el, code, step) {
+  const blocks = [...document.querySelectorAll('#cargo .tiles')].map((b) => shown(b, '.tile')).filter((b) => b.length);
+  const at = blocks.findIndex((b) => b.includes(el));
+  if (code === 'ArrowLeft' || code === 'ArrowRight') return blocks[at][blocks[at].indexOf(el) + step];
+  const ahead = blocks[at].filter((b) => (b.offsetTop - el.offsetTop) * step > 0);
+  const row = ahead.length ? ahead : blocks[at + step] ?? [];
+  const top = Math[step > 0 ? 'min' : 'max'](...row.map((b) => b.offsetTop));
+  const off = (b) => Math.abs(b.getBoundingClientRect().left - el.getBoundingClientRect().left);
+  return row.filter((b) => b.offsetTop === top).sort((a, b) => off(a) - off(b))[0];
+}
+
 /**
- * 日志和线索板里的按钮会越来越多，Tab 在日志只停一次、在每个村名停一次；走进去之后用方向键一个一个挪（礼物也只能这样到）。
- * 焦点不在这两块里返回 false，方向键照旧转星球
+ * 按钮多的地方 Tab 只停一次，走进去之后用方向键挪：日志一条条、每个村名后面的礼物一件件、投放仓按行列。
+ * 不然五分钟后要按五十多下 Tab 才到投放仓，到“采集”还要再按三十下。
+ * 手里已经拿着东西（holding）时投放仓不管方向键：那时是要转星球。用不上返回 false，方向键照旧转星球
  */
-export function rove(code) {
+export function rove(code, holding) {
   const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[code];
-  const box = step && document.activeElement?.closest?.('#chronicle, #dossier');
+  const el = document.activeElement;
+  const box = step && el?.closest?.(holding ? '#chronicle, #dossier' : '#chronicle, #dossier, #cargo .tiles');
   if (!box) return false;
-  const all = [...box.querySelectorAll('button')].filter((b) => b.offsetParent);
-  all[all.indexOf(document.activeElement) + step]?.focus();
+  const list = shown(box, 'button');
+  (box.matches('.tiles') ? nextTile(el, code, step) : list[list.indexOf(el) + step])?.focus();
   return true;
 }
 

@@ -180,7 +180,11 @@ export function mountUI(root, { seed, debug }) {
   let fails = 0; // 这次打开页面以来失败了几次（决定说哪一句）
   let drag = null; // 正在进行的拖拽
   let suppressClick = false;
-  let kbdVillage = null; // 键盘操作时现在指着哪个村
+  let kbdAt = null; // 不用鼠标时，现在选中的是哪里 { village, p, kind, thing }；kind、thing（那棵树、那只动物）只有采集用
+  let kbdOrder = null; // 按 Tab 时各村的先后
+  let tabbing = false; // 最近一次是按的 Tab 还是鼠标
+  let byKeys = false; // 小牌子现在贴着键盘选中的地方，还是跟着鼠标
+  let bump = null; // 键盘接手之后，鼠标第一次动的时候在哪
   let mutedTile = null; // 刚点过的神迹格子：鼠标不移开就不再弹提示挡着画面
   let tickErrors = 0;
   let toastTimer = null;
@@ -257,6 +261,7 @@ export function mountUI(root, { seed, debug }) {
   /** 每帧：只更新会变的数字、进度和格子状态 */
   function refresh() {
     syncModal();
+    if (kbdAt && (!ui.armed || drag?.started)) kbdPick(null);
     // 有数值离开安全区，说明该让玩家看到神迹了
     if (ui.firstGame && !ui.kitOpen && (state.era > 0 || Object.values(state.stats).some((v) => zoneOf(v) !== 'safe'))) ui.kitOpen = true;
     refreshTopbar(els.topbar, state, ui);
@@ -638,18 +643,22 @@ export function mountUI(root, { seed, debug }) {
     const carrying = !!drag?.started && drag.kind !== 'miracle';
     const text = carrying
       ? t('stage.dragTurn')
-      : a?.kind === 'item'
-        ? t('stage.armed', { name: ITEM_BY_ID[a.id].name })
-        : a?.kind === 'observe'
-          ? t('stage.armedObserve')
-          : a?.kind === 'gather'
-            ? t('stage.armedGather')
-            : idle?.text ?? t('stage.dragHint');
+      : (a && kbdHint()) ||
+        (a?.kind === 'item'
+          ? t('stage.armed', { name: ITEM_BY_ID[a.id].name })
+          : a?.kind === 'observe'
+            ? t('stage.armedObserve')
+            : a?.kind === 'gather'
+              ? t('stage.armedGather')
+              : idle?.text ?? t('stage.dragHint'));
     if (els.hint.textContent !== text) els.hint.textContent = text;
     els.hint.classList.toggle('armed', !!a || carrying);
     els.hint.classList.toggle('idle', !!idle);
     els.quote.classList.toggle('through', !!card && overCard(drag?.started ? drag : a && aim));
   }
+
+  /** 用键盘选着地方时，提示行说选中了什么、按哪个键 */
+  const kbdHint = () => kbdAt && (kbdAt.kind ? t('stage.kbdGather', { name: SAMPLE_BY_ID[kbdAt.kind].name }) : t('stage.kbdPick', { village: state.villages[kbdAt.village].name }));
 
   /** 手里拿着东西、鼠标挪到了卡片那一块：卡片变淡，看得见底下的地面，挪开又变回来 */
   function overCard(at) {
@@ -859,7 +868,7 @@ export function mountUI(root, { seed, debug }) {
     ui.firstGame = !coachSeen() && !ui.last; // 第一局没走完引导就失败了：第二局不再从头念一遍规矩
     ui.showAll = false;
     ui.kitOpen = false;
-    kbdVillage = null;
+    kbdPick(null);
     hideTip();
     stopEnding();
     crisisHold = 0;
@@ -1269,7 +1278,7 @@ export function mountUI(root, { seed, debug }) {
     if (ui.menu || reviewOpen) steerStop();
     // 鼠标没动，指着的地方也会变：滚轮缩放、松手后的惯性、转去别的村、新房子盖在了那儿。所以手里有东西时每帧重新看
     if (drag?.started) moveDrag(drag.x, drag.y, false);
-    else if (ui.armed) armedHover(aim.x, aim.y);
+    else if (ui.armed) armedHover(...(byKeys && kbdAt ? (kbdAt.p && planet.screenOf(kbdAt.p)) || [-1, -1] : [aim.x, aim.y])); // 键盘选着的话，就当鼠标指着那儿
     if (downfallAt && (planet.showDone() || now - downfallAt > 25000)) endDownfall();
     refresh();
     // 配乐：有数值进了危机倒计时就换危机的曲子（phone.alert 是 refresh 刚算出来的）
@@ -1278,6 +1287,7 @@ export function mountUI(root, { seed, debug }) {
     detailClock += dt;
     if (detailClock > 0.5) {
       detailClock = 0;
+      if (kbdAt) kbdFollow();
       coachCheck(0.5);
       feast();
       updateTip(); // 概率、样本数量和冷却会随时间变
@@ -1523,7 +1533,7 @@ export function mountUI(root, { seed, debug }) {
       }
       if (ui.armed?.kind === 'item' && ui.armed.id === id) ui.armed = null;
       else if (canDropItem(state, id)) {
-        kbdVillage = null; // 要重新按 Tab 选村。以前还记着上次那个村，刚拿起来又按了一下回车，礼物直接就投过去了
+        kbdPick(null); // 要重新按 Tab 选村。以前还记着上次那个村，刚拿起来又按了一下回车，礼物直接就投过去了
         ui.armed = { kind: 'item', id };
         audio.play('tick');
       } else if (state.phase === 'play') {
@@ -1540,7 +1550,7 @@ export function mountUI(root, { seed, debug }) {
     },
     'tile-observe': (el) => {
       if (state.phase !== 'play') return;
-      kbdVillage = null;
+      kbdPick(null);
       ui.armed = ui.armed?.kind === 'observe' ? null : { kind: 'observe', id: 'observe' };
       audio.play('tick');
       mutedTile = el; // 点过就不用再看说明：鼠标停在原处也别挡着画面
@@ -1549,7 +1559,7 @@ export function mountUI(root, { seed, debug }) {
     },
     'tile-gather': (el) => {
       if (state.phase !== 'play') return;
-      kbdVillage = null;
+      kbdPick(null);
       ui.armed = ui.armed?.kind === 'gather' ? null : { kind: 'gather', id: 'gather' };
       audio.play('tick');
       mutedTile = el; // 点过就不用再看说明：鼠标停在原处也别挡着画面
@@ -1727,7 +1737,7 @@ export function mountUI(root, { seed, debug }) {
   // 快捷键切换时间流速：空格 = 暂停 / 继续，1 = 正常速度，2 = 两倍速
   window.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (tabbing && rove(ev.code)) return ev.preventDefault();
+    if (tabbing && rove(ev.code, !!ui.armed)) return ev.preventDefault();
     if (ev.repeat) {
       // 按住不放时浏览器会连着发重复的按键。这些也要拦，不然星球在转，投放仓和日志也跟着一路滚到底。
       // 按住的回车会被当成一下接一下的点击：按钮上按久一点，确认框刚弹出来就被点掉，格子一秒里收放十几次
@@ -1800,34 +1810,82 @@ export function mountUI(root, { seed, debug }) {
     else if (ev.code === 'Digit1' || ev.code === 'Numpad1') v = 1;
     else if (ev.code === 'Digit2' || ev.code === 'Numpad2') v = 2;
     if (v < 0) return;
-    ev.preventDefault(); // 焦点停在某个按钮上时，空格不要顺便把那个按钮再点一次
-    if (document.activeElement?.closest?.('button')) document.activeElement.blur();
+    ev.preventDefault(); // 焦点停在某个按钮上时，空格不要顺便把那个按钮再点一次（松开时还有一道，见下面）
+    // 鼠标点过的按钮顺手放掉，免得它冒出一圈焦点框；用键盘的人要留着，以前按一下暂停就不知道自己走到哪了
+    if (!tabbing && document.activeElement?.closest?.('button')) document.activeElement.blur();
     setSpeed(v);
   });
+  // 浏览器是松开空格时才点按钮的。按下那一刻已经当快捷键用掉、或者当成跳过的，松开时就不要再点
+  let spaceUsed = false;
+  window.addEventListener('keydown', (ev) => ev.code === 'Space' && !ev.repeat && (spaceUsed = ev.defaultPrevented));
+  window.addEventListener('keyup', (ev) => ev.code === 'Space' && spaceUsed && ev.preventDefault());
+
+  /** 键盘选中的地方：在星球上画出圈来，物品悬在上头，和拖着的时候一样。at = null 收起 */
+  function kbdPick(at) {
+    if (!at) kbdOrder = null;
+    if (!at && !kbdAt) return;
+    kbdAt = at;
+    if (!at && byKeys) aim = { x: -1, y: -1, local: null };
+    byKeys &&= !!at;
+    const p = at && ui.armed.kind !== 'observe' ? at.p : null;
+    planet.setHover(at && (p || at.village >= 0) ? { village: at.village, p, itemId: p && ui.armed.kind === 'item' ? ui.armed.id : null } : null);
+  }
 
   /**
-   * 不用鼠标：选中物品（或观察、采集）之后，Tab 在村落间切换，回车就用在那个村。返回 true = 这次按键已经用掉了
+   * 键盘能停在哪些地方。物品和观察：每个村一处。采集：每个村附近的植物、动物、矿物各一样，头一个村后面再加上村外野地里的（没人看见）。
+   * 以前采集也停在“能投放的空地”上，那种地方本来就没有树和石头：十次有九次回答“没什么可采的”，只用键盘的人什么都解锁不了
+   */
+  function kbdStops() {
+    kbdOrder ??= planet.inFront(); // 正对着镜头的村排在前头。选的时候星球会跟着转，所以先后只在刚开始选时排一次
+    if (ui.armed.kind !== 'gather') return kbdOrder.map((village) => ({ village, p: planet.spotNear(village) }));
+    return kbdOrder.flatMap((v, i) => [...planet.samplesAt(v), ...(i ? [] : planet.samplesAt(-1, v))]);
+  }
+
+  /** 选中的地方会变：动物走开了、树采走了、空地上盖了房子。圈跟着它；采走了就换旁边同一种的，一样都没有了就先不画圈 */
+  function kbdFollow() {
+    const { village, kind, thing, p } = kbdAt;
+    const next = !kind
+      ? { village, p: planet.spotNear(village, p) }
+      : thing && !thing.gone
+        ? { ...kbdAt, p: thing.p }
+        : planet.samplesAt(village, village < 0 ? kbdOrder[0] : village).find((s) => s.kind === kind) ?? { village, kind };
+    if (next.p !== p) kbdPick(next);
+  }
+
+  /**
+   * 不用鼠标：选中物品（或观察、采集）之后，按 Tab 换地方，回车就用在那儿。返回 true = 这次按键已经用掉了
    */
   function keyboardUse(ev) {
-    const vs = foundedVillages(state);
-    if (ev.code === 'Tab') {
-      ev.preventDefault();
-      const at = vs.findIndex((v) => v.id === kbdVillage);
-      // 头一下选正对着镜头的那个村（多半就是刚才投过的），接着按才换下一个
-      const next = at < 0 ? vs.find((v) => v.id === planet.inFront()[0]) ?? vs[0] : vs[(at + (ev.shiftKey ? -1 : 1) + vs.length) % vs.length];
-      kbdVillage = next.id;
-      hideTip(); // 开始选村了，说明卡别挡着星球
-      planet.focus?.(next.id);
-      toast(t('toast.kbdPick', { village: next.name }));
+    const { kind } = ui.armed;
+    const tab = ev.code === 'Tab';
+    if (!tab && !(kbdAt && /Enter$/.test(ev.code))) return false;
+    ev.preventDefault(); // 焦点还在格子上时，回车不要顺便把格子再点一次
+    if (tab) {
+      const stops = kbdStops();
+      const n = stops.length;
+      const i = kbdAt ? stops.findIndex((s) => s.village === kbdAt.village && s.kind === kbdAt.kind) : -1;
+      const next = stops[i < 0 ? (ev.shiftKey ? n - 1 : 0) : (i + (ev.shiftKey ? n - 1 : 1)) % n];
+      if (!next) return true;
+      hideTip(); // 开始选地方了，说明卡别挡着星球
+      toastOff();
+      byKeys = true;
+      bump = null;
+      kbdPick(next);
+      if (kind === 'gather') planet.focusOn(next.p);
+      else planet.focus(next.village);
+      root.querySelector('#live').textContent = kbdHint(); // 给读屏软件
       return true;
     }
-    if ((ev.code !== 'Enter' && ev.code !== 'NumpadEnter') || kbdVillage == null) return false;
-    ev.preventDefault(); // 焦点还在格子上时，回车不要顺便把格子再点一次
-    const spot = planet.spotNear?.(kbdVillage);
-    if (ui.armed.kind === 'observe') useOn(ui.armed, kbdVillage, spot, false);
-    else if (!spot) toast(t('toast.blocked'));
-    else if (ui.armed.kind === 'gather') gatherAt(spot);
-    else useOn(ui.armed, kbdVillage, spot, false);
+    kbdFollow();
+    if (kind === 'observe') useOn(ui.armed, kbdAt.village, null, false);
+    else if (!kbdAt.p) {
+      toast(t(kind === 'gather' ? 'toast.gatherNone' : 'toast.blocked'));
+      audio.play('refuse');
+    } else if (kind === 'gather') {
+      gatherAt(kbdAt.p);
+      if (kbdAt) kbdFollow(); // 那一样采走了：接着选旁边同一种的，连按回车就能连着采
+      if (kbdAt?.p) planet.focusOn(kbdAt.p);
+    } else useOn(ui.armed, kbdAt.village, kbdAt.p, false);
     return true;
   }
 
@@ -1862,7 +1920,6 @@ export function mountUI(root, { seed, debug }) {
   });
 
   // 用 Tab 选到投放仓的格子：和鼠标停在上面一样出说明卡，神迹也照样在数值条上预告（以前只有鼠标看得到）
-  let tabbing = false; // 最近一次是按的 Tab 还是鼠标
   window.addEventListener('keydown', (ev) => ev.code === 'Tab' && (tabbing = true), true);
   window.addEventListener('pointerdown', () => (tabbing = false), true);
   root.addEventListener('focusin', (ev) => {
@@ -2047,7 +2104,7 @@ export function mountUI(root, { seed, debug }) {
     planet.focus(village);
     ui.lastSeen = village;
     if (d.kind === 'observe') return useOn({ kind: 'observe', id: 'observe' }, village, null, true);
-    kbdVillage = null;
+    kbdPick(null);
     ui.armed = { kind: d.kind, id: d.id };
     if (d.kind === 'item') toast(t('toast.turned', { village: state.villages[village].name, name: ITEM_BY_ID[d.id].name }));
     audio.play('tick');
@@ -2071,7 +2128,12 @@ export function mountUI(root, { seed, debug }) {
   });
   window.addEventListener('pointermove', (ev) => {
     root.classList.remove('settling');
-    armedHover(ev.clientX, ev.clientY);
+    // 正用键盘选着地方：碰了一下桌子、鼠标跳几个像素不算，挪出去一小段才把小牌子还给鼠标
+    if (byKeys) {
+      bump ??= { x: ev.clientX, y: ev.clientY };
+      byKeys = Math.hypot(ev.clientX - bump.x, ev.clientY - bump.y) < 8;
+    }
+    if (!byKeys) armedHover(ev.clientX, ev.clientY);
     if (!(ev.buttons & 1)) refused = null;
     // 拖着的时候按下了右键 = 反悔；左键其实早就松开了（松手那一下被浏览器的菜单或对话框吃掉）也一样：不投，放回去。
     // 以前先松左键再松右键，东西照样投下去；丢了松手的话，东西一直粘在鼠标上，下一次点击就投出去了
@@ -2115,7 +2177,7 @@ export function mountUI(root, { seed, debug }) {
     const had = !!drag?.started || !!ui.armed;
     endDrag(false);
     ui.armed = null;
-    kbdVillage = null;
+    kbdPick(null);
     if (had) refresh();
     return had;
   }

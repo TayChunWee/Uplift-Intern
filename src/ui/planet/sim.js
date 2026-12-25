@@ -414,6 +414,21 @@ export function gatherProbe(world, p, radius) {
   return { kind: best.kind, village: near ? near.index : -1, thing: best.thing };
 }
 
+/**
+ * 键盘采集用：村子 village 附近（-1 = 野外）每种样本各挑离 from 最近的一样，按植物、动物、矿物排。
+ * 返回 [{ kind, village, thing, p }]，在 p 那儿用 gatherProbe 正好采到 thing。
+ */
+export function samplesNear(world, village, from) {
+  const best = {};
+  const look = (kind, thing) => {
+    const d = dot(from, thing.p);
+    if (d > (best[kind]?.d ?? -2) && (villageNear(world, thing.p)?.index ?? -1) === village) best[kind] = { kind, village, thing, p: thing.p, d };
+  };
+  for (const d of world.deco) if (!d.gone) look(DECO_SAMPLE[d.kind], d);
+  for (const a of world.fauna?.animals ?? []) if (!a.gone && a.scale > 0.5) look('fauna', a);
+  return ['flora', 'fauna', 'mineral'].flatMap((k) => best[k] ?? []);
+}
+
 /** 被采走的树和石头过一阵会长回来。有变化时返回 true（要重新烤装饰物的网格） */
 export function regrowDeco(world) {
   let changed = false;

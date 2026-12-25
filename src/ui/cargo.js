@@ -107,6 +107,13 @@ export function renderCargo(el, s, ui) {
     kit: el.querySelector('.card.kit'),
     more: el.querySelector('.more-items'),
   };
+  // 每一块（物品、神迹、工具）Tab 只停一次，停在上次到过的那格；块里用方向键挪（input.js 的 rove）
+  for (const box of el.querySelectorAll('.tiles')) {
+    const tiles = [...box.querySelectorAll('.tile')];
+    const stop = (at) => tiles.forEach((b) => (b.tabIndex = b === at ? 0 : -1));
+    stop(tiles[0]);
+    box.addEventListener('focusin', (ev) => stop(ev.target));
+  }
   refreshCargo(el, s, ui);
   [el.querySelector('.card.cargo'), el.querySelector('.tiles.icons')].forEach((n, i) => {
     if (n && scrolled[i]) n.scrollTop = scrolled[i];

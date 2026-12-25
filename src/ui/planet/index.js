@@ -6,7 +6,7 @@ import {
 } from './glkit.js';
 import {
   PLANET_R, VILLAGE_RADIUS, DROP_ZONE, polar, activeVillages, createWorld, setEra, stepWorld, placeArtifact, syncArtifacts, attractResidents, summon, notice,
-  dropCheck, dropBlocks, addPending, settleArtifact, removeArtifact, gatherProbe, regrowDeco, openSpot,
+  dropCheck, dropBlocks, addPending, settleArtifact, removeArtifact, gatherProbe, samplesNear, regrowDeco, openSpot,
 } from './sim.js';
 import { createFauna, stepFauna, drawFauna, scareProwlers, setProwlers } from './fauna.js';
 import { MIRACLE_FX, drawScan } from './fx.js';
@@ -741,9 +741,18 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   }
 
   // ───── 给键盘操作用 ─────
-  /** 村落 i 附近现在能投东西的一个点（和 pick() 返回的 p 同一种格式）；村子还没建立或没有空地返回 null */
-  function spotNear(i) {
-    return world ? openSpot(world, i) : null;
+  /** 村落 i 里最空的一块能投放的地方；没有就是 null。keep：上次挑好的那块要是还空着，就不换 */
+  function spotNear(i, keep = null) {
+    if (!world) return null;
+    return keep && dropCheck(world, keep).ok ? keep : openSpot(world, i);
+  }
+
+  /** 星球表面 p 那里现在在屏幕上哪儿 [x, y]；转在背面时是 null */
+  const screenOf = (p) => project(p, R);
+
+  /** 村落 i 附近每种样本各一样；i = -1 是野外，挑离村落 from 近的。见 sim.js 的 samplesNear */
+  function samplesAt(i, from = i) {
+    return world ? samplesNear(world, i, world.villages[from].c) : [];
   }
 
   /** 把村落 i 转到面前。村子还没建立返回 false */
@@ -1975,7 +1984,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   requestAnimationFrame(frame);
   return {
     setGame, sync, setSpeed, setAttract, setCovered: (on) => (covered = on), arrive, eraUp, zoomBy, steer, focusOn, farLabelAt, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
-    castMiracle, scan, envy, ourTurn, relief, festival, inFront, feasting: () => (fest ? { village: fest.v.index, kind: fest.kind, itemId: fest.itemId } : null), probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
+    castMiracle, scan, envy, ourTurn, relief, festival, inFront, feasting: () => (fest ? { village: fest.v.index, kind: fest.kind, itemId: fest.itemId } : null), probe, gather, finale, spotNear, samplesAt, screenOf, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
     /** 提前失败的演出：要演多久（秒），别的情况是 0；演完了没有（按画面自己的时间算，机器慢时也演得完） */
     showTime: () => show?.def?.time ?? 0,
     showDone: () => !(show?.t < show?.def?.time),
