@@ -1,11 +1,12 @@
 // 天上飘的云（纯布景）。云不受光照 —— 以前受光时背光面发灰，看着像飘着的石头。
 // 改用顶点色自己做层次：下面蓝紫、上面发亮，轮廓处渐渐透明，所以边是软的。
 import { makeRng, next } from '../../rng.js';
-import { TAU, C, clamp, cross, anyPerp, icoSphere, len3 } from './glkit.js';
+import { TAU, C, clamp, cross, anyPerp, icoIndexed, len3, packPair } from './glkit.js';
 import { PLANET_R } from './sim.js';
 import { softPatch } from './ground.js';
 
-const BALL = icoSphere(1); // 80 个面，够圆了
+const BALL = icoIndexed(1); // 80 个面，够圆了
+const PT = new Float64Array(BALL.pts.length * 2); // 每个不重复的点占 6 个数：位置 3、朝着镜头几分、压好的颜色 2
 const LOW = [0.64, 0.64, 0.93]; // 云底：浅蓝紫
 const HIGH = [0.89, 0.88, 1.0]; // 云顶：很浅的淡紫
 const RAIN_LOW = [0.4, 0.45, 0.66]; // 雨云：灰蓝
@@ -42,42 +43,34 @@ export function createClouds(seed) {
 
 /** 一团软边的椭球：越靠轮廓越透明。eye = 镜头在星球坐标系里的位置；背向镜头的面不画 */
 function softPuff(mesh, x, y, z, rx, ry, rz, alpha, eye, low = LOW, high = HIGH) {
+  const { pts, idx } = BALL;
   mesh.push();
   mesh.translate(x, y, z);
+  mesh._ensure(idx.length);
   const m = mesh.m;
-  const count = BALL.length / 3;
-  mesh._ensure(count);
-  const vx = [0, 0, 0], vy = [0, 0, 0], vz = [0, 0, 0], see = [0, 0, 0], up = [0, 0, 0];
-  for (let t = 0; t < count; t += 3) {
-    let visible = false;
+  for (let i = 0, o = 0; i < pts.length; i += 3, o += 6) {
+    const ux = pts[i], uy = pts[i + 1], uz = pts[i + 2];
+    const px = mesh._wx(ux * rx, uy * ry, uz * rz);
+    const py = mesh._wy(ux * rx, uy * ry, uz * rz);
+    const pz = mesh._wz(ux * rx, uy * ry, uz * rz);
+    // 椭球的法线：单位球坐标除以各轴半径，再转到星球坐标系
+    const a = ux / rx, b = uy / ry, c = uz / rz;
+    const nx = m[0] * a + m[3] * b + m[6] * c;
+    const ny = m[1] * a + m[4] * b + m[7] * c;
+    const nz = m[2] * a + m[5] * b + m[8] * c;
+    const dx = eye[0] - px, dy = eye[1] - py, dz = eye[2] - pz;
+    const see = (nx * dx + ny * dy + nz * dz) / (len3(nx, ny, nz) * len3(dx, dy, dz) || 1);
+    const edge = clamp(see / 0.7, 0, 1);
+    const h = clamp(uy * 0.62 + 0.5, 0, 1);
+    PT[o] = px; PT[o + 1] = py; PT[o + 2] = pz; PT[o + 3] = see;
+    PT[o + 4] = packPair(low[0] + (high[0] - low[0]) * h, low[1] + (high[1] - low[1]) * h);
+    PT[o + 5] = packPair(low[2] + (high[2] - low[2]) * h, alpha * edge * edge * (3 - 2 * edge));
+  }
+  for (let t = 0; t < idx.length; t += 3) {
+    if (!(PT[idx[t] + 3] > 0 || PT[idx[t + 1] + 3] > 0 || PT[idx[t + 2] + 3] > 0)) continue;
     for (let k = 0; k < 3; k++) {
-      const o = (t + k) * 3;
-      const ux = BALL[o], uy = BALL[o + 1], uz = BALL[o + 2];
-      const px = mesh._wx(ux * rx, uy * ry, uz * rz);
-      const py = mesh._wy(ux * rx, uy * ry, uz * rz);
-      const pz = mesh._wz(ux * rx, uy * ry, uz * rz);
-      // 椭球的法线：单位球坐标除以各轴半径，再转到星球坐标系
-      const a = ux / rx, b = uy / ry, c = uz / rz;
-      const nx = m[0] * a + m[3] * b + m[6] * c;
-      const ny = m[1] * a + m[4] * b + m[7] * c;
-      const nz = m[2] * a + m[5] * b + m[8] * c;
-      const dx = eye[0] - px, dy = eye[1] - py, dz = eye[2] - pz;
-      const f = (nx * dx + ny * dy + nz * dz) / (len3(nx, ny, nz) * len3(dx, dy, dz) || 1);
-      vx[k] = px; vy[k] = py; vz[k] = pz;
-      see[k] = f;
-      up[k] = uy;
-      if (f > 0) visible = true;
-    }
-    if (!visible) continue;
-    for (let k = 0; k < 3; k++) {
-      const edge = clamp(see[k] / 0.7, 0, 1);
-      const h = clamp(up[k] * 0.62 + 0.5, 0, 1);
-      mesh._vert(vx[k], vy[k], vz[k], 0, 0, 0, [
-        low[0] + (high[0] - low[0]) * h,
-        low[1] + (high[1] - low[1]) * h,
-        low[2] + (high[2] - low[2]) * h,
-        alpha * edge * edge * (3 - 2 * edge),
-      ]);
+      const o = idx[t + k];
+      mesh._put(PT[o], PT[o + 1], PT[o + 2], 0, PT[o + 4], PT[o + 5]);
     }
   }
   mesh.pop();

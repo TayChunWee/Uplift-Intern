@@ -1187,6 +1187,7 @@ export function mountUI(root, { seed, debug }) {
       if (credits.time >= CREDITS_SECONDS) creditsEnd();
       else updateCredits(els.menu, credits.time);
     }
+    planet.setCovered(ui.menu === 'story' || (ui.menu === 'credits' && credits.time > 1.6)); // 名单的黑幕要 1.4 秒才全黑
     if (state.phase === 'play' && ui.speed > 0 && !ui.menu && arriving <= 0) {
       acc += dt * ui.speed * CONFIG.tps;
       const n = Math.floor(acc);

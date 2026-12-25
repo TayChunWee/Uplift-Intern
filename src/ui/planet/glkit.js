@@ -10,7 +10,7 @@ const BYTES = WORDS * 4;
 const packNormal = (x, y, z) => (Math.round(x * 127) & 255) | ((Math.round(y * 127) & 255) << 8) | ((Math.round(z * 127) & 255) << 16);
 const short = (v) => (v <= 0 ? 0 : v >= 4 ? 65535 : (v * 16383.75 + 0.5) | 0);
 /** 颜色的两个分量压进一格：红绿一格、蓝和透明度一格 */
-const packPair = (a, b) => short(a) | (short(b) << 16);
+export const packPair = (a, b) => short(a) | (short(b) << 16);
 
 export const TAU = Math.PI * 2;
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -152,8 +152,8 @@ function icoTris(detail) {
   });
   return out;
 }
-/** 球的三角形里同一个点会出现五六次：先找出不重复的点，再记每个三角形顶点是第几个，变换和开方就只做一遍 */
-function icoIndexed(detail) {
+/** 球的三角形里同一个点会出现五六次：先找出不重复的点 pts，再记每个三角形顶点是第几个（idx，已经乘好 6），变换和开方就只做一遍 */
+export function icoIndexed(detail) {
   const src = icoTris(detail);
   const seen = new Map();
   const pts = [];

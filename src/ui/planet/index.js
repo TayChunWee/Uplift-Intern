@@ -127,6 +127,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
 
   let world = null;
   let skyArt = null; // 这一局的星星和星云（sky.js）
+  let skyDrawn = { key: '', art: null, at: 0 }; // 上一次画天空时镜头在哪、是哪一片天、什么时候
   let Q = [0, 0, 0, 1]; // 整个世界的朝向（拖动旋转改的就是它）
   const m3 = new Float32Array(9); // 世界朝向（不含镜头俯仰），逻辑判断用
   const mView = new Float32Array(9); // 世界朝向 × 镜头俯仰，传给着色器
@@ -1661,6 +1662,18 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   }
 
   // ───── 绘制 ─────
+  /**
+   * 天空要铺满整个画面三遍（星云、两层光晕）。镜头不动时上面只有星星在慢慢闪，一秒画十五次就看不出差别；
+   * 镜头远近、画面大小、神迹的天色一变就马上重画，光晕要一直贴着星球的边
+   */
+  function refreshSky(w, h, dpr) {
+    const n = Math.round;
+    const key = `${w},${h},${dpr},${n(view.cx * 4)},${n(view.cy * 4)},${n(Math.log(cam.d) * 4000)},${n(cam.tilt * 1e4)},${pulse ? pulse.color + n(pulse.k * 100) : ''}`;
+    if (key === skyDrawn.key && skyArt === skyDrawn.art && Math.abs(time - skyDrawn.at) < 0.06) return;
+    skyDrawn = { key, art: skyArt, at: time };
+    drawSky(sctx, skyArt, { w, h, dpr, time, view, cam, pulse });
+  }
+
   /** 星球前面的 2D 画布：神迹有要画在最前面的东西时才打开 */
   function drawFront(w, h, dpr) {
     const fx = fxQueue[0];
@@ -1709,7 +1722,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
       if (renderer) updateLabels(); // 没有 WebGL 时星球看不见，名牌也就不摆了
       tick('update', t0);
       t0 = performance.now();
-      drawSky(sctx, skyArt, { w, h, dpr, time, view, cam, pulse });
+      refreshSky(w, h, dpr);
       drawFront(w, h, dpr);
       tick('sky', t0);
       if (renderer && !lost) {
@@ -1771,10 +1784,11 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
   }
 
   const due = makePace();
+  let covered = false; // 开场故事和制作名单铺满画面、完全盖住星球的时候：不画，把机器让给视频
   function frame(now) {
     // 某一帧出错也要排下一帧，否则星球会整个停住
     try {
-      if (due(now)) drawFrame(now);
+      if (due(now) && !covered) drawFrame(now);
     } finally {
       requestAnimationFrame(frame);
     }
@@ -1920,7 +1934,7 @@ export function createPlanet({ canvas, sky, stage, yearEl, labelsEl }, { onPick,
 
   requestAnimationFrame(frame);
   return {
-    setGame, sync, setSpeed, setAttract, arrive, eraUp, zoomBy, focusOn, farLabelAt, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
+    setGame, sync, setSpeed, setAttract, setCovered: (on) => (covered = on), arrive, eraUp, zoomBy, focusOn, farLabelAt, pick, setHover, setZones, dropItem, reveal, pop, clearPending, setLabels,
     castMiracle, scan, envy, ourTurn, relief, festival, inFront, feasting: () => (fest ? { village: fest.v.index, kind: fest.kind, itemId: fest.itemId } : null), probe, gather, finale, spotNear, focus: focusVillage, visit: visitVillage, watchGift, peekGift, closeCam: () => pip?.close(),
     /** 提前失败的演出：要演多久（秒），别的情况是 0；演完了没有（按画面自己的时间算，机器慢时也演得完） */
     showTime: () => show?.def?.time ?? 0,
